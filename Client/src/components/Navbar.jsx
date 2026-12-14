@@ -156,7 +156,6 @@ const Navbar = () => {
               sub.href && sub.href.startsWith('/')
                 ? sub.href
                 : getSubcategoryPageLink(cat.slug, sub.slug),
-            image: sub.image || cat.image,
           })),
       };
     });
@@ -643,27 +642,6 @@ const Navbar = () => {
                       lightClassName="bg-white text-[#1A175A] shadow-sm"
                       renderContent={({ isLight }) => (
                         <>
-                          {sub.image && (
-                            <div
-                              className={`w-10 h-10 rounded-lg overflow-hidden border flex-shrink-0 shadow-sm relative ${
-                                isLight
-                                  ? 'bg-slate-100 border-slate-200'
-                                  : 'bg-white/10 border-white/20'
-                              }`}
-                            >
-                              <img
-                                src={sizedImage(sub.image, 320)}
-                                alt={sub.label || sub.name}
-                                loading="lazy"
-                                decoding="async"
-                                className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                            </div>
-                          )}
-
                           <div className="flex-1 min-w-0">
                             <p
                               className={`text-sm font-semibold truncate ${

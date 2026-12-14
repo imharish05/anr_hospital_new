@@ -1,7 +1,7 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Edit2, Trash2, X, Upload, RefreshCw } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, RefreshCw } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -22,7 +22,6 @@ import { PaginationTop, PaginationBottom } from '../components/Pagination';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { checkPermission } from '../utils/rbac';
-import { getImageUrl } from '../utils/imageUrl';
 import { safeBackdropProps } from '../utils/modalBackdrop';
 import { useFormValidation, ERROR_INPUT_CLASS } from '../utils/formValidation';
 
@@ -46,13 +45,8 @@ const SubCategoriesAdminPage = () => {
   const [editing, setEditing] = useState(null);
 
   const [form, setForm] = useState({ categoryId: '', name: '', slug: '', isActive: true });
-  const [imagePreview, setImagePreview] = useState(null);
-  const [imageFile, setImageFile] = useState(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const { fieldErrors, clearFieldError, validateFields } = useFormValidation();
-  const [uploadProgress, setUploadProgress] = useState(null);
   const [uploadError, setUploadError] = useState(null);
 
   const sensors = useSensors(
@@ -128,10 +122,7 @@ const SubCategoriesAdminPage = () => {
       slug: '',
       isActive: true
     });
-    setImagePreview(sub?.image || null);
-    setImageFile(null);
     setUploadError(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
     setModalOpen(true);
   };
 
@@ -145,78 +136,6 @@ const SubCategoriesAdminPage = () => {
     }
   };
 
-  const handleFileSelect = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    processFile(file);
-  };
-
-  const processFile = async (file) => {
-    setUploadError(null);
-    const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    const MAX_SIZE = 5 * 1024 * 1024; // 5MB
-
-    if (!ALLOWED_TYPES.includes(file.type.toLowerCase())) {
-      const msg = 'Invalid image format. Only JPEG, PNG, and WebP are allowed.';
-      setUploadError(msg);
-      toast.error(msg);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
-    if (file.size > MAX_SIZE) {
-      const msg = `File size exceeds 5MB limit (${(file.size / (1024 * 1024)).toFixed(2)}MB). Please select an image under 5MB.`;
-      setUploadError(msg);
-      toast.error(msg);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
-    // Validate image dimensions (Square 1:1 aspect ratio, min 300x300 px)
-    const dims = await new Promise((resolve) => {
-      const img = new Image();
-      img.src = URL.createObjectURL(file);
-      img.onload = () => {
-        URL.revokeObjectURL(img.src);
-        resolve({ width: img.width, height: img.height });
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(img.src);
-        resolve(null);
-      };
-    });
-
-    if (!dims) {
-      const msg = 'Could not read image file. Please upload a valid image.';
-      setUploadError(msg);
-      toast.error(msg);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
-    const aspectRatio = dims.width / dims.height;
-    if (aspectRatio < 0.95 || aspectRatio > 1.05) {
-      const msg = `Invalid image dimensions! Sub-category image must be square (1:1 aspect ratio). Uploaded dimensions: ${dims.width}×${dims.height} px.`;
-      setUploadError(msg);
-      toast.error(msg);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
-    if (dims.width < 300 || dims.height < 300) {
-      const msg = `Image resolution too small (${dims.width}×${dims.height} px). Minimum required resolution is 300×300 px.`;
-      setUploadError(msg);
-      toast.error(msg);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
-    setImageFile(file);
-    const reader = new FileReader();
-    reader.onloadend = () => setImagePreview(reader.result);
-    reader.readAsDataURL(file);
-  };
-
   const handleSave = async (e) => {
     e.preventDefault();
     setUploadError(null);
@@ -227,41 +146,20 @@ const SubCategoriesAdminPage = () => {
     ]);
     if (!isValid) return;
     setSaving(true);
-    setUploadProgress(0);
 
     try {
-      const fd = new FormData();
-      fd.append('name', form.name.trim());
-      fd.append('slug', form.slug.trim());
-      fd.append('isActive', String(form.isActive));
-      fd.append('categoryId', form.categoryId);
-
-      const file = imageFile || fileInputRef.current?.files?.[0];
-      if (file) {
-        if (file.size > 5 * 1024 * 1024) {
-          const msg = 'Sub-category image size must not exceed 5MB.';
-          setUploadError(msg);
-          toast.error(msg);
-          setSaving(false);
-          setUploadProgress(null);
-          return;
-        }
-        fd.append('image', file);
-      }
-
-      const config = {
-        onUploadProgress: (pe) => {
-          if (pe.total) {
-            setUploadProgress(Math.round((pe.loaded / pe.total) * 100));
-          }
-        },
+      const payload = {
+        name: form.name.trim(),
+        slug: form.slug.trim(),
+        isActive: Boolean(form.isActive),
+        categoryId: form.categoryId,
       };
 
       if (editing) {
-        await api.put(`/subcategories/${editing.id}`, fd, config);
+        await api.put(`/subcategories/${editing.id}`, payload);
         toast.success('Sub-Category updated successfully.');
       } else {
-        await api.post('/subcategories', fd, config);
+        await api.post('/subcategories', payload);
         toast.success('Sub-Category created successfully.');
       }
 
@@ -271,7 +169,6 @@ const SubCategoriesAdminPage = () => {
       setUploadError(err.response?.data?.message || err.message || 'Failed to save sub-category');
     } finally {
       setSaving(false);
-      setUploadProgress(null);
     }
   };
 
@@ -399,7 +296,6 @@ const SubCategoriesAdminPage = () => {
                   <tr className="border-b border-brand-light bg-brand-light/20 text-brand-grey text-xs font-semibold uppercase tracking-wider">
                     <th className="pl-3 pr-1 py-3 w-8"></th>
                     <th className="px-5 py-3 w-16">NO</th>
-                    <th className="px-5 py-3 w-24">Image</th>
                     <th className="px-5 py-3">Category Name</th>
                     <th className="px-5 py-3">Sub-Category Name</th>
                     <th className="px-5 py-3 w-32">Status</th>
@@ -414,15 +310,6 @@ const SubCategoriesAdminPage = () => {
                     {subCategories.map((sub, idx) => (
                       <SortableRow key={sub.id} id={sub.id}>
                         <td className="px-5 py-4 font-medium text-brand-grey">{idx + 1}</td>
-                        <td className="px-5 py-4">
-                          <div className="w-12 h-12 rounded-lg bg-neutral-100 overflow-hidden border border-neutral-200 flex items-center justify-center shrink-0 shadow-xs">
-                            {sub.image ? (
-                              <img src={getImageUrl(sub.image)} alt={sub.name} className="w-full h-full object-cover" />
-                            ) : (
-                              <span className="text-brand-grey text-xs font-bold uppercase">{sub.name.substring(0, 2)}</span>
-                            )}
-                          </div>
-                        </td>
                         <td className="px-5 py-4 font-medium text-brand-text">{getParentName(sub.categoryId)}</td>
                         <td className="px-5 py-4">
                           <p className="font-semibold text-brand-text">{sub.name}</p>
@@ -504,44 +391,6 @@ const SubCategoriesAdminPage = () => {
                   {fieldErrors.slug && <p className="text-xs font-semibold text-red-600 mt-1">{fieldErrors.slug}</p>}
                 </div>
 
-                {/* SubCategory Image upload zone */}
-                <div>
-                  <label className="block text-xs font-medium text-brand-grey mb-1.5">Sub-Category Image (Square 1:1 Aspect Ratio)</label>
-                  <div
-                    className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer ${
-                      isDragging ? 'border-[#1a175a] bg-blue-50/50' : 'border-brand-light hover:border-[#1a175a]'
-                    }`}
-                    onClick={() => fileInputRef.current?.click()}
-                    onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setIsDragging(false);
-                      const file = e.dataTransfer.files?.[0];
-                      if (file) processFile(file);
-                    }}
-                  >
-                    {imagePreview ? (
-                      <div className="relative inline-block">
-                        <div className="w-32 h-32 rounded-lg border border-brand-light overflow-hidden bg-neutral-50 shadow-sm mx-auto">
-                          <img src={getImageUrl(imagePreview)} alt="Sub-Category Preview" className="w-full h-full object-cover" />
-                        </div>
-                        <button type="button" onClick={(e) => { e.stopPropagation(); setImagePreview(null); setImageFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="absolute -top-2 -right-2 bg-white p-1 rounded-full hover:bg-neutral-100 border border-brand-light shadow-md transition-colors">
-                          <X size={14} className="text-brand-text" />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="py-4">
-                        <Upload size={24} className="mx-auto text-brand-grey mb-1.5" />
-                        <p className="text-xs text-brand-grey font-medium">Drag & drop image here, or click to upload</p>
-                        <p className="text-[10px] text-brand-grey/70 mt-1 font-semibold">JPEG, PNG, WebP — max 5MB</p>
-                        <p className="text-[10px] text-brand-grey/50 mt-0.5">Recommended resolution: 300×300 px (1:1 square)</p>
-                      </div>
-                    )}
-                  </div>
-                  <input ref={fileInputRef} type="file" accept="image/jpeg,image/jpg,image/png,image/webp" className="hidden" onChange={handleFileSelect} />
-                </div>
-
                 <div className="flex items-center gap-2 pt-1">
                   <Switch checked={form.isActive} onChange={e => setForm(p => ({ ...p, isActive: typeof e === 'boolean' ? e : Boolean(e?.target?.checked) }))} id="sub-active" />
                   <label className="text-xs font-semibold text-brand-text cursor-pointer select-none" htmlFor="sub-active">Active (Visible in store)</label>
@@ -553,7 +402,7 @@ const SubCategoriesAdminPage = () => {
                     {saving ? (
                       <>
                         <RefreshCw size={14} className="animate-spin" />
-                        {uploadProgress !== null && uploadProgress > 0 ? `${uploadProgress}%` : (editing ? 'Updating...' : 'Saving...')}
+                        {editing ? 'Updating...' : 'Saving...'}
                       </>
                     ) : (
                       editing ? 'Update Sub-Category' : 'Save Sub-Category'

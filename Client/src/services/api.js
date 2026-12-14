@@ -259,7 +259,6 @@ export const fetchCategoriesTree = async (forceRefresh = false) => {
             name: sub.name || '',
             slug: sub.slug || '',
             href: getSubcategoryPageLink(cat.slug, sub.slug),
-            image: getImageUrl(sub.image) || getImageUrl(cat.image),
           })),
       }));
 

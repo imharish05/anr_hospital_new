@@ -45,6 +45,20 @@ const toast = {
     setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3500);
   }
 };
+
+const formatReviewDate = (dateStr) => {
+  if (!dateStr) return '';
+  const trimmed = String(dateStr).trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T00:00:00`)
+    : new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return trimmed;
+  return parsed.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+};
 import {
   Star,
   ShoppingBag,
@@ -2533,7 +2547,7 @@ const ProductDetailPage = () => {
                                     />
                                   ))}
                                 </div>
-                                <span className="text-xs text-slate-400">{rev.createdAt}</span>
+                                <span className="text-xs text-slate-400">{formatReviewDate(rev.createdAt)}</span>
                               </div>
 
                               <h5 className="font-semibold text-slate-900 text-sm sm:text-[15px] leading-snug">

@@ -17,15 +17,13 @@ const handleDBError = (err, res, type = 'item') => {
   return res.status(500).json({ success: false, message: err.message });
 };
 
-const { deleteLocalFile, deleteFile } = require('../utils/fileHelper');
-const { getUploadedUrl } = require('../utils/fileHelper');
+const { deleteFile } = require('../utils/fileHelper');
 const { deleteProductsCascade } = require('../services/productCascadeService');
-const { toAbsoluteUrl } = require('../utils/imageUrl');
 
-const formatSubCategory = (sub, req) => {
+const formatSubCategory = (sub) => {
   if (!sub) return sub;
   const json = typeof sub.toJSON === 'function' ? sub.toJSON() : { ...sub };
-  if (json.image) json.image = toAbsoluteUrl(json.image, req);
+  delete json.image;
   return json;
 };
 
@@ -44,7 +42,7 @@ const getAll = async (req, res) => {
 
       const { count, rows } = await SubCategory.findAndCountAll({
         where,
-        attributes: ['id', 'categoryId', 'name', 'slug', 'image', 'sortOrder', 'isActive'],
+        attributes: ['id', 'categoryId', 'name', 'slug', 'sortOrder', 'isActive'],
         include: [{ model: Category, as: 'category', attributes: ['id', 'name'] }],
         order: [['sortOrder', 'ASC'], ['id', 'ASC']],
         limit: l,
@@ -53,7 +51,7 @@ const getAll = async (req, res) => {
 
       return res.json({
         success: true,
-        subCategories: rows.map(r => formatSubCategory(r, req)),
+        subCategories: rows.map(r => formatSubCategory(r)),
         total: count,
         page: p,
         limit: l,
@@ -63,11 +61,11 @@ const getAll = async (req, res) => {
 
     const subCategories = await SubCategory.findAll({
       where,
-      attributes: ['id', 'categoryId', 'name', 'slug', 'image', 'sortOrder', 'isActive'],
+      attributes: ['id', 'categoryId', 'name', 'slug', 'sortOrder', 'isActive'],
       include: [{ model: Category, as: 'category', attributes: ['id', 'name'] }],
       order: [['sortOrder', 'ASC'], ['id', 'ASC']]
     });
-    res.json({ success: true, subCategories: subCategories.map(s => formatSubCategory(s, req)) });
+    res.json({ success: true, subCategories: subCategories.map(s => formatSubCategory(s)) });
   } catch (err) {
     return handleDBError(err, res, 'subcategory');
   }
@@ -76,15 +74,7 @@ const getAll = async (req, res) => {
 const create = async (req, res) => {
   try {
     const data = { ...req.body };
-    if (req.file) {
-      if (req.file.size > 5 * 1024 * 1024) {
-        const normalizedPath = req.file.path.replace(/\\/g, '/');
-        const uploadsIndex = normalizedPath.indexOf('uploads');
-        deleteLocalFile('/' + normalizedPath.substring(uploadsIndex));
-        return res.status(400).json({ success: false, message: 'Sub-category image file size exceeds 5MB limit. Please upload an image under 5MB.' });
-      }
-      data.image = await getUploadedUrl(req.file, 'subcategories');
-    }
+    delete data.image;
     if (data.isActive !== undefined) {
       data.isActive = data.isActive === 'true' || data.isActive === true;
     }
@@ -92,7 +82,7 @@ const create = async (req, res) => {
     const fresh = await SubCategory.findByPk(subCategory.id, {
       include: [{ model: Category, as: 'category', attributes: ['id', 'name'] }]
     });
-    res.status(201).json({ success: true, subCategory: formatSubCategory(fresh, req) });
+    res.status(201).json({ success: true, subCategory: formatSubCategory(fresh) });
   } catch (err) {
     return handleDBError(err, res, 'sub-category');
   }
@@ -105,16 +95,7 @@ const update = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Sub-category not found' });
     }
     const data = { ...req.body };
-    if (req.file) {
-      if (req.file.size > 5 * 1024 * 1024) {
-        const normalizedPath = req.file.path.replace(/\\/g, '/');
-        const uploadsIndex = normalizedPath.indexOf('uploads');
-        deleteLocalFile('/' + normalizedPath.substring(uploadsIndex));
-        return res.status(400).json({ success: false, message: 'Sub-category image file size exceeds 5MB limit. Please upload an image under 5MB.' });
-      }
-      await deleteFile(subCategory.image);
-      data.image = await getUploadedUrl(req.file, 'subcategories');
-    }
+    delete data.image;
     if (data.isActive !== undefined) {
       data.isActive = data.isActive === 'true' || data.isActive === true;
     }
@@ -122,7 +103,7 @@ const update = async (req, res) => {
     const fresh = await SubCategory.findByPk(subCategory.id, {
       include: [{ model: Category, as: 'category', attributes: ['id', 'name'] }]
     });
-    res.json({ success: true, subCategory: formatSubCategory(fresh, req) });
+    res.json({ success: true, subCategory: formatSubCategory(fresh) });
   } catch (err) {
     return handleDBError(err, res, 'sub-category');
   }
