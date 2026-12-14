@@ -425,6 +425,34 @@ class ShiprocketService {
     return { cancelled: true };
   }
 
+  /** GET /open/postcode/details → state, district, and city/locality options for a 6-digit Indian pincode */
+  async getPostcodeDetails(deliveryPincode) {
+    const to = digits(deliveryPincode);
+    if (!/^\d{6}$/.test(to)) {
+      throw new ShiprocketError('Enter a valid 6-digit pincode.', { status: 400, code: 'INVALID_PINCODE' });
+    }
+    const data = await this.request('GET', '/open/postcode/details', {
+      params: { postcode: to },
+    });
+    const details = data?.postcode_details || {};
+    const state = clean(details.state);
+    const district = clean(details.city);
+    const rawLocalities = Array.isArray(details.locality) ? details.locality : [];
+    const cities = Array.from(
+      new Set([district, ...rawLocalities.map((loc) => clean(loc))].filter(Boolean))
+    );
+    return {
+      pincode: to,
+      state,
+      district,
+      city: district || cities[0] || '',
+      cities,
+      districts: district ? [district] : [],
+      stateCode: clean(details.state_code),
+      country: clean(details.country) || 'India',
+    };
+  }
+
   /* ----------------------------- serviceability ---------------------------- */
   /** GET /courier/serviceability/ → couriers that deliver to a pincode */
   async checkServiceability({ deliveryPincode, pickupPincode, cod = false, weight }) {

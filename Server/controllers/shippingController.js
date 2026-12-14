@@ -470,6 +470,32 @@ const checkServiceability = async (req, res) => {
   }
 };
 
+const getPublicPostcodeDetails = async (req, res) => {
+  try {
+    const pincode = String(req.query.pincode || '').replace(/\D/g, '');
+    if (!/^\d{6}$/.test(pincode)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid 6-digit pincode.' });
+    }
+    if (!shiprocket.isConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: 'SHIPROCKET_NOT_CONFIGURED',
+        message: NOT_CONNECTED_MESSAGE,
+      });
+    }
+    const details = await shiprocket.getPostcodeDetails(pincode);
+    return res.json({
+      success: true,
+      ...details,
+    });
+  } catch (err) {
+    if (err instanceof shiprocket.ShiprocketError && err.status === 400) {
+      return res.status(400).json({ success: false, code: err.code, message: err.message });
+    }
+    sendError(res, err, 'Could not fetch address details from Shiprocket.');
+  }
+};
+
 const checkPublicServiceability = async (req, res) => {
   try {
     const pincode = String(req.query.pincode || '').replace(/\D/g, '');
@@ -613,6 +639,7 @@ module.exports = {
   saveManualTracking,
   checkServiceability,
   checkPublicServiceability,
+  getPublicPostcodeDetails,
   handleTrackingWebhook,
   trackMyOrder,
 };

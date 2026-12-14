@@ -109,7 +109,7 @@ const ContactPage = () => {
         message: formData.message.trim(),
       });
       if (res.success) {
-        setSuccessMsg('Your message has been delivered to our support desk. Our team will contact you within 4 business hours.');
+        setSuccessMsg("Thank you! Your message has been sent. We'll get back to you soon.");
         setFieldErrors({});
         setFormData({
           name: '',

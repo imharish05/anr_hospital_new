@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { MapPin, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Alert, Field, PrimaryButton, inputClass } from './AuthParts';
+import SearchableSelect from '../SearchableSelect';
 import { confirmDeleteToast } from '../../utils/confirmToast';
+import { INDIAN_STATES, fetchShiprocketPostcodeDetails } from '../../services/api';
+import { getDistrictsForState } from '../../utils/indiaLocations';
 import {
   phoneError,
   toNationalPhone,
@@ -23,6 +26,7 @@ const emptyForm = (user) => ({
   addressLine2: '',
   landmark: '',
   city: '',
+  district: '',
   state: '',
   pincode: '',
   isDefault: false,
@@ -43,6 +47,9 @@ const AddressesTab = ({ user }) => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
+  const [postcodeLoading, setPostcodeLoading] = useState(false);
+  const [districtOptions, setDistrictOptions] = useState([]);
+  const [cityOptions, setCityOptions] = useState([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,6 +69,8 @@ const AddressesTab = ({ user }) => {
 
   const openNew = () => {
     setForm(emptyForm(user));
+    setDistrictOptions([]);
+    setCityOptions([]);
     setFieldErrors({});
     setFeedback({ tone: '', text: '' });
     setEditingId('new');
@@ -76,14 +85,48 @@ const AddressesTab = ({ user }) => {
       addressLine2: addr.addressLine2 || '',
       landmark: addr.landmark || '',
       city: addr.city || '',
+      district: addr.district || '',
       state: addr.state || '',
       pincode: addr.pincode || '',
       isDefault: Boolean(addr.isDefault),
     });
+    setDistrictOptions(addr.district ? [addr.district] : addr.city ? [addr.city] : []);
+    setCityOptions(addr.city ? [addr.city] : []);
     setFieldErrors({});
     setFeedback({ tone: '', text: '' });
     setEditingId(addr.id);
   };
+
+  useEffect(() => {
+    if (editingId === null) return undefined;
+    const cleanPin = String(form.pincode || '').replace(/\D/g, '');
+    if (!/^[1-9]\d{5}$/.test(cleanPin)) return undefined;
+    let cancelled = false;
+    setPostcodeLoading(true);
+    fetchShiprocketPostcodeDetails(cleanPin)
+      .then((res) => {
+        if (cancelled || !res?.success) return;
+        const nextDistricts = Array.isArray(res.districts) && res.districts.length > 0
+          ? res.districts
+          : res.district ? [res.district] : [];
+        const nextCities = Array.isArray(res.cities) && res.cities.length > 0
+          ? res.cities
+          : res.city ? [res.city] : [];
+        setDistrictOptions(nextDistricts);
+        setCityOptions(nextCities);
+        setForm((prev) => ({
+          ...prev,
+          state: res.state || prev.state,
+          district: res.district || nextDistricts[0] || prev.district,
+          city: res.city || nextCities[0] || prev.city,
+        }));
+        setFieldErrors((prev) => ({ ...prev, state: '', district: '', city: '' }));
+      })
+      .finally(() => {
+        if (!cancelled) setPostcodeLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [form.pincode, editingId]);
 
   const closeForm = () => {
     setEditingId(null);
@@ -287,21 +330,6 @@ const AddressesTab = ({ user }) => {
               error={fieldErrors.phone}
             />
             <Field
-              id="address-pincode"
-              label="PIN code"
-              type="text"
-              inputMode="numeric"
-              autoComplete="postal-code"
-              pattern="[0-9]*"
-              maxLength={6}
-              required
-              value={form.pincode}
-              onChange={setField('pincode')}
-              onBlur={handleBlur('pincode')}
-              placeholder="560085"
-              error={fieldErrors.pincode}
-            />
-            <Field
               id="address-address"
               className="sm:col-span-2"
               label="Building, street and floor / department"
@@ -336,31 +364,86 @@ const AddressesTab = ({ user }) => {
               onChange={setField('landmark')}
               placeholder="e.g. Opposite the metro station"
             />
+            <div>
+              <label htmlFor="address-state" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                State
+                <span className="ml-1 text-rose-500 font-bold" aria-hidden="true">*</span>
+              </label>
+              <SearchableSelect
+                id="address-state"
+                value={form.state}
+                onChange={(val) => {
+                  setDistrictOptions([]);
+                  setCityOptions([]);
+                  setForm((prev) => ({
+                    ...prev,
+                    state: val,
+                    district: prev.state === val ? prev.district : '',
+                    city: prev.state === val ? prev.city : '',
+                  }));
+                  setFieldErrors((prev) => ({ ...prev, state: '' }));
+                }}
+                options={[form.state, ...INDIAN_STATES]}
+                placeholder="Select State"
+                searchPlaceholder="Search state..."
+                hasError={Boolean(fieldErrors.state)}
+              />
+              {fieldErrors.state && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.state}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="address-district" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                District
+                <span className="ml-1 text-rose-500 font-bold" aria-hidden="true">*</span>
+              </label>
+              <SearchableSelect
+                id="address-district"
+                value={form.district}
+                onChange={(val) => setForm((prev) => ({ ...prev, district: val, city: prev.city || val }))}
+                options={[form.district, ...districtOptions, ...getDistrictsForState(form.state), form.city]}
+                placeholder={postcodeLoading ? 'Loading...' : 'Select District'}
+                searchPlaceholder="Search district..."
+                disabled={!form.state && districtOptions.length === 0 && !form.district}
+                disabledText="Select State or enter Pincode"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="address-city" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                City
+                <span className="ml-1 text-rose-500 font-bold" aria-hidden="true">*</span>
+              </label>
+              <SearchableSelect
+                id="address-city"
+                value={form.city}
+                onChange={(val) => {
+                  setForm((prev) => ({ ...prev, city: val }));
+                  setFieldErrors((prev) => ({ ...prev, city: '' }));
+                }}
+                options={[form.city, ...cityOptions, form.district, ...getDistrictsForState(form.state)]}
+                placeholder={postcodeLoading ? 'Loading...' : 'Select City'}
+                searchPlaceholder="Search city..."
+                disabled={!form.state && cityOptions.length === 0 && !form.city}
+                disabledText="Select State or enter Pincode"
+                hasError={Boolean(fieldErrors.city)}
+              />
+              {fieldErrors.city && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.city}</p>}
+            </div>
+
             <Field
-              id="address-city"
-              label="City"
+              id="address-pincode"
+              label={postcodeLoading ? 'PIN code (Fetching via Shiprocket...)' : 'PIN code'}
               type="text"
-              autoComplete="address-level2"
-              maxLength={100}
+              inputMode="numeric"
+              autoComplete="postal-code"
+              pattern="[0-9]*"
+              maxLength={6}
               required
-              value={form.city}
-              onChange={setField('city')}
-              onBlur={handleBlur('city')}
-              placeholder="Bengaluru"
-              error={fieldErrors.city}
-            />
-            <Field
-              id="address-state"
-              label="State"
-              type="text"
-              autoComplete="address-level1"
-              maxLength={100}
-              required
-              value={form.state}
-              onChange={setField('state')}
-              onBlur={handleBlur('state')}
-              placeholder="Karnataka"
-              error={fieldErrors.state}
+              value={form.pincode}
+              onChange={setField('pincode')}
+              onBlur={handleBlur('pincode')}
+              placeholder="560085"
+              error={fieldErrors.pincode}
             />
           </div>
 

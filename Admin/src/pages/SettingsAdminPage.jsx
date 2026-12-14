@@ -78,6 +78,24 @@ const SettingsAdminPage = () => {
     { id: 'tier-3', minQty: 500, maxQty: '', discountPercent: 20, label: 'Tier 3 (Enterprise Hospital Chains)' },
   ]);
 
+  const [bulkPageConfig, setBulkPageConfig] = useState({
+    categories: [
+      'Scrub Suits',
+      'Doctor Lab Coats & Aprons',
+      'OT & Surgical Attire',
+      'Patient Gowns & Wear',
+      'Hospital Linen & Drapes',
+      'Complete Hospital Uniform Package',
+    ],
+    quantityOptions: [
+      '25-99 pcs (Tier 1)',
+      '100-499 pcs (Tier 2)',
+      '500+ pcs (Tier 3 Enterprise)',
+      '1000+ Annual Institutional Rate Contract',
+    ],
+    whatsappNumber: '',
+  });
+
   // 4. Global Inventory Low Stock Alert Threshold State
   const [inventorySettings, setInventorySettings] = useState({
     globalLowStockThreshold: 10,
@@ -91,10 +109,11 @@ const SettingsAdminPage = () => {
   const fetchSettings = async () => {
     setLoading(true);
     try {
-      const [payRes, tiersRes, invRes] = await Promise.all([
+      const [payRes, tiersRes, invRes, bulkPageRes] = await Promise.all([
         api.get('/settings/payment').catch(() => null),
         api.get('/settings/bulk_tiers').catch(() => null),
         api.get('/settings/inventory').catch(() => null),
+        api.get('/settings/bulk_page').catch(() => null),
       ]);
 
       if (payRes?.data?.success && payRes?.data?.data) {
@@ -109,6 +128,15 @@ const SettingsAdminPage = () => {
         setInventorySettings({
           globalLowStockThreshold: invRes.data.data.globalLowStockThreshold ?? 10,
         });
+      }
+
+      if (bulkPageRes?.data?.success && bulkPageRes?.data?.data) {
+        const bp = bulkPageRes.data.data;
+        setBulkPageConfig((prev) => ({
+          categories: Array.isArray(bp.categories) && bp.categories.length > 0 ? bp.categories : prev.categories,
+          quantityOptions: Array.isArray(bp.quantityOptions) && bp.quantityOptions.length > 0 ? bp.quantityOptions : prev.quantityOptions,
+          whatsappNumber: bp.whatsappNumber || '',
+        }));
       }
     } catch (err) {
       console.warn('Failed to load settings:', err.message);
@@ -172,16 +200,23 @@ const SettingsAdminPage = () => {
     }
     setSaving(true);
     try {
-      await api.put('/settings/bulk_tiers', {
-        tiers: bulkTiers.map(t => ({
-          ...t,
-          minQty: Number(t.minQty),
-          maxQty: t.maxQty ? Number(t.maxQty) : null,
-          discountPercent: Number(t.discountPercent),
-        }))
-      });
+      await Promise.all([
+        api.put('/settings/bulk_tiers', {
+          tiers: bulkTiers.map(t => ({
+            ...t,
+            minQty: Number(t.minQty),
+            maxQty: t.maxQty ? Number(t.maxQty) : null,
+            discountPercent: Number(t.discountPercent),
+          }))
+        }),
+        api.put('/settings/bulk_page', {
+          categories: bulkPageConfig.categories.map((c) => String(c || '').trim()).filter(Boolean),
+          quantityOptions: bulkPageConfig.quantityOptions.map((q) => String(q || '').trim()).filter(Boolean),
+          whatsappNumber: String(bulkPageConfig.whatsappNumber || '').replace(/\D/g, ''),
+        }),
+      ]);
       setSaved(true);
-      toast.success('Bulk Order discount tiers saved live!');
+      toast.success('Bulk Order tiers & form dropdowns saved live!');
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save bulk discount tiers');
@@ -387,6 +422,122 @@ const SettingsAdminPage = () => {
                   />
                 </div>
 
+                {/* Bulk Page Form Dropdowns & WhatsApp */}
+                <div className="pt-4 border-t border-neutral-200 space-y-5">
+                  <div>
+                    <h3 className="text-sm font-bold text-neutral-900">Bulk Order Form Dropdowns &amp; Contact</h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Customize the dropdown options shown on the public Bulk Order page.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {/* Primary Uniform Categories */}
+                    <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-neutral-800">Primary Uniform Categories</span>
+                        <button
+                          type="button"
+                          onClick={() => setBulkPageConfig((prev) => ({ ...prev, categories: [...prev.categories, ''] }))}
+                          className="text-[11px] font-bold text-[#1a175a] hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus size={12} /> Add Option
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {bulkPageConfig.categories.map((cat, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={cat}
+                              onChange={(e) => {
+                                const next = [...bulkPageConfig.categories];
+                                next[idx] = e.target.value;
+                                setBulkPageConfig((prev) => ({ ...prev, categories: next }));
+                              }}
+                              placeholder="Category name"
+                              className="flex-1 border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                            />
+                            {bulkPageConfig.categories.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setBulkPageConfig((prev) => ({
+                                  ...prev,
+                                  categories: prev.categories.filter((_, i) => i !== idx),
+                                }))}
+                                className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                                title="Remove category"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Quantity Options */}
+                    <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-neutral-800">Quantity Dropdown Options</span>
+                        <button
+                          type="button"
+                          onClick={() => setBulkPageConfig((prev) => ({ ...prev, quantityOptions: [...prev.quantityOptions, ''] }))}
+                          className="text-[11px] font-bold text-[#1a175a] hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus size={12} /> Add Option
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {bulkPageConfig.quantityOptions.map((opt, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={opt}
+                              onChange={(e) => {
+                                const next = [...bulkPageConfig.quantityOptions];
+                                next[idx] = e.target.value;
+                                setBulkPageConfig((prev) => ({ ...prev, quantityOptions: next }));
+                              }}
+                              placeholder="Quantity option"
+                              className="flex-1 border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                            />
+                            {bulkPageConfig.quantityOptions.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setBulkPageConfig((prev) => ({
+                                  ...prev,
+                                  quantityOptions: prev.quantityOptions.filter((_, i) => i !== idx),
+                                }))}
+                                className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                                title="Remove option"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="max-w-sm">
+                    <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                      Bulk Desk WhatsApp Number (optional override)
+                    </label>
+                    <input
+                      type="text"
+                      value={bulkPageConfig.whatsappNumber}
+                      onChange={(e) => setBulkPageConfig((prev) => ({
+                        ...prev,
+                        whatsappNumber: e.target.value.replace(/\D/g, '').slice(0, 12),
+                      }))}
+                      placeholder="e.g. 919844028489"
+                      className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div className="pt-4 border-t border-brand-light flex items-center gap-3">
                   <button type="submit" disabled={saving} className="btn-primary flex items-center gap-2 text-sm px-5 py-2.5">
                     {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
@@ -515,6 +666,122 @@ const SettingsAdminPage = () => {
                   ))}
                 </div>
 
+                {/* Bulk Page Form Dropdowns & WhatsApp */}
+                <div className="pt-4 border-t border-neutral-200 space-y-5">
+                  <div>
+                    <h3 className="text-sm font-bold text-neutral-900">Bulk Order Form Dropdowns &amp; Contact</h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Customize the dropdown options shown on the public Bulk Order page.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {/* Primary Uniform Categories */}
+                    <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-neutral-800">Primary Uniform Categories</span>
+                        <button
+                          type="button"
+                          onClick={() => setBulkPageConfig((prev) => ({ ...prev, categories: [...prev.categories, ''] }))}
+                          className="text-[11px] font-bold text-[#1a175a] hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus size={12} /> Add Option
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {bulkPageConfig.categories.map((cat, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={cat}
+                              onChange={(e) => {
+                                const next = [...bulkPageConfig.categories];
+                                next[idx] = e.target.value;
+                                setBulkPageConfig((prev) => ({ ...prev, categories: next }));
+                              }}
+                              placeholder="Category name"
+                              className="flex-1 border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                            />
+                            {bulkPageConfig.categories.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setBulkPageConfig((prev) => ({
+                                  ...prev,
+                                  categories: prev.categories.filter((_, i) => i !== idx),
+                                }))}
+                                className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                                title="Remove category"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Quantity Options */}
+                    <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-neutral-800">Quantity Dropdown Options</span>
+                        <button
+                          type="button"
+                          onClick={() => setBulkPageConfig((prev) => ({ ...prev, quantityOptions: [...prev.quantityOptions, ''] }))}
+                          className="text-[11px] font-bold text-[#1a175a] hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus size={12} /> Add Option
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {bulkPageConfig.quantityOptions.map((opt, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={opt}
+                              onChange={(e) => {
+                                const next = [...bulkPageConfig.quantityOptions];
+                                next[idx] = e.target.value;
+                                setBulkPageConfig((prev) => ({ ...prev, quantityOptions: next }));
+                              }}
+                              placeholder="Quantity option"
+                              className="flex-1 border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                            />
+                            {bulkPageConfig.quantityOptions.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setBulkPageConfig((prev) => ({
+                                  ...prev,
+                                  quantityOptions: prev.quantityOptions.filter((_, i) => i !== idx),
+                                }))}
+                                className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                                title="Remove option"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="max-w-sm">
+                    <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                      Bulk Desk WhatsApp Number (optional override)
+                    </label>
+                    <input
+                      type="text"
+                      value={bulkPageConfig.whatsappNumber}
+                      onChange={(e) => setBulkPageConfig((prev) => ({
+                        ...prev,
+                        whatsappNumber: e.target.value.replace(/\D/g, '').slice(0, 12),
+                      }))}
+                      placeholder="e.g. 919844028489"
+                      className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div className="pt-4 border-t border-brand-light flex items-center gap-3">
                   <button type="submit" disabled={saving} className="btn-primary flex items-center gap-2 text-sm px-5 py-2.5">
                     {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
@@ -557,6 +824,122 @@ const SettingsAdminPage = () => {
                   onChange={e => setInventorySettings(s => ({ ...s, globalLowStockThreshold: e.target.value.replace(/[^\d]/g, '') }))}
                   helpText="When stock falls to or below this unit limit, an alert triggers in the admin header notification bell."
                 />
+
+                {/* Bulk Page Form Dropdowns & WhatsApp */}
+                <div className="pt-4 border-t border-neutral-200 space-y-5">
+                  <div>
+                    <h3 className="text-sm font-bold text-neutral-900">Bulk Order Form Dropdowns &amp; Contact</h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Customize the dropdown options shown on the public Bulk Order page.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {/* Primary Uniform Categories */}
+                    <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-neutral-800">Primary Uniform Categories</span>
+                        <button
+                          type="button"
+                          onClick={() => setBulkPageConfig((prev) => ({ ...prev, categories: [...prev.categories, ''] }))}
+                          className="text-[11px] font-bold text-[#1a175a] hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus size={12} /> Add Option
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {bulkPageConfig.categories.map((cat, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={cat}
+                              onChange={(e) => {
+                                const next = [...bulkPageConfig.categories];
+                                next[idx] = e.target.value;
+                                setBulkPageConfig((prev) => ({ ...prev, categories: next }));
+                              }}
+                              placeholder="Category name"
+                              className="flex-1 border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                            />
+                            {bulkPageConfig.categories.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setBulkPageConfig((prev) => ({
+                                  ...prev,
+                                  categories: prev.categories.filter((_, i) => i !== idx),
+                                }))}
+                                className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                                title="Remove category"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Quantity Options */}
+                    <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-neutral-800">Quantity Dropdown Options</span>
+                        <button
+                          type="button"
+                          onClick={() => setBulkPageConfig((prev) => ({ ...prev, quantityOptions: [...prev.quantityOptions, ''] }))}
+                          className="text-[11px] font-bold text-[#1a175a] hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus size={12} /> Add Option
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {bulkPageConfig.quantityOptions.map((opt, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={opt}
+                              onChange={(e) => {
+                                const next = [...bulkPageConfig.quantityOptions];
+                                next[idx] = e.target.value;
+                                setBulkPageConfig((prev) => ({ ...prev, quantityOptions: next }));
+                              }}
+                              placeholder="Quantity option"
+                              className="flex-1 border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                            />
+                            {bulkPageConfig.quantityOptions.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setBulkPageConfig((prev) => ({
+                                  ...prev,
+                                  quantityOptions: prev.quantityOptions.filter((_, i) => i !== idx),
+                                }))}
+                                className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                                title="Remove option"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="max-w-sm">
+                    <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                      Bulk Desk WhatsApp Number (optional override)
+                    </label>
+                    <input
+                      type="text"
+                      value={bulkPageConfig.whatsappNumber}
+                      onChange={(e) => setBulkPageConfig((prev) => ({
+                        ...prev,
+                        whatsappNumber: e.target.value.replace(/\D/g, '').slice(0, 12),
+                      }))}
+                      placeholder="e.g. 919844028489"
+                      className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs bg-white focus:border-[#1a175a] focus:outline-none"
+                    />
+                  </div>
+                </div>
 
                 <div className="pt-4 border-t border-brand-light flex items-center gap-3">
                   <button type="submit" disabled={saving} className="btn-primary flex items-center gap-2 text-sm px-5 py-2.5">

@@ -11,6 +11,7 @@ const {
   saveManualTracking,
   checkServiceability,
   checkPublicServiceability,
+  getPublicPostcodeDetails,
   handleTrackingWebhook,
   trackMyOrder,
 } = require('../controllers/shippingController');
@@ -22,6 +23,7 @@ const { hasPermission } = require('../middleware/rbac');
 // URLs containing "shiprocket", "kartrocket", "sr" or "kr", hence this neutral path.
 router.post('/webhook/tracking', handleTrackingWebhook);
 router.get('/public/serviceability', checkPublicServiceability);
+router.get('/public/postcode', getPublicPostcodeDetails);
 
 // Customer: tracking for one of their own orders
 router.get('/my/:id/track', verifyCustomer, trackMyOrder);

@@ -1,12 +1,34 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { useCart, formatColorLabel } from '../context/CartContext';
-import { Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
+import { Heart, ShoppingBag, Trash2, ArrowRight, Loader2 } from 'lucide-react';
 import ProductImage from '../components/ProductImage';
+
+const WISHLIST_BATCH_SIZE = 10;
+
 const WishlistPage = () => {
   const { wishlistItems, removeFromWishlist, addToCart } = useCart();
+  const [visibleCount, setVisibleCount] = useState(WISHLIST_BATCH_SIZE);
+  const loadMoreRef = useRef(null);
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || visibleCount >= wishlistItems.length || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(wishlistItems.length, prev + WISHLIST_BATCH_SIZE));
+        }
+      },
+      { rootMargin: '140px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visibleCount, wishlistItems.length]);
 
   const handleMoveToCart = (product) => {
     const fallbackColor = product.color || product.colors?.[0];
@@ -67,8 +89,9 @@ const WishlistPage = () => {
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
-              {wishlistItems.map((item) => (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+                {wishlistItems.slice(0, visibleCount).map((item) => (
                 <div
                   key={item.id}
                   className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
@@ -141,7 +164,21 @@ const WishlistPage = () => {
                   </div>
                 </div>
               ))}
-            </div>
+              </div>
+
+              {visibleCount < wishlistItems.length && (
+                <div ref={loadMoreRef} className="pt-6 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => Math.min(wishlistItems.length, prev + WISHLIST_BATCH_SIZE))}
+                    className="px-6 py-2.5 rounded-full bg-white border border-slate-200 hover:border-[#1A175A] text-xs font-bold text-[#1A175A] shadow-xs inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Loading more ({wishlistItems.length - visibleCount} remaining)</span>
+                  </button>
+                </div>
+              )}
+            </>
           )}
 
         </div>

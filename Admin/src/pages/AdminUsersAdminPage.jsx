@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import AccessDeniedView from '../components/AccessDeniedView';
+import { PaginationTop, PaginationBottom } from '../components/Pagination';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { checkPermission } from '../utils/rbac';
@@ -17,6 +18,8 @@ const AdminUsersAdminPage = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const { fieldErrors, clearFieldError, validateFields } = useFormValidation();
 
   // Modals
@@ -94,6 +97,21 @@ const AdminUsersAdminPage = () => {
       return matchesSearch && matchesRole;
     });
   }, [users, search, roleFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / limit));
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, roleFilter, limit]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const paginatedUsers = useMemo(() => {
+    const start = (page - 1) * limit;
+    return filteredUsers.slice(start, start + limit);
+  }, [filteredUsers, page, limit]);
 
   const handleAddUserSubmit = async (e) => {
     e.preventDefault();
@@ -295,7 +313,17 @@ const AdminUsersAdminPage = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto border border-neutral-200 rounded-2xl">
+        <div className="border border-neutral-200 rounded-2xl overflow-hidden">
+          <PaginationTop
+            totalItems={filteredUsers.length}
+            limit={limit}
+            currentPage={page}
+            onLimitChange={(newLimit) => {
+              setLimit(newLimit);
+              setPage(1);
+            }}
+          />
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-neutral-700">
             <thead className="bg-neutral-50 text-[11px] font-bold uppercase text-neutral-500 tracking-wider border-b border-neutral-200">
               <tr>
@@ -314,13 +342,13 @@ const AdminUsersAdminPage = () => {
                     Loading admin users...
                   </td>
                 </tr>
-              ) : filteredUsers.length === 0 ? (
+              ) : paginatedUsers.length === 0 ? (
                 <tr>
                   <td colSpan={canManageAdminUsers ? 5 : 4} className="py-12 text-center text-xs text-neutral-400">
                     No admin users found.
                   </td>
                 </tr>
-              ) : filteredUsers.map(u => {
+              ) : paginatedUsers.map(u => {
                 const roleObj = typeof u.role === 'object' ? u.role : roles.find(r => Number(r.id) === Number(u.roleId));
                 const roleName = typeof u.role === 'string' ? u.role : (roleObj?.name || 'Staff User');
 
@@ -387,6 +415,14 @@ const AdminUsersAdminPage = () => {
               })}
             </tbody>
           </table>
+          </div>
+          <PaginationBottom
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={filteredUsers.length}
+            limit={limit}
+            onPageChange={setPage}
+          />
         </div>
       </div>
 

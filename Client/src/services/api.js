@@ -1123,7 +1123,66 @@ export const verifyLoginOtpApi = async (email, otp) => {
   });
 };
 
+export const INDIAN_STATES = [
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Ladakh',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+];
+
+export const fetchShiprocketPostcodeDetails = async (pincode) => {
+  const clean = String(pincode || '').replace(/\D/g, '');
+  if (!/^[1-9]\d{5}$/.test(clean)) {
+    return { success: false, message: 'Enter a valid 6-digit pincode.' };
+  }
+  try {
+    const res = await fetch(`${API_BASE_URL}/shipping/public/postcode?pincode=${encodeURIComponent(clean)}`);
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.success) {
+      return {
+        success: false,
+        message: data?.message || 'Unable to fetch address details from Shiprocket.',
+      };
+    }
+    return data;
+  } catch {
+    return {
+      success: false,
+      message: 'Unable to reach Shiprocket address lookup.',
+    };
+  }
+};
+
 export const checkPincodeServiceability = async (pincode, { cod = false, weight } = {}) => {
+
   const clean = String(pincode || '').replace(/\D/g, '');
   if (!/^\d{6}$/.test(clean)) {
     return { success: false, serviceable: false, message: 'Please enter a valid 6-digit pincode.' };

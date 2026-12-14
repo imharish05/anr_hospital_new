@@ -2,8 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Breadcrumbs from '../components/Breadcrumbs';
+import SearchableSelect from '../components/SearchableSelect';
 import { useCart, formatColorLabel } from '../context/CartContext';
-import { fetchSetting, fetchAvailableCoupons, validateCouponApi, createCheckoutOrder, checkPincodeServiceability } from '../services/api';
+import { fetchSetting, fetchAvailableCoupons, validateCouponApi, createCheckoutOrder, checkPincodeServiceability, fetchShiprocketPostcodeDetails, INDIAN_STATES } from '../services/api';
+import { getDistrictsForState } from '../utils/indiaLocations';
 import { fetchAddressesApi, createAddressApi } from '../services/authApi';
 import { payForOrder, PAYMENT_OUTCOME } from '../services/paymentShippingApi';
 import { getShippingCharge } from '../utils/shipping';
@@ -102,8 +104,12 @@ const CheckoutPage = () => {
   const [saveToAddressBook, setSaveToAddressBook] = useState(true);
   const [addressLine, setAddressLine] = useState('');
   const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
   const [state, setState] = useState('');
   const [pincode, setPincode] = useState('');
+  const [postcodeLoading, setPostcodeLoading] = useState(false);
+  const [districtOptions, setDistrictOptions] = useState([]);
+  const [cityOptions, setCityOptions] = useState([]);
 
   // Billing Address
   const [sameAsShipping, setSameAsShipping] = useState(true);
@@ -111,8 +117,12 @@ const CheckoutPage = () => {
   const [billingPhone, setBillingPhone] = useState('');
   const [billingAddressLine, setBillingAddressLine] = useState('');
   const [billingCity, setBillingCity] = useState('');
+  const [billingDistrict, setBillingDistrict] = useState('');
   const [billingState, setBillingState] = useState('');
   const [billingPincode, setBillingPincode] = useState('');
+  const [billingPostcodeLoading, setBillingPostcodeLoading] = useState(false);
+  const [billingDistrictOptions, setBillingDistrictOptions] = useState([]);
+  const [billingCityOptions, setBillingCityOptions] = useState([]);
 
   // GST Invoice
   const [needGstInvoice, setNeedGstInvoice] = useState(false);
@@ -304,6 +314,61 @@ const CheckoutPage = () => {
     return () => { cancelled = true; };
   }, [pincode, paymentMethod, cartItems]);
 
+  // Auto-fill State, District & City from Shiprocket API when shipping 6-digit pincode is entered
+  useEffect(() => {
+    const cleanPin = String(pincode || '').replace(/\D/g, '');
+    if (!/^[1-9]\d{5}$/.test(cleanPin)) return undefined;
+    let cancelled = false;
+    setPostcodeLoading(true);
+    fetchShiprocketPostcodeDetails(cleanPin)
+      .then((res) => {
+        if (cancelled || !res?.success) return;
+        const nextDistricts = Array.isArray(res.districts) && res.districts.length > 0
+          ? res.districts
+          : res.district ? [res.district] : [];
+        const nextCities = Array.isArray(res.cities) && res.cities.length > 0
+          ? res.cities
+          : res.city ? [res.city] : [];
+        setDistrictOptions(nextDistricts);
+        setCityOptions(nextCities);
+        if (res.state) setState(res.state);
+        if (res.district || nextDistricts[0]) setDistrict(res.district || nextDistricts[0]);
+        if (res.city || nextCities[0]) setCity(res.city || nextCities[0]);
+      })
+      .finally(() => {
+        if (!cancelled) setPostcodeLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [pincode]);
+
+  // Auto-fill Billing State, District & City from Shiprocket API when billing 6-digit pincode is entered
+  useEffect(() => {
+    if (sameAsShipping) return undefined;
+    const cleanPin = String(billingPincode || '').replace(/\D/g, '');
+    if (!/^[1-9]\d{5}$/.test(cleanPin)) return undefined;
+    let cancelled = false;
+    setBillingPostcodeLoading(true);
+    fetchShiprocketPostcodeDetails(cleanPin)
+      .then((res) => {
+        if (cancelled || !res?.success) return;
+        const nextDistricts = Array.isArray(res.districts) && res.districts.length > 0
+          ? res.districts
+          : res.district ? [res.district] : [];
+        const nextCities = Array.isArray(res.cities) && res.cities.length > 0
+          ? res.cities
+          : res.city ? [res.city] : [];
+        setBillingDistrictOptions(nextDistricts);
+        setBillingCityOptions(nextCities);
+        if (res.state) setBillingState(res.state);
+        if (res.district || nextDistricts[0]) setBillingDistrict(res.district || nextDistricts[0]);
+        if (res.city || nextCities[0]) setBillingCity(res.city || nextCities[0]);
+      })
+      .finally(() => {
+        if (!cancelled) setBillingPostcodeLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [billingPincode, sameAsShipping]);
+
   const hasValidPincode = /^[1-9]\d{5}$/.test(String(pincode || '').replace(/\D/g, ''));
 
   // Same delivery rule the server applies when it creates the order
@@ -412,6 +477,7 @@ const CheckoutPage = () => {
       addressLine: addressLine.trim(),
       addressLine1: addressLine.trim(),
       city: city.trim(),
+      district: district.trim(),
       state: state.trim(),
       pincode: pincode.trim(),
       postalCode: pincode.trim(),
@@ -426,6 +492,7 @@ const CheckoutPage = () => {
           addressLine: billingAddressLine.trim(),
           addressLine1: billingAddressLine.trim(),
           city: billingCity.trim(),
+          district: billingDistrict.trim(),
           state: billingState.trim(),
           pincode: billingPincode.trim(),
           postalCode: billingPincode.trim(),
@@ -812,25 +879,74 @@ const CheckoutPage = () => {
                     />
                   </div>
 
-                  {/* City & Pincode */}
+                  {/* State & District */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                        State <span className="text-rose-500">*</span>
+                      </label>
+                      <SearchableSelect
+                        value={state}
+                        onChange={(val) => {
+                          if (val !== state) {
+                            setDistrict('');
+                            setCity('');
+                            setDistrictOptions([]);
+                            setCityOptions([]);
+                          }
+                          setState(val);
+                          if (selectedAddressId !== 'new') setSelectedAddressId('new');
+                        }}
+                        options={[state, ...INDIAN_STATES]}
+                        placeholder="Select State"
+                        searchPlaceholder="Search state..."
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                        District <span className="text-rose-500">*</span>
+                      </label>
+                      <SearchableSelect
+                        value={district}
+                        onChange={(val) => {
+                          setDistrict(val);
+                          if (!city) setCity(val);
+                          if (selectedAddressId !== 'new') setSelectedAddressId('new');
+                        }}
+                        options={[district, ...districtOptions, ...getDistrictsForState(state), city]}
+                        placeholder={postcodeLoading ? 'Loading...' : 'Select District'}
+                        searchPlaceholder="Search district..."
+                        disabled={!state && districtOptions.length === 0 && !district}
+                        disabledText="Select State or enter Pincode"
+                      />
+                    </div>
+                  </div>
+
+                  {/* City & Pincode (Pincode right before Country) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                         City <span className="text-rose-500">*</span>
                       </label>
-                      <input
-                        type="text"
-                        required
+                      <SearchableSelect
                         value={city}
-                        onChange={e => { setCity(e.target.value); if (selectedAddressId !== 'new') setSelectedAddressId('new'); }}
-                        placeholder="City"
-                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
+                        onChange={(val) => {
+                          setCity(val);
+                          if (selectedAddressId !== 'new') setSelectedAddressId('new');
+                        }}
+                        options={[city, ...cityOptions, district, ...getDistrictsForState(state)]}
+                        placeholder={postcodeLoading ? 'Loading...' : 'Select City'}
+                        searchPlaceholder="Search city..."
+                        disabled={!state && cityOptions.length === 0 && !city}
+                        disabledText="Select State or enter Pincode"
                       />
                     </div>
 
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                         Pincode <span className="text-rose-500">*</span>
+                        {postcodeLoading && <span className="ml-2 text-xs font-normal text-slate-500">Fetching via Shiprocket...</span>}
                       </label>
                       <input
                         type="text"
@@ -839,28 +955,14 @@ const CheckoutPage = () => {
                         required
                         value={pincode}
                         onChange={e => { setPincode(e.target.value.replace(/\D/g, '').slice(0, 6)); if (selectedAddressId !== 'new') setSelectedAddressId('new'); }}
-                        placeholder="6 digits"
-                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
+                        placeholder="6 digits (e.g. 560070)"
+                        className="w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
                       />
                     </div>
                   </div>
 
-                  {/* State & Country */}
+                  {/* Country */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                        State <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={state}
-                        onChange={e => { setState(e.target.value); if (selectedAddressId !== 'new') setSelectedAddressId('new'); }}
-                        placeholder="State"
-                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
-                      />
-                    </div>
-
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                         Country
@@ -870,7 +972,7 @@ const CheckoutPage = () => {
                         value="India"
                         readOnly
                         disabled
-                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50 text-slate-600 border border-slate-200 rounded-xl"
+                        className="w-full h-11 px-3.5 text-sm bg-slate-50 text-slate-600 border border-slate-200 rounded-xl"
                       />
                     </div>
                   </div>
@@ -903,72 +1005,150 @@ const CheckoutPage = () => {
                     </label>
 
                     {!sameAsShipping && (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 mt-2">
-                        <p className="text-xs font-bold text-slate-800">Billing Address</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-5 sm:p-6 space-y-4 mt-2">
+                        <h3 className="text-base font-bold text-[#1A175A]">Billing Address</h3>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Billing Name *</label>
+                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                              Full Name <span className="text-rose-500">*</span>
+                            </label>
                             <input
                               type="text"
                               required
                               value={billingName}
                               onChange={e => setBillingName(e.target.value)}
                               placeholder="Full name or accounts desk"
-                              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                              className="w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Billing Mobile *</label>
-                            <input
-                              type="tel"
-                              inputMode="numeric"
-                              maxLength={10}
-                              required
-                              value={billingPhone}
-                              onChange={e => setBillingPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                              placeholder="9876543210"
-                              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                            />
+                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                              Mobile Number <span className="text-rose-500">*</span>
+                            </label>
+                            <div className="flex">
+                              <span className="inline-flex items-center px-3 h-11 text-sm font-semibold text-slate-500 bg-slate-100 border border-r-0 border-slate-300 rounded-l-xl">
+                                IN +91
+                              </span>
+                              <input
+                                type="tel"
+                                inputMode="numeric"
+                                maxLength={10}
+                                required
+                                value={billingPhone}
+                                onChange={e => setBillingPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                                placeholder="9876543210"
+                                className="w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-r-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
+                              />
+                            </div>
                           </div>
                         </div>
+
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">Billing Street / Building *</label>
+                          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Street Address / House No. / Flat <span className="text-rose-500">*</span>
+                          </label>
                           <input
                             type="text"
                             required
                             value={billingAddressLine}
                             onChange={e => setBillingAddressLine(e.target.value)}
                             placeholder="Billing building, street, floor"
-                            className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                            className="w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
                           />
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <input
-                            type="text"
-                            required
-                            value={billingCity}
-                            onChange={e => setBillingCity(e.target.value)}
-                            placeholder="City *"
-                            className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                          />
-                          <input
-                            type="text"
-                            required
-                            value={billingState}
-                            onChange={e => setBillingState(e.target.value)}
-                            placeholder="State *"
-                            className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                          />
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={6}
-                            required
-                            value={billingPincode}
-                            onChange={e => setBillingPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                            placeholder="Pincode *"
-                            className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                          />
+
+                        {/* Billing State & District */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                              State <span className="text-rose-500">*</span>
+                            </label>
+                            <SearchableSelect
+                              value={billingState}
+                              onChange={(val) => {
+                                if (val !== billingState) {
+                                  setBillingDistrict('');
+                                  setBillingCity('');
+                                  setBillingDistrictOptions([]);
+                                  setBillingCityOptions([]);
+                                }
+                                setBillingState(val);
+                              }}
+                              options={[billingState, ...INDIAN_STATES]}
+                              placeholder="Select State"
+                              searchPlaceholder="Search state..."
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                              District <span className="text-rose-500">*</span>
+                            </label>
+                            <SearchableSelect
+                              value={billingDistrict}
+                              onChange={(val) => {
+                                setBillingDistrict(val);
+                                if (!billingCity) setBillingCity(val);
+                              }}
+                              options={[billingDistrict, ...billingDistrictOptions, ...getDistrictsForState(billingState), billingCity]}
+                              placeholder={billingPostcodeLoading ? 'Loading...' : 'Select District'}
+                              searchPlaceholder="Search district..."
+                              disabled={!billingState && billingDistrictOptions.length === 0 && !billingDistrict}
+                              disabledText="Select State or enter Pincode"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Billing City & Pincode (Pincode right before Country) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                              City <span className="text-rose-500">*</span>
+                            </label>
+                            <SearchableSelect
+                              value={billingCity}
+                              onChange={setBillingCity}
+                              options={[billingCity, ...billingCityOptions, billingDistrict, ...getDistrictsForState(billingState)]}
+                              placeholder={billingPostcodeLoading ? 'Loading...' : 'Select City'}
+                              searchPlaceholder="Search city..."
+                              disabled={!billingState && billingCityOptions.length === 0 && !billingCity}
+                              disabledText="Select State or enter Pincode"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                              Pincode <span className="text-rose-500">*</span>
+                              {billingPostcodeLoading && <span className="ml-2 text-xs font-normal text-slate-500">Fetching via Shiprocket...</span>}
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={6}
+                              required
+                              value={billingPincode}
+                              onChange={e => setBillingPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                              placeholder="6 digits (e.g. 560070)"
+                              className="w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Billing Country */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                              Country
+                            </label>
+                            <input
+                              type="text"
+                              value="India"
+                              readOnly
+                              disabled
+                              className="w-full h-11 px-3.5 text-sm bg-slate-100 text-slate-600 border border-slate-200 rounded-xl"
+                            />
+                          </div>
                         </div>
                       </div>
                     )}

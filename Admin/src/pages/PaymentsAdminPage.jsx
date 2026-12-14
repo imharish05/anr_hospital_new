@@ -1,9 +1,10 @@
 import { useEffect, useState, useMemo } from 'react';
 import AdminLayout from '../components/AdminLayout';
+import { PaginationTop, PaginationBottom } from '../components/Pagination';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
-import { FileSpreadsheet, Search, X } from 'lucide-react';
+import { FileSpreadsheet } from 'lucide-react';
 
 const PAY_STATUS = {
   PAID: 'bg-green-50 text-green-700',
@@ -17,6 +18,8 @@ const PaymentsAdminPage = () => {
   const [data, setData] = useState({ summary: [], refundedSummary: [], payments: [] });
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   useEffect(() => {
     const fetchPaymentData = async () => {
@@ -69,6 +72,21 @@ const PaymentsAdminPage = () => {
       return orderNoMatch || idMatch || refMatch || customerMatch;
     });
   }, [data.payments, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / limit));
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, limit]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const paginatedPayments = useMemo(() => {
+    const start = (page - 1) * limit;
+    return filteredPayments.slice(start, start + limit);
+  }, [filteredPayments, page, limit]);
 
   const handleExportToExcel = () => {
     try {
@@ -136,43 +154,28 @@ const PaymentsAdminPage = () => {
           </div>
 
           <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-brand-light flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3 flex-1 max-w-md">
-                <div className="relative w-full">
-                  <Search size={15} className="absolute left-3 top-2.5 text-neutral-400" />
-                  <input
-                    type="text"
-                    placeholder="Search by Order ID or Gateway Ref..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-white border border-neutral-300 rounded-lg pl-9 pr-8 py-1.5 text-xs text-neutral-800 placeholder-neutral-400 focus:ring-2 focus:ring-[#1a175a] focus:border-[#1a175a] outline-none transition-all shadow-sm"
-                    id="payment-search-input"
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-2 text-xs text-neutral-400 hover:text-neutral-600 cursor-pointer"
-                      title="Clear search"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-                <span className="text-xs text-brand-grey whitespace-nowrap">
-                  {filteredPayments.length} of {data.payments.length}
-                </span>
-              </div>
-
+            <PaginationTop
+              search={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search by Order ID or Gateway Ref..."
+              totalItems={filteredPayments.length}
+              limit={limit}
+              currentPage={page}
+              onLimitChange={(newLimit) => {
+                setLimit(newLimit);
+                setPage(1);
+              }}
+            >
               <button
                 onClick={handleExportToExcel}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition-all focus-visible:outline-emerald-600 cursor-pointer self-end sm:self-auto"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition-all focus-visible:outline-emerald-600 cursor-pointer"
                 id="export-payments"
                 title="Export filtered transactions to Excel (.xlsx)"
               >
                 <FileSpreadsheet size={14} />
                 <span>Export to Excel</span>
               </button>
-            </div>
+            </PaginationTop>
             <div className="overflow-x-auto">
               <table className="w-full text-sm" aria-label="Payments table">
                 <thead>
@@ -185,14 +188,14 @@ const PaymentsAdminPage = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredPayments.length === 0 ? (
+                  {paginatedPayments.length === 0 ? (
                     <tr>
                       <td colSpan="6" className="text-center py-8 text-brand-grey text-xs">
                         {searchQuery ? `No transactions match "${searchQuery}".` : 'No transactions found.'}
                       </td>
                     </tr>
                   ) : (
-                    filteredPayments.map(p => (
+                    paginatedPayments.map(p => (
                       <tr key={p.id} className="border-b border-brand-light hover:bg-brand-light/20 transition-colors">
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-[#1a175a]">{p.orderNo}</td>
                         <td className="px-4 py-3 font-semibold">
@@ -220,6 +223,13 @@ const PaymentsAdminPage = () => {
                 </tbody>
               </table>
             </div>
+            <PaginationBottom
+              currentPage={page}
+              totalPages={totalPages}
+              totalItems={filteredPayments.length}
+              limit={limit}
+              onPageChange={setPage}
+            />
           </div>
         </>
       )}

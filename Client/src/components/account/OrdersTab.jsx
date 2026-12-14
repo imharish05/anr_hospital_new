@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Package,
   AlertCircle,
   RefreshCw,
+  ChevronLeft,
   ChevronRight,
   ArrowLeft,
   XCircle,
@@ -299,6 +300,21 @@ const OrdersTab = ({
   toggleOrderTracking,
 }) => {
   const [selectedOrderId, setSelectedOrderId] = useState(null);
+  const ORDERS_PER_PAGE = 6;
+  const [ordersPage, setOrdersPage] = useState(1);
+
+  const totalOrderPages = Math.max(1, Math.ceil(orders.length / ORDERS_PER_PAGE));
+
+  useEffect(() => {
+    if (ordersPage > totalOrderPages) {
+      setOrdersPage(totalOrderPages);
+    }
+  }, [ordersPage, totalOrderPages]);
+
+  const paginatedOrders = orders.slice(
+    (ordersPage - 1) * ORDERS_PER_PAGE,
+    ordersPage * ORDERS_PER_PAGE
+  );
 
   const selectedOrder = selectedOrderId
     ? orders.find((o) => String(o.id) === String(selectedOrderId)) || null
@@ -800,7 +816,7 @@ const OrdersTab = ({
         </div>
 
         <div className="space-y-3.5">
-        {orders.map((ord) => {
+        {paginatedOrders.map((ord) => {
           const orderRef = ord.orderNumber || ord.id;
           const badge = getStatusBadge(ord);
           const items = Array.isArray(ord.items) ? ord.items : [];
@@ -900,6 +916,64 @@ const OrdersTab = ({
           );
         })}
         </div>
+
+        {totalOrderPages > 1 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            <span className="text-xs text-slate-500 font-medium">
+              Showing{' '}
+              <span className="font-bold text-slate-800">{(ordersPage - 1) * ORDERS_PER_PAGE + 1}</span>
+              –
+              <span className="font-bold text-slate-800">{Math.min(ordersPage * ORDERS_PER_PAGE, orders.length)}</span>
+              {' '}of <span className="font-bold text-slate-800">{orders.length}</span> orders
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={ordersPage === 1}
+                onClick={() => {
+                  setOrdersPage((p) => Math.max(1, p - 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-[#1A175A] hover:text-[#1A175A] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Prev</span>
+              </button>
+
+              {Array.from({ length: totalOrderPages }, (_, i) => i + 1).map((pNum) => (
+                <button
+                  key={pNum}
+                  type="button"
+                  onClick={() => {
+                    setOrdersPage(pNum);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className={`w-8 h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    ordersPage === pNum
+                      ? 'bg-[#1A175A] text-white shadow-xs'
+                      : 'bg-white border border-slate-200 text-slate-700 hover:border-[#1A175A] hover:text-[#1A175A]'
+                  }`}
+                >
+                  {pNum}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                disabled={ordersPage >= totalOrderPages}
+                onClick={() => {
+                  setOrdersPage((p) => Math.min(totalOrderPages, p + 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-[#1A175A] hover:text-[#1A175A] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Right Summary & Support Column */}

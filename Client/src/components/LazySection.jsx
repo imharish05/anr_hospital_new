@@ -25,7 +25,7 @@ export const SectionPlaceholder = ({ title = '', minHeight = 320 }) => (
 );
 
 export const RouteFallback = () => (
-  <UniversalLoaderOverlay message="Loading page..." fullScreen />
+  <UniversalLoaderOverlay message="Loading..." fullScreen />
 );
 
 /**
