@@ -1,0 +1,313 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-heading: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: var(--font-heading);
+  --font-sans: var(--font-body);
+
+  --color-bg:      #F8FAFC;
+  --color-text:    #0F172A;
+  --color-gold:    #1a175a;
+  --color-primary: #1a175a;
+  --color-white:   #FFFFFF;
+  --color-grey:    #64748B;
+  --color-light:   #E2E8F0;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ADMIN TYPOGRAPHY SYSTEM
+   • Headings & Titles: Playfair Display (Serif)
+   • Content & UI Elements: Montserrat (Sans-Serif)
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 1. Base Global Typography (Montserrat, 14–16px default) */
+body {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 2. All General Text, Forms, Tables, Inputs, Buttons, Badges, Navigation -> Montserrat */
+body,
+input,
+select,
+textarea,
+button,
+table,
+th,
+td,
+label,
+p,
+span,
+a,
+li,
+nav,
+div,
+.font-montserrat,
+.font-sans {
+  font-family: var(--font-body);
+}
+
+/* Tabular & lining numbers for data and financial precision */
+table, td, th, input, select, textarea, .tabular-nums, .stat-number {
+  font-variant-numeric: tabular-nums lining-nums normal;
+}
+
+/* 3. Headings, Subtitles, Card & Modal Titles System -> Playfair Display (Bold) */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-playfair,
+.font-serif,
+.admin-page-title,
+.admin-section-heading,
+.admin-card-title,
+.admin-modal-title,
+.admin-subtitle {
+  font-family: var(--font-heading) !important;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 700 !important;
+}
+
+/* 4. Typographic Hierarchy */
+
+/* Page titles: 32px, Playfair Display, weight 700 */
+.admin-page-title {
+  font-family: var(--font-heading) !important;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+/* Section headings: 24px, Playfair Display, weight 700 */
+.admin-section-heading {
+  font-family: var(--font-heading) !important;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Card titles, subtitles, and modal titles: 18–20px, Playfair Display, weight 700 */
+.admin-card-title,
+.admin-modal-title,
+.admin-subtitle {
+  font-family: var(--font-heading) !important;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* Body text: 14–16px, Montserrat, weight 400 */
+.admin-body-text {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* Labels and secondary text: 12–14px, Montserrat, weight 500 */
+label,
+.admin-label,
+.admin-secondary-text {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Buttons and navigation: 14–15px, Montserrat, weight 600 */
+button,
+.btn-primary,
+.btn-outline,
+nav a,
+.admin-button,
+.admin-nav-link {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SURFACES & EFFECTS
+   ═══════════════════════════════════════════════════════════════════ */
+
+.glass-nav {
+  background: rgba(248,250,252,0.93);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(226,232,240,0.8);
+}
+@supports (backdrop-filter: blur(1px)) { .glass-nav { background: rgba(248,250,252,0.85); } }
+
+/* Glass surface: Admin stat cards — float over gradient mesh */
+.glass-stat-card {
+  background: rgba(255,255,255,0.95);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 20px rgba(15,23,42,0.05);
+}
+@supports (backdrop-filter: blur(1px)) { .glass-stat-card { background: rgba(255,255,255,0.85); } }
+
+/* Gradient mesh background — dashboard only */
+.gradient-mesh {
+  background:
+    radial-gradient(ellipse at 10% 20%, rgba(26,23,90,0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 85% 10%, rgba(59,130,246,0.06) 0%, transparent 40%),
+    radial-gradient(ellipse at 50% 80%, rgba(20,184,166,0.04) 0%, transparent 50%),
+    #F8FAFC;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 24px;
+  background: #1a175a;
+  color: #fff;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-radius: 8px;
+}
+.btn-primary:hover {
+  background: #120f40;
+}
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 23px;
+  background: transparent;
+  color: #1A1A1A;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+  border: 1.5px solid #1A1A1A;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-radius: 8px;
+}
+.btn-outline:hover {
+  background: #1A1A1A;
+  color: #fff;
+}
+
+.skeleton {
+  background: linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 50%,#f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+@keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+
+:focus-visible { outline: 2px solid #1a175a; outline-offset: 2px; }
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 3px; }
+::-webkit-scrollbar-thumb { background: #1a175a; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #120f40; }
+
+/* Custom toggle switch styling - Uiverse.io by WhiteNervosa (Extra Compact & Aligned) */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 28px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.switch input[type="checkbox"] {
+  display: none;
+}
+
+.switch .slider {
+  background-color: #ffffff2b;
+  border-radius: 100px;
+  padding: 1px;
+  cursor: pointer;
+  transition: box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1) 0s;
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 16px;
+  box-shadow: rgba(0, 0, 0, 0.62) 0px 0px 2px inset,
+              rgba(0, 0, 0, 0.21) 0px 0px 0px 10px inset,
+              #22cc3f 0px 0px 0px 0px inset,
+              rgba(224, 224, 224, 0.45) 0px 1px 0px 0px;
+}
+
+.switch .slider::after {
+  content: "";
+  display: flex;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background-color: #e3e3e3;
+  border-radius: 200px;
+  position: absolute;
+  box-shadow: transparent 0px 0px 0px 1px, rgba(0, 0, 0, 0.3) 0px 2px 2px;
+  transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1) 0s, background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1) 0s;
+  will-change: left, background-color;
+}
+
+.switch input[type="checkbox"]:checked + .slider {
+  box-shadow: rgba(0, 0, 0, 0.62) 0px 0px 2px inset,
+              rgba(0, 0, 0, 0) 0px 0px 0px 0px inset,
+              #22cc3f 0px 0px 0px 10px inset,
+              rgba(224, 224, 224, 0.45) 0px 1px 0px 0px;
+}
+
+.switch input[type="checkbox"]:checked + .slider::after {
+  left: 14px;
+}
+
+/* ── Rich Text Editor (contenteditable) ──────────────────────────── */
+.rich-editor-area:empty::before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  pointer-events: none;
+}
+.rich-editor-area:focus { outline: none; }
+.rich-editor-area h1 { font-size: 1.5rem; font-weight: 700; margin: 0.5rem 0 0.25rem; line-height: 1.3; font-family: var(--font-heading) !important; text-transform: none; }
+.rich-editor-area h2 { font-size: 1.25rem; font-weight: 700; margin: 0.5rem 0 0.25rem; line-height: 1.3; font-family: var(--font-heading) !important; text-transform: none; }
+.rich-editor-area h3 { font-size: 1.05rem; font-weight: 700; margin: 0.4rem 0 0.2rem; line-height: 1.3; font-family: var(--font-heading) !important; text-transform: none; }
+.rich-editor-area ul { list-style: disc; padding-left: 1.5rem; margin: 0.4rem 0; }
+.rich-editor-area ol { list-style: decimal; padding-left: 1.5rem; margin: 0.4rem 0; }
+.rich-editor-area li { margin: 0.2rem 0; font-family: var(--font-body); }
+.rich-editor-area p  { margin: 0.25rem 0; font-family: var(--font-body); }
+
+/* Lock background page and Admin <main> scrolling whenever any popup / modal is open */
+html.modal-scroll-locked,
+html.modal-scroll-locked body,
+html.modal-scroll-locked main {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}

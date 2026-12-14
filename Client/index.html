@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/jpeg" href="/anr-logo.jpg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ANR Hospital Garments | Premium Medical Scrubs, Lab Coats & Healthcare Apparel</title>
+    <meta name="description" content="Shop premium medical scrubs, doctor's lab coats, aprons, nurse uniforms and healthcare garments. Designed for comfort, durability and performance by ANR Hospital Garments." />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <div id="root">
+      <div
+        role="status"
+        aria-label="Loading ANR Hospital Garments"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;background:#ffffff;font-family:Inter,system-ui,-apple-system,sans-serif;"
+      >
+        <div style="position:relative;width:80px;height:80px;display:flex;align-items:center;justify-content:center;">
+          <div style="position:absolute;inset:0;border-radius:9999px;border:2px solid rgba(40,184,181,0.6);animation:anr-hb-ring 1.35s cubic-bezier(0.2,0.7,0.3,1) infinite;"></div>
+          <div style="position:absolute;inset:6px;border-radius:9999px;border:1px solid rgba(26,23,90,0.25);animation:anr-hb-ring 1.35s cubic-bezier(0.2,0.7,0.3,1) 0.24s infinite;"></div>
+          <div style="position:relative;width:56px;height:56px;border-radius:9999px;background:#ffffff;border:1px solid rgba(226,232,240,0.8);box-shadow:0 4px 12px rgba(26,23,90,0.1);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px;animation:anr-hb 1.35s cubic-bezier(0.4,0,0.2,1) infinite;">
+            <img src="/anr-logo.jpg" alt="ANR" style="width:100%;height:100%;object-fit:contain;border-radius:9999px;" />
+          </div>
+        </div>
+        <div style="margin-top:12px;width:144px;height:36px;display:flex;align-items:center;justify-content:center;" aria-hidden="true">
+          <svg viewBox="0 0 140 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;">
+            <defs>
+              <linearGradient id="anr-boot-ecg-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#1A175A" stop-opacity="0.25" />
+                <stop offset="45%" stop-color="#28B8B5" stop-opacity="1" />
+                <stop offset="100%" stop-color="#1A175A" stop-opacity="0.95" />
+              </linearGradient>
+            </defs>
+            <path d="M4 20 L34 20 L41 14 L47 20 L54 20 L60 5 L67 32 L74 11 L79 20 L87 20 L94 15 L100 20 L136 20" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M4 20 L34 20 L41 14 L47 20 L54 20 L60 5 L67 32 L74 11 L79 20 L87 20 L94 15 L100 20 L136 20" stroke="url(#anr-boot-ecg-grad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray:240;stroke-dashoffset:240;animation:anr-ecg 1.35s ease-in-out infinite;" />
+          </svg>
+        </div>
+        <p style="margin:8px 0 4px;font-size:11px;font-weight:700;letter-spacing:0.18em;color:#1A175A;text-transform:uppercase;">ANR Hospital Garments</p>
+        <p style="margin:0;font-size:12px;font-weight:500;color:#64748b;display:flex;align-items:center;gap:6px;">
+          <span style="display:inline-block;width:6px;height:6px;border-radius:9999px;background:#28B8B5;animation:anr-hb 1.35s cubic-bezier(0.4,0,0.2,1) infinite;"></span>
+          Loading...
+        </p>
+        <style>
+          @keyframes anr-hb{0%,100%{transform:scale(1)}12%{transform:scale(1.13)}24%{transform:scale(0.98)}36%{transform:scale(1.08)}52%{transform:scale(1)}}
+          @keyframes anr-hb-ring{0%{transform:scale(0.88);opacity:0.65}45%,100%{transform:scale(1.42);opacity:0}}
+          @keyframes anr-ecg{0%{stroke-dashoffset:240;opacity:0.35}20%{opacity:1}75%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:-240;opacity:0.25}}
+        </style>
+      </div>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

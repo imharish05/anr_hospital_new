@@ -1,0 +1,153 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import Layout from '../components/Layout';
+import Breadcrumbs from '../components/Breadcrumbs';
+import { useCart, formatColorLabel } from '../context/CartContext';
+import { Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
+import ProductImage from '../components/ProductImage';
+const WishlistPage = () => {
+  const { wishlistItems, removeFromWishlist, addToCart } = useCart();
+
+  const handleMoveToCart = (product) => {
+    const fallbackColor = product.color || product.colors?.[0];
+    const fallbackSize =
+      product.size || (Array.isArray(product.sizes) && product.sizes[0]) || 'M';
+    addToCart(product, formatColorLabel(fallbackColor), fallbackSize);
+    removeFromWishlist(product.id);
+  };
+
+  return (
+    <Layout>
+      <Breadcrumbs items={[{ label: 'Saved Hospital Uniforms (Wishlist)' }]} />
+
+      <section className="py-5 sm:py-7 bg-slate-50 min-h-[60vh]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200/80">
+            <div>
+              <span className="text-[11px] uppercase font-extrabold tracking-widest text-[#1A175A]">
+                Healthcare Wardrobe
+              </span>
+              <div className="flex items-center gap-2.5 mt-0.5">
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+                  Your Wishlist
+                </h1>
+                {wishlistItems.length > 0 && (
+                  <span className="text-xs font-bold text-[#1A175A] bg-white border border-slate-200 px-2.5 py-0.5 rounded-full shadow-2xs">
+                    {wishlistItems.length} {wishlistItems.length === 1 ? 'Item' : 'Items'}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <Link
+              to="/products"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#1A175A] hover:bg-[#1A175A] hover:text-white hover:border-[#1A175A] transition-colors shadow-2xs"
+            >
+              <span>Continue Shopping</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {wishlistItems.length === 0 ? (
+            <div className="bg-white rounded-3xl p-12 text-center max-w-md mx-auto border border-slate-200 shadow-sm space-y-4">
+              <div className="w-16 h-16 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mx-auto">
+                <Heart className="w-8 h-8" />
+              </div>
+              <h3 className="text-lg font-black text-slate-900">Your Wishlist is Empty</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Save your favorite scrub suits, lab coats, and doctor aprons to compare colors and place bulk team orders later.
+              </p>
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#1A175A] hover:bg-[#141247] text-white text-xs font-bold shadow-md transition-all"
+              >
+                <span>Browse Collections</span>
+                <ArrowRight className="w-4 h-4 text-blue-200" />
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+              {wishlistItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                >
+                  <div className="relative aspect-square bg-slate-100 overflow-hidden group">
+                    <Link to={`/product/${item.slug || item.id}`} className="block w-full h-full">
+                      <ProductImage
+                        src={item.image}
+                        width={520}
+                        alt={item.name}
+                        containerClassName="w-full h-full bg-slate-100"
+                        className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => removeFromWishlist(item.id)}
+                      className="absolute top-2.5 right-2.5 z-10 p-1.5 rounded-full bg-white/95 text-rose-600 shadow-sm hover:bg-rose-600 hover:text-white transition-colors cursor-pointer"
+                      aria-label={`Remove ${item.name} from wishlist`}
+                      title="Remove from wishlist"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+                        {item.category || 'Medical Apparel'}
+                      </div>
+                      <h4 className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5 leading-snug">
+                        {item.name}
+                      </h4>
+                      {(item.color || item.size) && (
+                        <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                          {item.color && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                              {formatColorLabel(item.color)}
+                            </span>
+                          )}
+                          {item.size && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                              Size: {item.size}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="text-sm font-black text-[#1A175A] mt-1.5">
+                        ₹{Number(item.price || 0).toLocaleString()}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveToCart(item)}
+                        className="w-full py-2 px-3 rounded-xl bg-[#1A175A] hover:bg-[#141247] text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5 text-blue-200" />
+                        <span>Move to Cart</span>
+                      </button>
+
+                      <Link
+                        to={`/product/${item.slug || item.id}`}
+                        className="block text-center text-[11px] text-slate-500 hover:text-[#1A175A] font-semibold py-0.5"
+                      >
+                        View Full Details
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+        </div>
+      </section>
+    </Layout>
+  );
+};
+
+export default WishlistPage;

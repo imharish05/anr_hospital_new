@@ -1,0 +1,300 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color: #1e293b;
+    background-color: #ffffff;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+}
+
+/* Custom marquee animations */
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 28s linear infinite;
+}
+
+.animate-marquee:hover,
+.animate-marquee:active {
+  animation-play-state: paused;
+}
+
+/* Top Announcement Bar Slow & Human-Readable Marquee */
+@keyframes marquee-topbar {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.animate-marquee-topbar {
+  display: flex;
+  width: max-content;
+  animation: marquee-topbar 50s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-topbar:hover,
+.animate-marquee-topbar:active {
+  animation-play-state: paused;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Hide scrollbar for Chrome, Safari and Opera */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hide scrollbar for IE, Edge and Firefox */
+.scrollbar-none {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
+
+/* Smooth continuous skeleton shimmer flow (no opacity blinking) */
+@keyframes skeleton-flow {
+  0% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -50% 0;
+  }
+}
+
+.skeleton-bone {
+  background-color: #e9eef5;
+  background-image: linear-gradient(
+    90deg,
+    #e9eef5 0%,
+    #e9eef5 36%,
+    #f8fafc 50%,
+    #e9eef5 64%,
+    #e9eef5 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  animation: skeleton-flow 1.8s linear infinite;
+  will-change: background-position;
+}
+
+.skeleton-bone-soft {
+  background-color: #f3f6fa;
+  background-image: linear-gradient(
+    90deg,
+    #f3f6fa 0%,
+    #f3f6fa 36%,
+    #ffffff 50%,
+    #f3f6fa 64%,
+    #f3f6fa 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  animation: skeleton-flow 1.8s linear infinite;
+  will-change: background-position;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-bone,
+  .skeleton-bone-soft,
+  .animate-universal-progress,
+  .animate-ecg-pulse,
+  .animate-heartbeat,
+  .animate-heartbeat-ring {
+    animation: none !important;
+    background-image: none;
+  }
+}
+
+/* Universal top progress bar animation */
+@keyframes universal-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.animate-universal-progress {
+  animation: universal-progress 1.15s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Medical Heartbeat (lub-dub) & ECG Pulse Loader */
+@keyframes heartbeat-lubdub {
+  0%, 100% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.13);
+  }
+  24% {
+    transform: scale(0.98);
+  }
+  36% {
+    transform: scale(1.08);
+  }
+  52% {
+    transform: scale(1);
+  }
+}
+
+@keyframes heartbeat-ring {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+  45% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes ecg-pulse {
+  0% {
+    stroke-dashoffset: 240;
+    opacity: 0.35;
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -240;
+    opacity: 0.25;
+  }
+}
+
+.animate-heartbeat {
+  animation: heartbeat-lubdub 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.animate-heartbeat-ring {
+  animation: heartbeat-ring 1.35s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-ecg-pulse {
+  stroke-dasharray: 240;
+  stroke-dashoffset: 240;
+  animation: ecg-pulse 1.35s ease-in-out infinite;
+  will-change: stroke-dashoffset, opacity;
+}
+
+/* =========================================================
+   Brisko-Style Motion: Split-Text & Scroll Reveals
+   ========================================================= */
+
+/* Split-Text Masked Word & Character Reveal */
+.brisko-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  margin-bottom: -0.06em;
+  padding-bottom: 0.06em;
+}
+
+.brisko-ch {
+  display: inline-block;
+}
+
+/* Scroll reveal pre-animation state to avoid FOUC */
+.brisko-reveal-pending,
+.brisko-text-pending .brisko-ch {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brisko-reveal-pending,
+  .brisko-text-pending .brisko-ch {
+    opacity: 1 !important;
+  }
+}
+
+/* Smooth tactile lift on cards */
+[data-lift] {
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-lift]:hover {
+  transform: translateY(-4px);
+}
+
+/* Hero banner responsive height: normal aspect ratio on mobile so full banner is visible without cropping, full viewport on desktop */
+.hero-viewport-height {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  min-height: 0;
+}
+
+@media (min-width: 640px) {
+  .hero-viewport-height {
+    aspect-ratio: 21 / 9;
+    height: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-viewport-height {
+    aspect-ratio: auto;
+    height: calc(100vh - var(--anr-topbar-height, 0px) - var(--anr-navbar-height, 80px));
+    height: calc(100dvh - var(--anr-topbar-height, 0px) - var(--anr-navbar-height, 80px));
+    min-height: 440px;
+    max-height: 720px;
+  }
+}
+
+/* Phones: iOS Safari zooms the whole page when a focused field's text is under 16px.
+   Keeping form text at 16px on small screens stops that jump. */
+@media (max-width: 640px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Lock background page scrolling whenever any popup / modal / drawer is open */
+html.modal-scroll-locked,
+html.modal-scroll-locked body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}

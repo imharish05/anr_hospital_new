@@ -1,0 +1,175 @@
+'use strict';
+const { sequelize, Product, ProductVariant, Cart, CartItem } = require('../models');
+const { Op } = require('sequelize');
+
+const getStockStatus = async (req, res) => {
+  try {
+    const productId = parseInt(req.query.productId, 10);
+    const variantId = req.query.variantId ? parseInt(req.query.variantId, 10) : null;
+
+    if (!productId || isNaN(productId)) {
+      return res.status(400).json({ success: false, message: 'Valid productId is required' });
+    }
+
+    // 1. Determine Cart Owner (customer id or guest session token)
+    let cartWhere = {};
+    if (req.customer && req.customer.id) {
+      cartWhere = { customerId: req.customer.id };
+    } else {
+      const sessionId = req.cookies?.sessionId || req.headers['x-session-id'];
+      if (sessionId) {
+        cartWhere = { sessionId };
+      } else {
+        // No session exists yet, cartQty is 0
+        cartWhere = null;
+      }
+    }
+
+    // 2. Fetch server-derived cart quantity for this specific product / variant
+    let cartQty = 0;
+    if (cartWhere) {
+      const cart = await Cart.findOne({
+        where: cartWhere,
+        include: [{
+          model: CartItem,
+          as: 'items',
+          where: { productId, ...(variantId && { variantId }) }
+        }]
+      });
+      if (cart && cart.items && cart.items.length > 0) {
+        cartQty = cart.items[0].quantity;
+      }
+    }
+
+    // 3. Fetch current physical stock
+    let stock = 0;
+    if (variantId) {
+      const variant = await ProductVariant.findByPk(variantId);
+      if (variant) stock = variant.stock;
+    } else {
+      const product = await Product.findByPk(productId);
+      if (product) stock = product.stock;
+    }
+
+    // 4. Calculate available stock and status flags
+    const availableStock = Math.max(0, stock - cartQty);
+    let stockStatus = 'IN_STOCK';
+    let stockLabel = 'In Stock';
+    let canAddToCart = true;
+    let canBuyNow = true;
+
+    if (stock <= 0) {
+      stockStatus = 'OUT_OF_STOCK';
+      stockLabel = 'Out of Stock';
+      canAddToCart = false;
+      canBuyNow = false;
+    } else if (availableStock <= 0) {
+      stockStatus = 'MAX_IN_CART';
+      stockLabel = `Already in cart (${cartQty}/${stock})`;
+      canAddToCart = false;
+      canBuyNow = false;
+    } else if (stock >= 1 && stock <= 5) {
+      stockStatus = 'LOW_STOCK';
+      stockLabel = `Only ${stock} left`;
+    } else if (stock >= 6 && stock <= 10) {
+      stockStatus = 'LOW_STOCK';
+      stockLabel = 'Low Stock';
+    }
+
+    res.json({
+      success: true,
+      productId,
+      variantId,
+      stock,
+      cartQty,
+      availableStock,
+      stockStatus,
+      stockLabel,
+      canAddToCart,
+      canBuyNow
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const DEFAULT_LOW_STOCK_THRESHOLD = 10;
+
+const variantLabel = (attributes) => {
+  let attrs = attributes;
+  if (typeof attrs === 'string') {
+    try { attrs = JSON.parse(attrs); } catch (e) { attrs = null; }
+  }
+  if (!attrs || typeof attrs !== 'object') return '';
+  return Object.entries(attrs)
+    .filter(([, value]) => value !== null && value !== undefined && value !== '' && typeof value !== 'object')
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(' · ');
+};
+
+/**
+ * GET /api/stock-status/low-stock  (admin)
+ * Everything at or below its own low-stock threshold, lowest stock first:
+ *  - each variant of an active product
+ *  - each active product that has no variants (its own stock is what is sold)
+ */
+const getLowStockAlerts = async (req, res) => {
+  try {
+    const atOrBelowThreshold = (table) =>
+      sequelize.where(
+        sequelize.col(`${table}.stock`),
+        Op.lte,
+        sequelize.fn('COALESCE', sequelize.col(`${table}.lowStockThreshold`), DEFAULT_LOW_STOCK_THRESHOLD)
+      );
+
+    const [variants, products] = await Promise.all([
+      ProductVariant.findAll({
+        where: atOrBelowThreshold('ProductVariant'),
+        attributes: ['id', 'productId', 'sku', 'stock', 'lowStockThreshold', 'attributes'],
+        include: [{ model: Product, as: 'product', attributes: ['id', 'name'], where: { isActive: true }, required: true }],
+      }),
+      Product.findAll({
+        where: { [Op.and]: [{ isActive: true }, atOrBelowThreshold('Product')] },
+        attributes: ['id', 'name', 'sku', 'stock', 'lowStockThreshold'],
+        include: [{ model: ProductVariant, as: 'variants', attributes: ['id'], required: false }],
+      }),
+    ]);
+
+    const alerts = [
+      ...variants.map((v) => ({
+        id: `variant-${v.id}`,
+        productId: v.productId,
+        variantId: v.id,
+        name: v.product?.name || 'Product',
+        sku: v.sku || '',
+        variant: variantLabel(v.attributes),
+        stock: Number(v.stock) || 0,
+        threshold: v.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
+      })),
+      ...products
+        .filter((p) => !p.variants || p.variants.length === 0)
+        .map((p) => ({
+          id: `product-${p.id}`,
+          productId: p.id,
+          variantId: null,
+          name: p.name,
+          sku: p.sku || '',
+          variant: '',
+          stock: Number(p.stock) || 0,
+          threshold: p.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
+        })),
+    ].sort((a, b) => a.stock - b.stock || String(a.name).localeCompare(String(b.name)));
+
+    const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 100));
+    res.json({
+      success: true,
+      total: alerts.length,
+      outOfStock: alerts.filter((a) => a.stock <= 0).length,
+      alerts: alerts.slice(0, limit),
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { getStockStatus, getLowStockAlerts };
