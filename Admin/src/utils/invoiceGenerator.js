@@ -276,15 +276,18 @@ export const generateInvoiceHTML = (order) => {
 
   const processedItems = items.map((item, idx) => {
     const qty = Number(item.quantity || item.qty || 1);
-    const lineGrossPrice = Number(item.unitPrice || item.price || 0) * qty;
+    const lineBaseAmount = Number(item.unitPrice || item.price || 0) * qty;
     const rawRate = item.gstRate ?? item.taxRate ?? item.variant?.gstRate ?? item.product?.gstRate ?? item.selectedVariant?.gstRate ?? order.taxRate ?? defaultFallbackRate;
     const parsedRate = typeof rawRate === 'number' ? rawRate : parseFloat(String(rawRate).replace(/[^0-9.]/g, ''));
     const gstRate = !isNaN(parsedRate) ? parsedRate : defaultFallbackRate;
+    const itemGstType = String(item.gstType || item.product?.gstType || 'inclusive').toLowerCase();
+    const isExclusive = itemGstType === 'exclusive';
     const hsnCode = item.hsn || item.hsnCode || item.product?.hsn || (item.variant?.sku ? '8517' : '6109');
 
-    // Backward-calculate Taxable Value from Gross (Inclusive Pricing Model)
-    const taxableValue = lineGrossPrice / (1 + (gstRate / 100));
-    const taxAmount = lineGrossPrice - taxableValue;
+    // Exclusive: price is taxable value and GST is added on top. Inclusive: backward-calculate taxable value from gross.
+    const taxableValue = isExclusive ? lineBaseAmount : (lineBaseAmount / (1 + (gstRate / 100)));
+    const taxAmount = isExclusive ? (taxableValue * (gstRate / 100)) : (lineBaseAmount - taxableValue);
+    const lineGrossPrice = isExclusive ? (taxableValue + taxAmount) : lineBaseAmount;
     const unitRate = taxableValue / qty;
 
     totalTaxableValue += taxableValue;

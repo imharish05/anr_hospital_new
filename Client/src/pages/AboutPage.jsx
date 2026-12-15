@@ -37,6 +37,7 @@ const PHOTOS = {
   heroTop: '/about/lab-coat.jpg',
   heroBottom: '/uploads/settings/6d370ca0-33c5-47cd-9daa-c728e5e5ab8f.png',
   who: '/about/scrub-navy.jpg',
+  whoInset: '/uploads/settings/6d370ca0-33c5-47cd-9daa-c728e5e5ab8f.png',
   missionMain: '/uploads/settings/mission-gown.jpg',
   missionAccent: '/about/scrub-cargo.jpg',
 };
@@ -97,6 +98,7 @@ const mergeAbout = (remote) => {
       title: pick(r.who?.title, d.who.title),
       text: pick(r.who?.text, d.who.text),
       imageUrl: text(r.who?.imageUrl),
+      insetImageUrl: text(r.who?.insetImageUrl),
       whatWeMakeTitle: pick(r.who?.whatWeMakeTitle, d.who.whatWeMakeTitle),
       whatWeMakeItems: Array.isArray(r.who?.whatWeMakeItems) && r.who.whatWeMakeItems.filter((i) => text(i?.name)).length
         ? r.who.whatWeMakeItems.filter((i) => text(i?.name)).map((i) => ({ name: text(i.name), href: text(i.href) || '/products' }))
@@ -491,7 +493,7 @@ const AboutPage = () => {
                 {/* Smaller tilted overlapping inset photo at bottom-left */}
                 <div className="absolute -bottom-5 -left-6 w-36 -rotate-3 rounded-2xl border-4 border-white bg-white shadow-xl sm:w-44">
                   <Photo
-                    src={getImageUrl(PHOTOS.heroMain)}
+                    src={getImageUrl(about.who.insetImageUrl || PHOTOS.whoInset)}
                     alt="ANR hospital scrubs on rack"
                     className="aspect-[4/3] rounded-xl"
                   />

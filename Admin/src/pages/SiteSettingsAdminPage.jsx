@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Save,
@@ -16,8 +17,10 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Building2,
+  HelpCircle,
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
+import ScrollableTabs from '../components/ScrollableTabs';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { validateImageFile } from '../utils/fileValidation';
@@ -27,6 +30,7 @@ import StorefrontLinkInput from '../components/StorefrontLinkInput';
 const DEFAULT_ABOUT_PHOTOS = {
   hero: '/uploads/settings/6d370ca0-33c5-47cd-9daa-c728e5e5ab8f.png',
   who: '/about/scrub-navy.jpg',
+  whoInset: '/uploads/settings/6d370ca0-33c5-47cd-9daa-c728e5e5ab8f.png',
   missionMain: '/uploads/settings/mission-gown.jpg',
   missionAccent: '/about/scrub-cargo.jpg',
   missionAnrCare: '/uploads/products/77e26a5d-c13d-4416-a342-85e760820aa7.png',
@@ -40,6 +44,7 @@ const TABS = [
   { id: 'mission', label: 'Mission & Values', icon: Target },
   { id: 'bulk', label: 'Bulk & Institutions', icon: Building2 },
   { id: 'contact', label: 'Contact & Office', icon: MapPin },
+  { id: 'faqs', label: 'FAQs & Perks', icon: HelpCircle },
 ];
 
 const DEFAULT_SETTINGS = {
@@ -59,6 +64,7 @@ const DEFAULT_SETTINGS = {
     title: 'ANR Hospital Garments that only does Hospital Uniforms',
     text: 'In recent times, hospitals in India are growing faster than ever before. Now-a-days, healthcare professionals have been dramatically changing towards hygiene standards, professional identity and comfortable clinical performance.\n\nHence, for the above requirements, medical uniforms have become very vital and are most widely used in Indian hospitals today.\n\nANR Hospital Garments is specialized in medical uniforms and offers:',
     imageUrl: '',
+    insetImageUrl: '',
     whatWeMakeTitle: 'What we make',
     whatWeMakeItems: [
       { name: 'Scrub Suits', href: '/products?category=scrub-suits' },
@@ -169,13 +175,47 @@ const DEFAULT_FABRIC_FEATURES = {
   ],
 };
 
+const DEFAULT_FAQ_SETTINGS = {
+  eyebrow: 'Healthcare Procurement & Support',
+  title: 'Frequently Asked Questions',
+  subtitle: 'Everything doctors, clinics, and hospital procurement teams need to know about ANR Hospital Garments.',
+  shippingPerks: [
+    { title: 'PAN INDIA', description: 'Pan-India express dispatch across hospitals and clinics.' },
+    { title: 'Direct Bangalore Manufacturing', description: 'Factory-direct pricing with strict biomedical hygiene packing.' },
+    { title: 'GST Input Tax Invoices', description: 'Compliant HSN tax invoices issued for every clinic and hospital order.' },
+    { title: 'Pre-Shipment Cancellation', description: 'Full cancellation refund anytime before courier dispatch.' },
+  ],
+  items: [
+    {
+      category: 'Products & Sizing',
+      q: 'What fabric GSM do ANR scrub suits and lab coats use?',
+      a: 'Our scrub suits use breathable 180-210 GSM poly-viscose and cotton-rich clinical twill engineered for humid Indian wards, while doctor lab coats use crisp 220+ GSM medical suiting.',
+    },
+  ],
+};
+
 const SiteSettingsAdminPage = () => {
-  const [activeTab, setActiveTab] = useState('hero');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTabState] = useState(
+    TABS.some((t) => t.id === initialTab) ? initialTab : 'hero'
+  );
+  const setActiveTab = (nextTab) => {
+    setActiveTabState(nextTab);
+    setSearchParams({ tab: nextTab }, { replace: true });
+  };
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab && TABS.some((t) => t.id === paramTab) && paramTab !== activeTab) {
+      setActiveTabState(paramTab);
+    }
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [fabricFeatures, setFabricFeatures] = useState(DEFAULT_FABRIC_FEATURES);
+  const [faqSettings, setFaqSettings] = useState(DEFAULT_FAQ_SETTINGS);
   const [institutionsData, setInstitutionsData] = useState({
     eyebrow: 'Who We Supply',
     items: [
@@ -202,6 +242,12 @@ const SiteSettingsAdminPage = () => {
   const [whoDragging, setWhoDragging] = useState(false);
   const whoFileRef = useRef(null);
 
+  // Who We Are overlapping inset image states
+  const [whoInsetFile, setWhoInsetFile] = useState(null);
+  const [whoInsetPreview, setWhoInsetPreview] = useState('');
+  const [whoInsetDragging, setWhoInsetDragging] = useState(false);
+  const whoInsetRef = useRef(null);
+
   // Mission Main image states
   const [missionMainFile, setMissionMainFile] = useState(null);
   const [missionMainPreview, setMissionMainPreview] = useState('');
@@ -226,11 +272,22 @@ const SiteSettingsAdminPage = () => {
   const loadSettings = async () => {
     try {
       setLoading(true);
-      const [res, ffRes, instRes] = await Promise.all([
+      const [res, ffRes, instRes, faqRes] = await Promise.all([
         api.get('/site-settings/about'),
         api.get('/site-settings/fabric_features').catch(() => null),
         api.get('/site-settings/institutions').catch(() => null),
+        api.get('/site-settings/faqs').catch(() => null),
       ]);
+      if (faqRes?.data?.success && faqRes.data.data) {
+        const fq = faqRes.data.data;
+        setFaqSettings({
+          eyebrow: fq.eyebrow || DEFAULT_FAQ_SETTINGS.eyebrow,
+          title: fq.title || DEFAULT_FAQ_SETTINGS.title,
+          subtitle: fq.subtitle || DEFAULT_FAQ_SETTINGS.subtitle,
+          shippingPerks: Array.isArray(fq.shippingPerks) ? fq.shippingPerks : DEFAULT_FAQ_SETTINGS.shippingPerks,
+          items: Array.isArray(fq.items) ? fq.items : DEFAULT_FAQ_SETTINGS.items,
+        });
+      }
       if (instRes?.data?.success && instRes.data.data) {
         const inst = instRes.data.data;
         if (Array.isArray(inst.items) && inst.items.length) {
@@ -258,6 +315,7 @@ const SiteSettingsAdminPage = () => {
             eyebrow: d.hero?.eyebrow || DEFAULT_SETTINGS.hero.eyebrow,
             title: d.hero?.title || DEFAULT_SETTINGS.hero.title,
             text: d.hero?.text || DEFAULT_SETTINGS.hero.text,
+            imageUrl: d.hero?.imageUrl || '',
             tags: d.hero?.tags?.length ? d.hero.tags : DEFAULT_SETTINGS.hero.tags,
           },
           who: {
@@ -265,6 +323,7 @@ const SiteSettingsAdminPage = () => {
             title: d.who?.title || DEFAULT_SETTINGS.who.title,
             text: d.who?.text || DEFAULT_SETTINGS.who.text,
             imageUrl: d.who?.imageUrl || '',
+            insetImageUrl: d.who?.insetImageUrl || '',
             whatWeMakeTitle: d.who?.whatWeMakeTitle || DEFAULT_SETTINGS.who.whatWeMakeTitle,
             whatWeMakeItems: Array.isArray(d.who?.whatWeMakeItems) && d.who.whatWeMakeItems.length
               ? d.who.whatWeMakeItems
@@ -315,6 +374,7 @@ const SiteSettingsAdminPage = () => {
         });
         setHeroImagePreview(d.hero?.imageUrl || '');
         setWhoImagePreview(d.who?.imageUrl || '');
+        setWhoInsetPreview(d.who?.insetImageUrl || '');
         setMissionMainPreview(d.missionImages?.main || '');
         setMissionAccentPreview(d.missionImages?.accent || '');
         setMissionAnrCarePreview(d.missionImages?.anrCare || '');
@@ -554,6 +614,7 @@ const SiteSettingsAdminPage = () => {
 
       if (heroImageFile) fd.append('heroImage', heroImageFile);
       if (whoImageFile) fd.append('whoImage', whoImageFile);
+      if (whoInsetFile) fd.append('whoInsetImage', whoInsetFile);
       if (missionMainFile) fd.append('missionMain', missionMainFile);
       if (missionAccentFile) fd.append('missionAccent', missionAccentFile);
       if (missionAnrCareFile) fd.append('missionAnrCare', missionAnrCareFile);
@@ -566,6 +627,13 @@ const SiteSettingsAdminPage = () => {
       const cleanInstitutions = {
         ...institutionsData,
         items: (institutionsData.items || []).filter((it) => String(it?.title || '').trim()),
+      };
+      const cleanFaqs = {
+        eyebrow: String(faqSettings.eyebrow || '').trim() || DEFAULT_FAQ_SETTINGS.eyebrow,
+        title: String(faqSettings.title || '').trim() || DEFAULT_FAQ_SETTINGS.title,
+        subtitle: String(faqSettings.subtitle || '').trim() || DEFAULT_FAQ_SETTINGS.subtitle,
+        shippingPerks: (faqSettings.shippingPerks || []).filter((pk) => String(pk?.title || '').trim()),
+        items: (faqSettings.items || []).filter((it) => String(it?.q || '').trim() && String(it?.a || '').trim()),
       };
 
       const [res] = await Promise.all([
@@ -581,6 +649,7 @@ const SiteSettingsAdminPage = () => {
         }),
         api.put('/site-settings/fabric_features', cleanFabricFeatures).catch(() => null),
         api.put('/site-settings/institutions', cleanInstitutions).catch(() => null),
+        api.put('/site-settings/faqs', cleanFaqs).catch(() => null),
       ]);
 
       if (res.data && res.data.success) {
@@ -589,10 +658,12 @@ const SiteSettingsAdminPage = () => {
         setSettings(savedData);
         setHeroImagePreview(savedData.hero?.imageUrl || '');
         setWhoImagePreview(savedData.who?.imageUrl || '');
+        setWhoInsetPreview(savedData.who?.insetImageUrl || '');
         setMissionMainPreview(savedData.missionImages?.main || '');
         setMissionAccentPreview(savedData.missionImages?.accent || '');
         setHeroImageFile(null);
         setWhoImageFile(null);
+        setWhoInsetFile(null);
         setMissionMainFile(null);
         setMissionAccentFile(null);
       }
@@ -664,25 +735,7 @@ const SiteSettingsAdminPage = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-1.5 bg-white p-2 rounded-2xl border border-brand-light shadow-sm" role="tablist">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === id}
-              onClick={() => setActiveTab(id)}
-              className={`flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-xl whitespace-nowrap transition-all ${
-                activeTab === id
-                  ? 'bg-[#1a175a] text-white font-semibold shadow-sm'
-                  : 'text-brand-grey hover:text-brand-text hover:bg-neutral-100/80'
-              }`}
-            >
-              <Icon size={15} />
-              {label}
-            </button>
-          ))}
-        </div>
+        <ScrollableTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} />
 
         {/* Content Form */}
         <form onSubmit={handleSave} className="space-y-6">
@@ -1114,66 +1167,66 @@ const SiteSettingsAdminPage = () => {
                     </div>
                     </div>
 
-                    {/* Hero Photo Upload (Unified Banner-style) */}
+                    {/* Company Story Inset Photo Upload (Independent from Hero Photo) */}
                     <div className="space-y-3">
                       <div>
                         <label className="block text-xs font-semibold text-brand-grey mb-0.5">
-                          About Hero Photo
+                          Company Story Inset Photo
                         </label>
                         <p className="text-[11px] text-brand-grey">
-                          Displayed in the Hero section on the About page. PNG, JPG, or WebP up to 5MB.
+                          Displayed as the overlapping inset photo in the Company Story section on the About page. PNG, JPG, or WebP up to 5MB.
                         </p>
                       </div>
                       <div
-                        onClick={() => heroFileRef.current?.click()}
-                        onDragEnter={(e) => { e.preventDefault(); setHeroDragging(true); }}
-                        onDragOver={(e) => { e.preventDefault(); setHeroDragging(true); }}
-                        onDragLeave={(e) => { e.preventDefault(); setHeroDragging(false); }}
+                        onClick={() => whoInsetRef.current?.click()}
+                        onDragEnter={(e) => { e.preventDefault(); setWhoInsetDragging(true); }}
+                        onDragOver={(e) => { e.preventDefault(); setWhoInsetDragging(true); }}
+                        onDragLeave={(e) => { e.preventDefault(); setWhoInsetDragging(false); }}
                         onDrop={(e) => {
                           e.preventDefault();
-                          setHeroDragging(false);
+                          setWhoInsetDragging(false);
                           if (e.dataTransfer.files?.[0]) {
-                            processImagePicker(e.dataTransfer.files[0], setHeroImageFile, setHeroImagePreview, heroFileRef);
+                            processImagePicker(e.dataTransfer.files[0], setWhoInsetFile, setWhoInsetPreview, whoInsetRef);
                           }
                         }}
                         className={`relative border-2 border-dashed rounded-xl p-4 transition-all flex items-center justify-center cursor-pointer bg-neutral-50/60 ${
-                          heroDragging
+                          whoInsetDragging
                             ? 'border-[#1a175a] bg-blue-50/20'
                             : 'border-brand-light hover:border-[#1a175a]'
                         }`}
                       >
                         {(() => {
-                          const effectiveHeroSrc = heroImagePreview
-                            ? (heroImagePreview.startsWith('data:') ? heroImagePreview : getImageUrl(heroImagePreview))
-                            : DEFAULT_ABOUT_PHOTOS.hero;
-                          const isDefaultHero = !heroImagePreview;
+                          const effectiveWhoInsetSrc = whoInsetPreview
+                            ? (whoInsetPreview.startsWith('data:') ? whoInsetPreview : getImageUrl(whoInsetPreview))
+                            : DEFAULT_ABOUT_PHOTOS.whoInset;
+                          const isDefaultWhoInset = !whoInsetPreview;
                           return (
                             <>
                               <img
-                                src={effectiveHeroSrc}
-                                alt="About Hero Preview"
+                                src={effectiveWhoInsetSrc}
+                                alt="Company Story Inset Preview"
                                 onError={(e) => {
                                   e.currentTarget.onerror = null;
-                                  e.currentTarget.src = DEFAULT_ABOUT_PHOTOS.hero;
+                                  e.currentTarget.src = DEFAULT_ABOUT_PHOTOS.whoInset;
                                 }}
                                 className="max-h-52 w-auto mx-auto rounded-lg object-contain"
                               />
                               <span className={`absolute top-3 left-3 text-[10px] font-semibold px-2.5 py-0.5 rounded-full shadow-xs ${
-                                isDefaultHero
+                                isDefaultWhoInset
                                   ? 'bg-white text-neutral-700 border border-neutral-200'
                                   : 'bg-emerald-600 text-white'
                               }`}>
-                                {isDefaultHero ? 'Default Photo (Click to replace)' : heroImageFile ? 'New File Ready' : 'Custom Photo'}
+                                {isDefaultWhoInset ? 'Default Photo (Click to replace)' : whoInsetFile ? 'New File Ready' : 'Custom Photo'}
                               </span>
-                              {!isDefaultHero && (
+                              {!isDefaultWhoInset && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setHeroImageFile(null);
-                                    setHeroImagePreview('');
-                                    setSettings(prev => ({ ...prev, hero: { ...prev.hero, imageUrl: '' } }));
-                                    if (heroFileRef.current) heroFileRef.current.value = '';
+                                    setWhoInsetFile(null);
+                                    setWhoInsetPreview('');
+                                    setSettings(prev => ({ ...prev, who: { ...prev.who, insetImageUrl: '' } }));
+                                    if (whoInsetRef.current) whoInsetRef.current.value = '';
                                   }}
                                   className="absolute top-3 right-3 bg-white hover:bg-rose-50 text-neutral-600 hover:text-rose-600 border border-neutral-200 p-1.5 rounded-full shadow-xs transition-colors"
                                   title="Revert to default storefront photo"
@@ -1186,8 +1239,8 @@ const SiteSettingsAdminPage = () => {
                         })()}
                         <input
                           type="file"
-                          ref={heroFileRef}
-                          onChange={(e) => processImagePicker(e, setHeroImageFile, setHeroImagePreview, heroFileRef)}
+                          ref={whoInsetRef}
+                          onChange={(e) => processImagePicker(e, setWhoInsetFile, setWhoInsetPreview, whoInsetRef)}
                           accept="image/*"
                           className="hidden"
                         />
@@ -2549,6 +2602,226 @@ const SiteSettingsAdminPage = () => {
                         placeholder="https://www.google.com/maps/..."
                       />
                     </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* ── TAB 7: FAQS & SHIPPING PERKS ───────────────────────────── */}
+            {activeTab === 'faqs' && (
+              <motion.div
+                key="faqs"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-6"
+              >
+                {/* Section Header */}
+                <div className="bg-white rounded-2xl border border-brand-light shadow-sm p-6 space-y-4">
+                  <div className="border-b border-brand-light pb-3">
+                    <h3 className="text-base font-semibold text-brand-text">Home Page &amp; FAQ Page Header</h3>
+                    <p className="text-xs text-brand-grey mt-0.5">
+                      Controls the FAQ section on the Home Page and the dedicated /faq page.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-brand-grey mb-1.5">Eyebrow Label</label>
+                      <input
+                        type="text"
+                        value={faqSettings.eyebrow}
+                        onChange={(e) => setFaqSettings((prev) => ({ ...prev, eyebrow: e.target.value }))}
+                        className="w-full border border-brand-light px-3.5 py-2.5 rounded-lg text-sm focus:outline-none focus:border-[#1a175a]"
+                        placeholder="Healthcare Procurement & Support"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-brand-grey mb-1.5">Section Title</label>
+                      <input
+                        type="text"
+                        value={faqSettings.title}
+                        onChange={(e) => setFaqSettings((prev) => ({ ...prev, title: e.target.value }))}
+                        className="w-full border border-brand-light px-3.5 py-2.5 rounded-lg text-sm focus:outline-none focus:border-[#1a175a]"
+                        placeholder="Frequently Asked Questions"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-brand-grey mb-1.5">Subtitle</label>
+                      <input
+                        type="text"
+                        value={faqSettings.subtitle}
+                        onChange={(e) => setFaqSettings((prev) => ({ ...prev, subtitle: e.target.value }))}
+                        className="w-full border border-brand-light px-3.5 py-2.5 rounded-lg text-sm focus:outline-none focus:border-[#1a175a]"
+                        placeholder="Everything doctors, clinics, and hospital procurement teams need to know..."
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* FAQ Items */}
+                <div className="bg-white rounded-2xl border border-brand-light shadow-sm p-6 space-y-4">
+                  <div className="border-b border-brand-light pb-3 flex items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-semibold text-brand-text">Questions &amp; Answers ({faqSettings.items.length})</h3>
+                      <p className="text-xs text-brand-grey mt-0.5">
+                        Add, edit, or remove FAQ items displayed on the storefront.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFaqSettings((prev) => ({
+                          ...prev,
+                          items: [
+                            ...prev.items,
+                            { category: 'Products & Sizing', q: '', a: '' },
+                          ],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a175a] text-white text-xs font-semibold hover:bg-[#141247] transition-colors cursor-pointer shrink-0"
+                    >
+                      <Plus size={14} /> Add FAQ
+                    </button>
+                  </div>
+
+                  <div className="space-y-4">
+                    {faqSettings.items.map((item, idx) => (
+                      <div key={idx} className="rounded-xl border border-brand-light bg-neutral-50/50 p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs font-bold text-[#1a175a] uppercase tracking-wider">FAQ #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFaqSettings((prev) => ({
+                                ...prev,
+                                items: prev.items.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                          >
+                            <Trash2 size={13} /> Remove
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-brand-grey mb-1">Category</label>
+                            <input
+                              type="text"
+                              value={item.category || ''}
+                              onChange={(e) =>
+                                setFaqSettings((prev) => ({
+                                  ...prev,
+                                  items: prev.items.map((it, i) => (i === idx ? { ...it, category: e.target.value } : it)),
+                                }))
+                              }
+                              className="w-full border border-brand-light bg-white px-3 py-2 rounded-lg text-sm focus:outline-none focus:border-[#1a175a]"
+                              placeholder="Products & Sizing"
+                            />
+                          </div>
+                          <div className="md:col-span-2">
+                            <label className="block text-[11px] font-semibold text-brand-grey mb-1">Question *</label>
+                            <input
+                              type="text"
+                              value={item.q || ''}
+                              onChange={(e) =>
+                                setFaqSettings((prev) => ({
+                                  ...prev,
+                                  items: prev.items.map((it, i) => (i === idx ? { ...it, q: e.target.value } : it)),
+                                }))
+                              }
+                              className="w-full border border-brand-light bg-white px-3 py-2 rounded-lg text-sm focus:outline-none focus:border-[#1a175a]"
+                              placeholder="Enter question..."
+                            />
+                          </div>
+                          <div className="md:col-span-3">
+                            <label className="block text-[11px] font-semibold text-brand-grey mb-1">Answer *</label>
+                            <textarea
+                              rows={2}
+                              value={item.a || ''}
+                              onChange={(e) =>
+                                setFaqSettings((prev) => ({
+                                  ...prev,
+                                  items: prev.items.map((it, i) => (i === idx ? { ...it, a: e.target.value } : it)),
+                                }))
+                              }
+                              className="w-full border border-brand-light bg-white px-3 py-2 rounded-lg text-sm focus:outline-none focus:border-[#1a175a] leading-relaxed"
+                              placeholder="Enter answer..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Shipping & Trust Perks */}
+                <div className="bg-white rounded-2xl border border-brand-light shadow-sm p-6 space-y-4">
+                  <div className="border-b border-brand-light pb-3 flex items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-semibold text-brand-text">Shipping &amp; Trust Perks ({faqSettings.shippingPerks.length})</h3>
+                      <p className="text-xs text-brand-grey mt-0.5">
+                        Highlight cards shown alongside the FAQ section on the Home Page.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFaqSettings((prev) => ({
+                          ...prev,
+                          shippingPerks: [...prev.shippingPerks, { title: '', description: '' }],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#1a175a] text-[#1a175a] text-xs font-semibold hover:bg-[#1a175a] hover:text-white transition-colors cursor-pointer shrink-0"
+                    >
+                      <Plus size={14} /> Add Perk
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {faqSettings.shippingPerks.map((perk, idx) => (
+                      <div key={idx} className="rounded-xl border border-brand-light bg-neutral-50/50 p-4 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-[#1a175a]">Perk #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFaqSettings((prev) => ({
+                                ...prev,
+                                shippingPerks: prev.shippingPerks.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={perk.title || ''}
+                          onChange={(e) =>
+                            setFaqSettings((prev) => ({
+                              ...prev,
+                              shippingPerks: prev.shippingPerks.map((pk, i) => (i === idx ? { ...pk, title: e.target.value } : pk)),
+                            }))
+                          }
+                          className="w-full border border-brand-light bg-white px-3 py-2 rounded-lg text-sm font-semibold focus:outline-none focus:border-[#1a175a]"
+                          placeholder="Perk title (e.g. PAN INDIA)"
+                        />
+                        <textarea
+                          rows={2}
+                          value={perk.description || ''}
+                          onChange={(e) =>
+                            setFaqSettings((prev) => ({
+                              ...prev,
+                              shippingPerks: prev.shippingPerks.map((pk, i) => (i === idx ? { ...pk, description: e.target.value } : pk)),
+                            }))
+                          }
+                          className="w-full border border-brand-light bg-white px-3 py-2 rounded-lg text-xs focus:outline-none focus:border-[#1a175a]"
+                          placeholder="Short description..."
+                        />
+                      </div>
+                    ))}
                   </div>
                 </div>
               </motion.div>

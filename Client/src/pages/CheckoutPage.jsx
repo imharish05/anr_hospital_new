@@ -378,7 +378,46 @@ const CheckoutPage = () => {
     : (selectedCourier && Number(selectedCourier.rate) > 0
         ? Math.round(Number(selectedCourier.rate))
         : (couriersLoading ? 0 : getShippingCharge(subtotal, appliedCoupon)));
-  const finalPayable = Math.max(0, subtotal - discountAmount) + shippingCharge;
+  const gstSummary = React.useMemo(() => {
+    let exclusiveGstAmount = 0;
+    let inclusiveGstAmount = 0;
+    let hasExclusive = false;
+    let hasInclusive = false;
+    const exclusiveRates = new Set();
+
+    for (const item of cartItems) {
+      const qty = Number(item.quantity) || 1;
+      const itemLineTotal = (Number(item.price) || 0) * qty;
+      const itemDiscount = subtotal > 0 ? (discountAmount * itemLineTotal) / subtotal : 0;
+      const itemTaxable = Math.max(0, itemLineTotal - itemDiscount);
+
+      const rawGst = item.gstRate ?? item.product?.gstRate ?? '0%';
+      const parsedRate = parseFloat(String(rawGst).replace(/[^0-9.]/g, ''));
+      const rate = Number.isFinite(parsedRate) ? parsedRate : 0;
+      const isExclusive = String(item.gstType || item.product?.gstType || 'inclusive').toLowerCase() === 'exclusive';
+
+      if (isExclusive && rate > 0) {
+        hasExclusive = true;
+        exclusiveRates.add(rate);
+        exclusiveGstAmount += Math.round((itemTaxable * rate) / 100);
+      } else {
+        hasInclusive = true;
+        if (rate > 0) {
+          inclusiveGstAmount += Math.round((itemTaxable * rate) / (100 + rate));
+        }
+      }
+    }
+
+    return {
+      exclusiveGstAmount,
+      inclusiveGstAmount,
+      hasExclusive,
+      hasInclusive,
+      exclusiveRates: Array.from(exclusiveRates).sort((a, b) => a - b),
+    };
+  }, [cartItems, subtotal, discountAmount]);
+
+  const finalPayable = Math.max(0, subtotal - discountAmount) + shippingCharge + gstSummary.exclusiveGstAmount;
 
   const applyPromoCode = async (rawCode) => {
     const trimmed = String(rawCode || '').trim().toUpperCase();
@@ -1522,11 +1561,24 @@ const CheckoutPage = () => {
                     </div>
                   )}
 
+                  {gstSummary.exclusiveGstAmount > 0 && (
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>
+                        GST{gstSummary.exclusiveRates.length === 1 ? ` (${gstSummary.exclusiveRates[0]}%)` : ''}
+                      </span>
+                      <span className="font-semibold text-slate-900">+₹{gstSummary.exclusiveGstAmount.toLocaleString()}</span>
+                    </div>
+                  )}
+
                   <div className="flex items-baseline justify-between pt-3.5 border-t border-slate-200">
                     <span className="text-sm font-bold uppercase tracking-wide text-slate-900">TOTAL</span>
                     <div className="text-right">
                       <span className="text-xl font-bold text-slate-900">₹{finalPayable.toLocaleString()}</span>
-                      <span className="block text-[11px] text-slate-400 font-normal mt-0.5">Inclusive of all taxes</span>
+                      <span className="block text-[11px] text-slate-400 font-normal mt-0.5">
+                        {gstSummary.exclusiveGstAmount > 0
+                          ? (gstSummary.hasInclusive ? 'Includes GST on inclusive items' : 'GST added above')
+                          : 'Includes GST'}
+                      </span>
                     </div>
                   </div>
                 </div>

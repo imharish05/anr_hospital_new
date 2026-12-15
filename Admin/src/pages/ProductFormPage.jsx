@@ -69,7 +69,8 @@ const resolvePresetValues = (optName = '') => {
 const EMPTY_FORM = {
   name: '', slug: '', shortDescription: '', description: '', price: '', comparePrice: '',
   stock: '', sku: '', categoryId: '', subCategoryId: '',
-  gstRate: '0%',
+  gstRate: '0',
+  gstType: 'inclusive',
   weight: '', length: '', breadth: '', height: '',
   isFeatured: false,
   isNewArrival: false, isBestSeller: false, isActive: true, isEmbroideryAvailable: true,
@@ -80,7 +81,19 @@ const EMPTY_FORM = {
   returnAndExchange: '',
 };
 
-const GST_RATES = ['0%', '5%', '12%', '18%'];
+const parseGstValue = (raw) => {
+  const cleaned = String(raw ?? '').replace(/%/g, '').trim();
+  if (cleaned === '') return '0';
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? String(Math.round(n)) : '0';
+};
+
+const formatGstPercent = (raw) => {
+  const n = parseFloat(String(raw ?? '').replace(/%/g, '').trim());
+  if (!Number.isFinite(n) || n < 0) return '0%';
+  return `${Math.round(n)}%`;
+};
+
 const FABRIC_SUGGESTIONS = ['Classic', 'Ecoflex', 'Ecoflex Lite', 'Fleece'];
 
 const parseAttrs = (raw) => {
@@ -257,7 +270,8 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     stock: product.stock !== undefined ? product.stock : '0',
     categoryId: product.categoryId || '',
     subCategoryId: product.subCategoryId || '',
-    gstRate: product.gstRate || '0%',
+    gstRate: parseGstValue(product.gstRate),
+    gstType: product.gstType === 'exclusive' ? 'exclusive' : 'inclusive',
     weight: toFieldValue(product.weight),
     length: toFieldValue(product.length),
     breadth: toFieldValue(product.breadth),
@@ -380,7 +394,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
           mrp: toFieldValue(primaryVar.mrp),
           stock: toFieldValue(primaryVar.stock, product.stock ?? '0'),
           lowStockThreshold: toFieldValue(primaryVar.lowStockThreshold, '10'),
-          gstRate: product?.gstRate || primaryVar.gstRate || '0%',
+          gstRate: formatGstPercent(product?.gstRate || primaryVar.gstRate || '0%'),
           attributes: rawAttrs,
           colorHex: primaryVar.colorHex || null,
           existingImages: gallery,
@@ -465,7 +479,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
           mrp: form.comparePrice || '',
           stock: form.stock || '',
           lowStockThreshold: '',
-          gstRate: form.gstRate || '0%',
+          gstRate: formatGstPercent(form.gstRate),
           attributes: combo,
           colorHex,
           existingImages: [],
@@ -731,8 +745,16 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     if (!form.categoryId) {
       recordError('categoryId', 'org-category', 'Category is required');
     }
+    if (filteredSubCategories.length > 0 && !form.subCategoryId) {
+      recordError('subCategoryId', 'org-subcategory', 'Sub-Category is required');
+    }
     if (!form.filterGender) {
       recordError('filterGender', 'org-gender', 'Gender is required');
+    }
+    const rawGst = String(form.gstRate ?? '').replace(/%/g, '').trim();
+    const parsedGst = /^\d+$/.test(rawGst) ? parseInt(rawGst, 10) : NaN;
+    if (!Number.isInteger(parsedGst) || parsedGst < 0 || parsedGst > 100) {
+      recordError('gstRate', 'product-gst-rate', 'GST Rate must be a whole number between 0 and 100');
     }
 
     const validOptions = optionRows.filter(r => {
@@ -840,7 +862,8 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     fd.append('description', form.description || '');
     fd.append('categoryId', form.categoryId || '');
     fd.append('subCategoryId', form.subCategoryId || '');
-    fd.append('gstRate', form.gstRate || '0%');
+    fd.append('gstRate', formatGstPercent(parsedGst));
+    fd.append('gstType', form.gstType === 'exclusive' ? 'exclusive' : 'inclusive');
     fd.append('weight', String(parsedWeight));
     fd.append('length', String(parsedLength));
     fd.append('breadth', String(parsedBreadth));
@@ -909,7 +932,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
           mrp: numOrNull(v.mrp),
           stock: Number(v.stock) || 0,
           lowStockThreshold: Number(v.lowStockThreshold) || 10,
-          gstRate: form.gstRate || '0%',
+          gstRate: formatGstPercent(parsedGst),
           attributes: v.attributes || {},
           colorHex: v.colorHex || null,
           mainImage: sanitizedMain,
@@ -1768,6 +1791,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
                 value={form.categoryId}
                 onChange={e => {
                   clearFieldError('categoryId');
+                  clearFieldError('subCategoryId');
                   setForm(p => ({ ...p, categoryId: e.target.value, subCategoryId: '' }));
                 }}
                 required
@@ -1788,14 +1812,17 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
               <select
                 id="org-subcategory"
                 value={form.subCategoryId}
-                onChange={e => set('subCategoryId', e.target.value)}
+                onChange={e => { set('subCategoryId', e.target.value); clearFieldError('subCategoryId'); }}
                 required={filteredSubCategories.length > 0}
                 disabled={!form.categoryId}
-                className="w-full border border-brand-light bg-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#1a175a] rounded-lg disabled:bg-neutral-100 disabled:text-neutral-400"
+                className={`w-full border bg-white px-3 py-2.5 text-sm focus:outline-none rounded-lg disabled:bg-neutral-100 disabled:text-neutral-400 ${
+                  fieldErrors.subCategoryId ? 'border-red-500 ring-2 ring-red-500/20' : 'border-brand-light focus:border-[#1a175a]'
+                }`}
               >
                 <option value="">{!form.categoryId ? '— Select Category First —' : 'Select Sub-Category'}</option>
                 {filteredSubCategories.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
+              {fieldErrors.subCategoryId && <p className="text-xs font-semibold text-red-600 mt-1">{fieldErrors.subCategoryId}</p>}
             </div>
 
             <div>
@@ -1803,7 +1830,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
               <select
                 id="org-gender"
                 value={form.filterGender}
-                onChange={e => set('filterGender', e.target.value)}
+                onChange={e => { set('filterGender', e.target.value); clearFieldError('filterGender'); }}
                 required
                 className={`w-full border bg-white px-3 py-2.5 text-sm focus:outline-none rounded-lg ${
                   fieldErrors.filterGender ? 'border-red-500 ring-2 ring-red-500/20' : 'border-brand-light focus:border-[#1a175a]'
@@ -1832,17 +1859,31 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
             </div>
 
             <div>
-              <label htmlFor="product-gst-rate" className="block text-xs font-semibold text-neutral-700 mb-1.5">GST Rate</label>
-              <select
-                id="product-gst-rate"
-                value={form.gstRate || '0%'}
-                onChange={e => set('gstRate', e.target.value)}
-                className="w-full border border-brand-light bg-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#1a175a] rounded-lg"
-              >
-                {(GST_RATES.includes(form.gstRate || '0%') ? GST_RATES : [form.gstRate, ...GST_RATES]).map(rate => (
-                  <option key={rate} value={rate}>{rate === '0%' ? '0% (No GST)' : rate}</option>
-                ))}
-              </select>
+              <label htmlFor="product-gst-rate" className="block text-xs font-semibold text-neutral-700 mb-1.5">GST Rate (%) *</label>
+              <div className="relative">
+                <input
+                  id="product-gst-rate"
+                  type="number"
+                  step="1"
+                  min="0"
+                  max="100"
+                  inputMode="numeric"
+                  required
+                  placeholder="0"
+                  value={form.gstRate ?? ''}
+                  onKeyDown={e => { if (['.', ',', 'e', 'E', '+', '-'].includes(e.key)) e.preventDefault(); }}
+                  onChange={e => {
+                    const digitsOnly = e.target.value.replace(/\D/g, '');
+                    set('gstRate', digitsOnly);
+                    clearFieldError('gstRate');
+                  }}
+                  className={`w-full border bg-white pl-3 pr-8 py-2.5 text-sm focus:outline-none rounded-lg ${
+                    fieldErrors.gstRate ? 'border-red-500 ring-2 ring-red-500/20' : 'border-brand-light focus:border-[#1a175a]'
+                  }`}
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-neutral-400">%</span>
+              </div>
+              {fieldErrors.gstRate && <p className="text-xs font-semibold text-red-600 mt-1">{fieldErrors.gstRate}</p>}
             </div>
 
             <div>

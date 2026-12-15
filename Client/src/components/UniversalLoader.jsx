@@ -22,17 +22,17 @@ export const UniversalLoaderOverlay = ({
       }`}
     >
       {/* Heartbeat emblem with outward pulse rings */}
-      <div className="relative flex items-center justify-center w-20 h-20">
+      <div className="relative flex items-center justify-center w-32 h-32 sm:w-36 sm:h-36">
         <span
           aria-hidden="true"
           className="absolute inset-0 rounded-full border-2 border-[#28B8B5]/60 animate-heartbeat-ring"
         />
         <span
           aria-hidden="true"
-          className="absolute inset-1.5 rounded-full border border-[#1A175A]/25 animate-heartbeat-ring"
+          className="absolute inset-2 rounded-full border border-[#1A175A]/25 animate-heartbeat-ring"
           style={{ animationDelay: '0.24s' }}
         />
-        <div className="relative w-14 h-14 rounded-full bg-white shadow-md shadow-[#1A175A]/10 ring-1 ring-slate-200/80 flex items-center justify-center overflow-hidden p-1.5 animate-heartbeat">
+        <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white shadow-md shadow-[#1A175A]/10 ring-1 ring-slate-200/80 flex items-center justify-center overflow-hidden p-2 animate-heartbeat">
           <img
             src={anrLogo}
             alt="ANR Hospital Garments"
@@ -42,7 +42,7 @@ export const UniversalLoaderOverlay = ({
       </div>
 
       {/* Animated ECG / Cardiac Monitor Trace */}
-      <div className="mt-3 w-36 h-9 flex items-center justify-center" aria-hidden="true">
+      <div className="mt-4 w-36 h-9 flex items-center justify-center" aria-hidden="true">
         <svg
           viewBox="0 0 140 36"
           fill="none"

@@ -85,6 +85,16 @@ export const PaginationBottom = ({
 
   if (effectiveTotal === 0 && effectiveTotalPages <= 1) return null;
 
+  const handlePageSelect = (nextPage) => {
+    if (onPageChange) onPageChange(nextPage);
+    if (typeof document !== 'undefined') {
+      document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const getPageNumbers = () => {
     const pages = [];
     const maxVisible = 5;
@@ -121,7 +131,7 @@ export const PaginationBottom = ({
   return (
     <div className="flex items-center justify-start gap-1.5 px-5 py-3 bg-white border-t border-neutral-200/80 rounded-b-xl">
       <button
-        onClick={() => onPageChange && onPageChange(effectivePage - 1)}
+        onClick={() => handlePageSelect(effectivePage - 1)}
         disabled={effectivePage <= 1}
         className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         aria-label="Previous Page"
@@ -137,7 +147,7 @@ export const PaginationBottom = ({
           ) : (
             <button
               key={p}
-              onClick={() => onPageChange && onPageChange(p)}
+              onClick={() => handlePageSelect(p)}
               className={`min-w-[30px] h-7 px-2 text-xs font-semibold rounded-lg transition-all ${
                 effectivePage === p
                   ? 'bg-[#1a175a] text-white shadow-xs'
@@ -151,7 +161,7 @@ export const PaginationBottom = ({
       </div>
 
       <button
-        onClick={() => onPageChange && onPageChange(effectivePage + 1)}
+        onClick={() => handlePageSelect(effectivePage + 1)}
         disabled={effectivePage >= effectiveTotalPages}
         className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         aria-label="Next Page"

@@ -14,6 +14,7 @@ import {
   Share2
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
+import ScrollableTabs from '../components/ScrollableTabs';
 import EmbroiderySettingsPanel from '../components/EmbroiderySettingsPanel';
 import SocialLinksSettingsPanel from '../components/SocialLinksSettingsPanel';
 import { useSearchParams } from 'react-router-dom';
@@ -278,28 +279,7 @@ const SettingsAdminPage = () => {
   return (
     <AdminLayout title="System Settings">
       {/* Tabs Bar */}
-      <div className="flex gap-2 mb-6 border-b border-brand-light flex-wrap" role="tablist">
-        {TABS.map(t => {
-          const Icon = t.icon;
-          const isActive = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
-                isActive
-                  ? 'border-[#1a175a] text-[#1a175a] font-bold'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              <Icon size={16} />
-              <span>{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <ScrollableTabs tabs={TABS} activeTab={tab} onChange={setTab} className="mb-6" />
 
       <div className="bg-white rounded-xl shadow-sm p-6 sm:p-8 w-full border border-neutral-100">
         {loading ? (

@@ -671,7 +671,7 @@ const Navbar = () => {
                     onClick={() => setActiveDropdown(null)}
                     className="inline-flex items-center gap-2 text-sm font-bold text-white hover:text-blue-200 group/link"
                   >
-                    <span>Browse All in {activeDropdownLink.name}</span>
+                    <span>Shop All {activeDropdownLink.name}</span>
                     <ArrowRight className="w-4 h-4 group-hover/link:translate-x-1 transition-transform" />
                   </Link>
                 </div>

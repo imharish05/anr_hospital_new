@@ -45,7 +45,7 @@ const getCart = async (req, res) => {
         model: CartItem,
         as: 'items',
         include: [
-          { model: Product, as: 'product', attributes: ['id', 'name', 'price', 'images', 'stock', 'slug', 'gstRate', 'weight', 'length', 'breadth', 'height'] },
+          { model: Product, as: 'product', attributes: ['id', 'name', 'price', 'images', 'stock', 'slug', 'gstRate', 'gstType', 'weight', 'length', 'breadth', 'height'] },
           { model: ProductVariant, as: 'variant', attributes: ['id', 'sku', 'price', 'stock', 'attributes', 'gstRate', 'image', 'images'] }
         ]
       }],
@@ -95,11 +95,13 @@ const getCart = async (req, res) => {
       }
 
       const liveGstRate = item.variant?.gstRate ?? item.product?.gstRate ?? item.gstRate ?? '0%';
+      const liveGstType = item.product?.gstType || 'inclusive';
 
       auditedItems.push({
         ...item.toJSON(),
         quantity: currentQty,
         gstRate: liveGstRate,
+        gstType: liveGstType,
         stockStatus: status,
         availableStock: physicalStock
       });
@@ -449,7 +451,8 @@ const syncCart = async (req, res) => {
             images: product.images,
             stock: product.stock,
             slug: product.slug,
-            gstRate: product.gstRate || '0%'
+            gstRate: product.gstRate || '0%',
+            gstType: product.gstType || 'inclusive'
           },
           variant: variantId && variant ? {
             id: variant.id,
@@ -460,6 +463,7 @@ const syncCart = async (req, res) => {
             gstRate: variant.gstRate || '0%'
           } : null,
           gstRate: liveGstRate,
+          gstType: product.gstType || 'inclusive',
           stockStatus: status,
           availableStock: physicalStock
         });

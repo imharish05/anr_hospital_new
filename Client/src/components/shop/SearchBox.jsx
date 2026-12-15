@@ -33,7 +33,11 @@ const SearchBox = ({ value, onChange, products, ideas }) => {
     if (!q) return [];
     const lq = q.toLowerCase();
     return products.filter((p) =>
-      [p.name, p.category, p.subCategory, p.sku].filter(Boolean).join(' ').toLowerCase().includes(lq)
+      [p.name, p.category, p.subCategory, p.sku, p.shortDescription, p.description, p.fabric, ...(p.styles || [])]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(lq)
     );
   }, [products, q]);
   const matches = allMatches.slice(0, 5);
@@ -135,7 +139,7 @@ const SearchBox = ({ value, onChange, products, ideas }) => {
         <div
           id="anr-search-list"
           role="listbox"
-          className="absolute left-0 right-0 top-full mt-2 z-30 bg-white border border-slate-200 rounded-xl shadow-lg shadow-slate-900/5 overflow-hidden"
+          className="absolute left-0 right-0 top-full mt-2 z-50 bg-white border border-slate-200 rounded-xl shadow-lg shadow-slate-900/5 overflow-hidden"
         >
           {!q ? (
             <div className="p-4">

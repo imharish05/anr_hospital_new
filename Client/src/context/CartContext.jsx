@@ -156,6 +156,8 @@ export const CartProvider = ({ children }) => {
         quantity: initialQty,
         ...(stockLimit !== null ? { maxStock: stockLimit } : {}),
         image: product.image,
+        gstRate: product.gstRate || '0%',
+        gstType: product.gstType === 'exclusive' ? 'exclusive' : 'inclusive',
         weight: product.weight ?? null,
         length: product.length ?? null,
         breadth: product.breadth ?? null,

@@ -765,6 +765,7 @@ const normalizeProduct = (p) => {
     stock: p.stock ?? 0,
     sku: p.sku || '',
     gstRate: p.gstRate || '0%',
+    gstType: p.gstType === 'exclusive' ? 'exclusive' : 'inclusive',
     hasTopBottomSizes: isSetProduct,
     topSizes,
     bottomSizes,

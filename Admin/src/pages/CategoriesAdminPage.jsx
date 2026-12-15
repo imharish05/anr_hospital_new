@@ -127,6 +127,7 @@ const CategoriesAdminPage = () => {
     setForm(cat ? {
       name: cat.name,
       slug: cat.slug || '',
+      description: cat.description || '',
       isActive: cat.isActive,
       showHeader: cat.showHeader !== undefined ? Boolean(cat.showHeader) : true,
       showOnHome: Boolean(cat.showOnHome),
@@ -138,6 +139,7 @@ const CategoriesAdminPage = () => {
     } : {
       name: '',
       slug: '',
+      description: '',
       isActive: true,
       showHeader: true,
       showOnHome: false,
@@ -255,6 +257,7 @@ const CategoriesAdminPage = () => {
       const fd = new FormData();
       fd.append('name', form.name.trim());
       fd.append('slug', form.slug.trim());
+      fd.append('description', form.description.trim());
       fd.append('isActive', String(form.isActive));
       fd.append('showHeader', String(form.showHeader));
       fd.append('showOnHome', String(form.showOnHome));
@@ -466,7 +469,7 @@ const CategoriesAdminPage = () => {
       <AnimatePresence>
         {modalOpen && (
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto" {...safeBackdropProps(() => setModalOpen(false), !saving)}>
-            <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+            <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-brand-light shrink-0">
                 <h2 className="font-playfair text-lg font-semibold">{editing ? 'Edit Category' : 'Add Category'}</h2>
                 <button onClick={() => !saving && setModalOpen(false)} className="p-1.5 hover:text-[#1a175a] focus-visible:outline-[#1a175a] transition-colors"><X size={18} /></button>
@@ -548,65 +551,84 @@ const CategoriesAdminPage = () => {
                   </div> */}
                 </div>
 
+                <div>
+                  <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="cat-description">
+                    Category Description <span className="text-neutral-400 font-normal">(shown on category page header)</span>
+                  </label>
+                  <textarea
+                    id="cat-description"
+                    rows={2}
+                    value={form.description}
+                    onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
+                    className="w-full rounded-lg border border-brand-light bg-white px-3.5 py-2 text-sm leading-relaxed focus:outline-none focus:border-[#1a175a]"
+                    placeholder="e.g. Comfortable hospital gowns for patient care, maternity, and OT use."
+                  />
+                </div>
+
                 {form.showOnHome && (
-                  <div className="rounded-lg border border-blue-100 bg-blue-50/40 p-4 space-y-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#1a175a]">Home Page Section Settings</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-5 space-y-4">
+                    <div className="border-b border-blue-100 pb-2.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#1a175a]">Home Page Section Settings</p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        Optional overrides for how this category section appears on the Home Page. Blank fields fall back to Category Name &amp; Description.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-medium text-brand-grey mb-1" htmlFor="cat-home-eyebrow">Section Eyebrow</label>
+                        <label className="block text-xs font-semibold text-neutral-700 mb-1.5" htmlFor="cat-home-eyebrow">Section Eyebrow</label>
                         <input
                           id="cat-home-eyebrow"
                           type="text"
                           value={form.homeEyebrow}
                           onChange={e => setForm(p => ({ ...p, homeEyebrow: e.target.value }))}
-                          className="w-full border border-brand-light bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-[#1a175a]"
-                          placeholder="e.g. Clinical Scrub Suits"
+                          className="w-full rounded-lg border border-brand-light bg-white px-3.5 py-2 text-sm focus:outline-none focus:border-[#1a175a]"
+                          placeholder={form.name ? `Defaults to "${form.name}"` : 'e.g. Clinical Scrub Suits'}
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-brand-grey mb-1" htmlFor="cat-home-title">Section Title</label>
+                        <label className="block text-xs font-semibold text-neutral-700 mb-1.5" htmlFor="cat-home-title">Section Title</label>
                         <input
                           id="cat-home-title"
                           type="text"
                           value={form.homeTitle}
                           onChange={e => setForm(p => ({ ...p, homeTitle: e.target.value }))}
-                          className="w-full border border-brand-light bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-[#1a175a]"
+                          className="w-full rounded-lg border border-brand-light bg-white px-3.5 py-2 text-sm focus:outline-none focus:border-[#1a175a]"
                           placeholder={form.name || 'Defaults to Category Name'}
                         />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-brand-grey mb-1" htmlFor="cat-home-subtitle">Section Subtitle / Description</label>
+                      <label className="block text-xs font-semibold text-neutral-700 mb-1.5" htmlFor="cat-home-subtitle">Section Subtitle / Description</label>
                       <textarea
                         id="cat-home-subtitle"
-                        rows={2}
+                        rows={3}
                         value={form.homeSubtitle}
                         onChange={e => setForm(p => ({ ...p, homeSubtitle: e.target.value }))}
-                        className="w-full border border-brand-light bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-[#1a175a]"
-                        placeholder="e.g. Breathable poly-viscose and cotton-rich clinical scrubs engineered for OT, ICU, and long ward shifts."
+                        className="w-full rounded-lg border border-brand-light bg-white px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:border-[#1a175a]"
+                        placeholder={form.description || 'e.g. Breathable poly-viscose and cotton-rich clinical scrubs engineered for OT, ICU, and long ward shifts.'}
                       />
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-medium text-brand-grey mb-1" htmlFor="cat-home-cta">View All Button Text</label>
+                        <label className="block text-xs font-semibold text-neutral-700 mb-1.5" htmlFor="cat-home-cta">View All Button Text</label>
                         <input
                           id="cat-home-cta"
                           type="text"
                           value={form.homeCtaText}
                           onChange={e => setForm(p => ({ ...p, homeCtaText: e.target.value }))}
-                          className="w-full border border-brand-light bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-[#1a175a]"
+                          className="w-full rounded-lg border border-brand-light bg-white px-3.5 py-2 text-sm focus:outline-none focus:border-[#1a175a]"
                           placeholder={form.name ? `View all ${form.name.toLowerCase()}` : 'View all products'}
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-brand-grey mb-1" htmlFor="cat-home-group">Merge Group Key (Optional)</label>
+                        <label className="block text-xs font-semibold text-neutral-700 mb-1.5" htmlFor="cat-home-group">Merge Group Key (Optional)</label>
                         <input
                           id="cat-home-group"
                           type="text"
                           value={form.homeGroup}
                           onChange={e => setForm(p => ({ ...p, homeGroup: e.target.value }))}
-                          className="w-full border border-brand-light bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-[#1a175a]"
-                          placeholder="e.g. scrub-suits (combines matching categories)"
+                          className="w-full rounded-lg border border-brand-light bg-white px-3.5 py-2 text-sm focus:outline-none focus:border-[#1a175a]"
+                          placeholder="e.g. scrub-suits"
                         />
                       </div>
                     </div>

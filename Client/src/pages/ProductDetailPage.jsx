@@ -1869,7 +1869,7 @@ const ProductDetailPage = () => {
                       Delivery Details
                     </span>
                   </div>
-                  <span className="text-[11px] text-slate-500 font-medium">Shiprocket Express</span>
+                  {/* <span className="text-[11px] text-slate-500 font-medium">Shiprocket Express</span> */}
                 </div>
 
                 <form onSubmit={handleCheckPincode} className="flex items-center gap-2">
@@ -1922,10 +1922,6 @@ const ProductDetailPage = () => {
                             : pincodeResult.estimatedDays
                             ? `Estimated delivery in ${pincodeResult.estimatedDays} business days`
                             : pincodeResult.message || 'Standard delivery available'}
-                          {pincodeResult.courierName ? ` • via ${pincodeResult.courierName}` : ''}
-                          {Number(pincodeResult.rate || pincodeResult.couriers?.[0]?.rate) > 0
-                            ? ` • Shipping ₹${Math.round(Number(pincodeResult.rate || pincodeResult.couriers?.[0]?.rate))}`
-                            : ''}
                         </p>
                       </div>
                     ) : (
@@ -2092,7 +2088,7 @@ const ProductDetailPage = () => {
 
             {/* TAB 1: Product Description (Fully Integrated from Admin Details) */}
             {activeTab === 'description' && (
-              <div className="py-8 sm:py-10 space-y-8 animate-fade-in">
+              <div className="pt-6 pb-4 sm:pt-8 sm:pb-6 space-y-8 animate-fade-in">
                 {/* Admin Product Title & Description Content */}
                 <div className="w-full space-y-4">
                   <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -2291,7 +2287,7 @@ const ProductDetailPage = () => {
 
             {/* TAB 2: Hospital Care & Sanitization */}
             {activeTab === 'care' && (
-              <div className="py-10 space-y-6 animate-fade-in w-full">
+              <div className="pt-6 pb-4 sm:pt-8 sm:pb-6 space-y-6 animate-fade-in w-full">
                 <div className="space-y-2">
                   <h4 className="font-bold text-slate-900 text-base sm:text-lg">Sterilization &amp; Laundering Protocols</h4>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
@@ -2323,7 +2319,7 @@ const ProductDetailPage = () => {
           {/* ============================================================ */}
           {/* CUSTOMER REVIEWS & RATINGS SECTION                           */}
           {/* ============================================================ */}
-          <section id="customer-reviews" className="mt-14 pt-6 scroll-mt-24">
+          <section id="customer-reviews" className="mt-6 sm:mt-8 pt-6 border-t border-slate-100 scroll-mt-24">
             <div className="w-full space-y-6">
               {/* Header Row */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -2969,235 +2965,145 @@ const ProductDetailPage = () => {
             onClick={() => setShowShareModal(false)}
           >
             <div
-              className="relative bg-gradient-to-b from-[#faf9ff] via-white to-[#f4f1ff] rounded-[28px] max-w-lg w-full overflow-hidden shadow-2xl border border-indigo-200/80"
+              className="relative bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Share product"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Curved Deep Navy-Indigo Header */}
-              <div className="relative bg-gradient-to-br from-[#1A175A] via-[#2b2280] to-[#5b3ce6] px-6 pt-6 pb-9 text-white overflow-hidden">
-                {/* Decorative paper-plane & soft glow */}
-                <div className="absolute -right-6 -top-6 w-36 h-36 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                <svg
-                  viewBox="0 0 120 70"
-                  className="absolute right-12 bottom-1 w-24 h-14 text-indigo-200/35 pointer-events-none"
-                  fill="none"
-                >
-                  <path
-                    d="M4 58 C 28 62, 42 36, 26 32 C 14 29, 18 48, 46 44 C 70 40, 86 24, 108 10"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeDasharray="4 4"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M95 10 L114 6 L104 23 L100 15 Z"
-                    fill="currentColor"
-                  />
-                </svg>
-
-                {/* Close Button */}
+              {/* Clean Header */}
+              <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-full bg-[#1A175A]/10 text-[#1A175A] flex items-center justify-center">
+                    <Share2 className="w-4 h-4" />
+                  </span>
+                  <h3 className="text-base font-bold text-slate-900">Share Product</h3>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowShareModal(false)}
                   aria-label="Close share dialog"
-                  className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-white text-[#1A175A] hover:bg-indigo-50 shadow-md flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+                  className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
-
-                <div className="relative z-10 flex items-center gap-4 pr-10">
-                  <div className="w-12 h-12 rounded-full bg-white/15 border border-white/25 backdrop-blur-md flex items-center justify-center shadow-inner shrink-0">
-                    <Share2 className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="pl-3 border-l border-white/25">
-                    <h3 className="text-lg sm:text-xl font-black tracking-tight leading-tight">
-                      Share This Product
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-indigo-100/90 mt-0.5 leading-snug">
-                      Send to your friends, colleagues or share on social media.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Curved bottom wave cutout */}
-                <svg
-                  viewBox="0 0 500 40"
-                  preserveAspectRatio="none"
-                  className="absolute bottom-0 left-0 w-full h-6 text-[#faf9ff] pointer-events-none"
-                >
-                  <path
-                    d="M0,32 C140,4 320,42 500,8 L500,40 L0,40 Z"
-                    fill="currentColor"
-                  />
-                </svg>
               </div>
 
               {/* Modal Body */}
-              <div className="px-6 sm:px-7 pb-7 pt-3 space-y-5 relative z-10">
-                {/* Product Preview Card */}
-                <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-white border border-indigo-100 shadow-sm">
-                  <div className="relative w-24 h-28 rounded-xl overflow-hidden bg-slate-50 border border-slate-100 shrink-0">
+              <div className="p-5 space-y-5">
+                {/* Compact Product Row */}
+                <div className="flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <div className="w-14 h-16 rounded-lg overflow-hidden bg-white border border-slate-200 shrink-0">
                     <ProductImage
                       src={galleryImages?.[0] || product?.image}
                       alt={shareTitle}
                       containerClassName="w-full h-full"
                       className="w-full h-full object-cover"
                     />
-                    <span className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-[#1A175A] to-[#5b3ce6] text-white flex items-center justify-center shadow-xs">
-                      <Sparkles className="w-2.5 h-2.5" />
-                    </span>
                   </div>
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div className="min-w-0 flex-1">
                     {product?.category && (
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-100/80 text-[#1A175A] text-[10px] font-extrabold uppercase tracking-wider truncate max-w-full">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
                         {product.category}
-                      </span>
+                      </p>
                     )}
-                    <h4 className="text-sm sm:text-base font-black text-slate-900 truncate">
+                    <h4 className="text-sm font-bold text-slate-900 truncate mt-0.5">
                       {shareTitle}
                     </h4>
-                    <p className="text-lg font-black text-[#1A175A] leading-none">
+                    <p className="text-sm font-bold text-[#1A175A] mt-0.5">
                       ₹{singleItemTotal.toLocaleString()}
                     </p>
-                    <div className="flex items-center gap-1.5 pt-0.5">
-                      <span className="flex items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((st) => (
-                          <Star
-                            key={st}
-                            className={`w-3 h-3 ${
-                              st <= Math.round(Number(displayRating))
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'fill-slate-200 text-slate-200'
-                            }`}
-                          />
-                        ))}
-                      </span>
-                      <span className="text-[11px] font-bold text-slate-800">{displayRating}</span>
-                      <span className="text-[11px] text-slate-500">({displayReviewCount} Reviews)</span>
-                    </div>
                   </div>
                 </div>
 
-                {/* 5-Tile Share Action Strip */}
-                <div className="grid grid-cols-5 gap-2">
-                  {/* WhatsApp */}
+                {/* Share Actions (4 evenly aligned buttons) */}
+                <div className="grid grid-cols-4 gap-2.5">
                   <a
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group rounded-2xl bg-white border border-emerald-200 hover:border-emerald-400 shadow-xs hover:shadow-md p-2.5 flex flex-col items-center justify-center gap-1.5 transition-all"
+                    className="rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 py-3 px-2 flex flex-col items-center justify-center gap-1.5 transition-colors"
                   >
-                    <span className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-                      <MessageSquare className="w-4 h-4 fill-white/20" />
+                    <span className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                      <MessageSquare className="w-4 h-4" />
                     </span>
-                    <span className="text-[10px] font-bold text-slate-800 truncate max-w-full">WhatsApp</span>
+                    <span className="text-[11px] font-semibold text-slate-700">WhatsApp</span>
                   </a>
 
-                  {/* Email */}
                   <a
                     href={mailtoUrl}
-                    className="group rounded-2xl bg-white border border-slate-200 hover:border-blue-300 shadow-xs hover:shadow-md p-2.5 flex flex-col items-center justify-center gap-1.5 transition-all"
+                    className="rounded-xl border border-slate-200 bg-white hover:border-[#1A175A]/40 hover:bg-slate-50 py-3 px-2 flex flex-col items-center justify-center gap-1.5 transition-colors"
                   >
-                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                    <span className="w-9 h-9 rounded-full bg-[#1A175A] text-white flex items-center justify-center">
                       <Mail className="w-4 h-4" />
                     </span>
-                    <span className="text-[10px] font-bold text-slate-800 truncate max-w-full">Email</span>
+                    <span className="text-[11px] font-semibold text-slate-700">Email</span>
                   </a>
 
-                  {/* Share on X */}
                   <a
                     href={twitterUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group rounded-2xl bg-white border border-slate-200 hover:border-slate-400 shadow-xs hover:shadow-md p-2.5 flex flex-col items-center justify-center gap-1.5 transition-all"
+                    className="rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 py-3 px-2 flex flex-col items-center justify-center gap-1.5 transition-colors"
                   >
-                    <span className="w-9 h-9 rounded-full bg-slate-900 text-white font-black text-sm flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                    <span className="w-9 h-9 rounded-full bg-slate-900 text-white font-bold text-sm flex items-center justify-center">
                       𝕏
                     </span>
-                    <span className="text-[10px] font-bold text-slate-800 truncate max-w-full">Share on X</span>
+                    <span className="text-[11px] font-semibold text-slate-700">Post</span>
                   </a>
 
-                  {/* Copy Link */}
-                  <button
-                    type="button"
-                    onClick={handleCopyShareLink}
-                    className="group rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 shadow-xs hover:shadow-md p-2.5 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <span className="w-9 h-9 rounded-full bg-indigo-50 text-[#5b3ce6] flex items-center justify-center group-hover:scale-105 transition-transform">
-                      {copiedShareLink ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-800 truncate max-w-full">
-                      {copiedShareLink ? 'Copied!' : 'Copy Link'}
-                    </span>
-                  </button>
-
-                  {/* More (Native Share or LinkedIn) */}
                   {typeof navigator !== 'undefined' && navigator.share ? (
                     <button
                       type="button"
                       onClick={handleNativeShare}
-                      className="group rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 shadow-xs hover:shadow-md p-2.5 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+                      className="rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 py-3 px-2 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-black text-sm flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center">
                         •••
                       </span>
-                      <span className="text-[10px] font-bold text-slate-800 truncate max-w-full">More</span>
+                      <span className="text-[11px] font-semibold text-slate-700">More</span>
                     </button>
                   ) : (
                     <a
                       href={linkedinUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group rounded-2xl bg-white border border-slate-200 hover:border-indigo-300 shadow-xs hover:shadow-md p-2.5 flex flex-col items-center justify-center gap-1.5 transition-all"
+                      className="rounded-xl border border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50/40 py-3 px-2 flex flex-col items-center justify-center gap-1.5 transition-colors"
                     >
-                      <span className="w-9 h-9 rounded-full bg-slate-100 text-[#1A175A] font-black text-xs flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <span className="w-9 h-9 rounded-full bg-[#0A66C2] text-white font-bold text-xs flex items-center justify-center">
                         in
                       </span>
-                      <span className="text-[10px] font-bold text-slate-800 truncate max-w-full">LinkedIn</span>
+                      <span className="text-[11px] font-semibold text-slate-700">LinkedIn</span>
                     </a>
                   )}
                 </div>
 
-                {/* Direct Product Link Card */}
-                <div className="rounded-2xl bg-white border border-indigo-100 p-3 shadow-xs flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-indigo-50 text-[#5b3ce6] flex items-center justify-center shrink-0">
-                    <ExternalLink className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <label className="block text-xs font-extrabold text-slate-900">
-                      Direct Product Link
-                    </label>
+                {/* Copy Product Link */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Product Link
+                  </label>
+                  <div className="flex items-center gap-2">
                     <input
                       type="text"
                       readOnly
                       value={shareUrl}
                       onClick={(e) => e.currentTarget.select()}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50/80 text-[11px] text-slate-600 font-mono truncate focus:outline-none"
+                      className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600 font-mono truncate focus:outline-none focus:border-[#1A175A]"
                     />
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                        copiedShareLink
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[#1A175A] hover:bg-[#141247] text-white'
+                      }`}
+                    >
+                      {copiedShareLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedShareLink ? 'Copied' : 'Copy'}</span>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyShareLink}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer shrink-0 shadow-sm ${
-                      copiedShareLink
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-gradient-to-r from-[#1A175A] to-[#5b3ce6] hover:opacity-95 text-white'
-                    }`}
-                  >
-                    {copiedShareLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedShareLink ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-
-                {/* Footer Badge */}
-                <div className="flex items-center justify-center gap-3 pt-1">
-                  <span className="h-px flex-1 bg-indigo-200/70" />
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1A175A]">
-                    <span className="w-4 h-4 rounded-full bg-indigo-100 text-[#5b3ce6] flex items-center justify-center">
-                      <Check className="w-2.5 h-2.5" />
-                    </span>
-                    Share made easy!
-                  </span>
-                  <span className="h-px flex-1 bg-indigo-200/70" />
                 </div>
               </div>
             </div>

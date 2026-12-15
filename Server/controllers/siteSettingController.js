@@ -20,6 +20,7 @@ const defaultAboutSettings = {
     title: 'ANR Hospital Garments that only does Hospital Uniforms',
     text: 'In recent times, hospitals in India are growing faster than ever before. Now-a-days, healthcare professionals have been dramatically changing towards hygiene standards, professional identity and comfortable clinical performance.\n\nHence, for the above requirements, medical uniforms have become very vital and are most widely used in Indian hospitals today.\n\nANR Hospital Garments is specialized in medical uniforms and offers:',
     imageUrl: '',
+    insetImageUrl: '',
     whatWeMakeTitle: 'What we make',
     whatWeMakeItems: [
       { name: 'Scrub Suits', href: '/products?category=scrub-suits' },
@@ -683,6 +684,7 @@ const validateAboutSettings = (input) => {
       title: whoTitle,
       text: whoText,
       imageUrl: input.who.imageUrl ? String(input.who.imageUrl).trim() : '',
+      insetImageUrl: input.who.insetImageUrl ? String(input.who.insetImageUrl).trim() : '',
       whatWeMakeTitle,
       whatWeMakeItems: whatWeMakeItems.length ? whatWeMakeItems : defaultAboutSettings.who.whatWeMakeItems,
       pillars: pillars.length ? pillars : defaultAboutSettings.who.pillars,
@@ -892,6 +894,10 @@ const updateSetting = async (req, res) => {
         const whoFile = req.files.find(f => f.fieldname === 'whoImage' || f.fieldname === 'image');
         if (whoFile) {
           toSave.who.imageUrl = `/uploads/settings/${whoFile.filename}`;
+        }
+        const whoInsetFile = req.files.find(f => f.fieldname === 'whoInsetImage');
+        if (whoInsetFile) {
+          toSave.who.insetImageUrl = `/uploads/settings/${whoInsetFile.filename}`;
         }
         const mainFile = req.files.find(f => f.fieldname === 'missionMain');
         if (mainFile) {

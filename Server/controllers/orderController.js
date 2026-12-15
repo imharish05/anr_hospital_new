@@ -128,7 +128,7 @@ const orderItemInclude = {
     {
       model: Product,
       as: 'product',
-      attributes: ['id', 'name', 'sku', 'images', 'defaultProductImage', 'slug', 'categoryId', 'gstRate'],
+      attributes: ['id', 'name', 'sku', 'images', 'defaultProductImage', 'slug', 'categoryId', 'gstRate', 'gstType'],
       required: false,
       include: [
         { model: Category, as: 'category', attributes: ['id', 'name'], required: false },
@@ -143,8 +143,9 @@ const formatOrder = (order, req) => {
   const json = typeof order.toJSON === 'function' ? order.toJSON() : { ...order };
   if (Array.isArray(json.items)) {
     json.items = json.items.map(item => {
-      // Resolve proper GST rate for item
+      // Resolve proper GST rate and type for item
       item.gstRate = item.gstRate || item.variant?.gstRate || item.product?.gstRate || (json.taxRate !== undefined && json.taxRate !== null ? `${json.taxRate}%` : '0%');
+      item.gstType = item.gstType || item.product?.gstType || 'inclusive';
 
       // Prioritize variant-specific image
       let variantImg = item.variant?.image || item.variantImage || null;

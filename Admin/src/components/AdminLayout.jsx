@@ -109,6 +109,7 @@ const ORDER_SUB_ITEMS = [
 const ADMIN_SEARCH_ITEMS = [
   // System Settings tabs
   { title: 'Custom Embroidery Settings', group: 'Settings', to: '/settings?tab=Custom+Embroidery', keywords: 'embroidery price bundle icon logo limit font bottom top identity', path: '/settings' },
+  { title: 'Embroidery Icons Library', group: 'Settings', to: '/settings?tab=Custom+Embroidery', keywords: 'embroidery icons crest upload built-in', path: '/settings' },
   { title: 'Social Links', group: 'Settings', to: '/settings?tab=Social+Links', keywords: 'social links instagram facebook youtube whatsapp floating footer icon', path: '/settings' },
   { title: 'Payment & COD Settings', group: 'Settings', to: '/settings?tab=Payment+%26+COD', keywords: 'payment cod cash on delivery razorpay online checkout limit', path: '/settings' },
   { title: 'Bulk Order Tiers', group: 'Settings', to: '/settings?tab=Bulk+Order+Tiers', keywords: 'bulk institutional discount tier quantity hospital', path: '/settings' },
@@ -118,8 +119,15 @@ const ADMIN_SEARCH_ITEMS = [
   { title: 'Cancellation & Refund Policy', group: 'Policy Pages', to: '/policy-pages?tab=refund', keywords: 'refund cancellation return sanitary policy', path: '/policy-pages' },
   { title: 'Terms & Conditions', group: 'Policy Pages', to: '/policy-pages?tab=terms', keywords: 'terms conditions legal gstin policy', path: '/policy-pages' },
   { title: 'Privacy Policy', group: 'Policy Pages', to: '/policy-pages?tab=privacy', keywords: 'privacy data security policy', path: '/policy-pages' },
-  // Site Settings
+  // Site Settings & Tabs
   { title: 'Site Settings (Storefront, About, FAQs)', group: 'Settings', to: '/site-settings', keywords: 'site settings storefront hero about faq contact phone email address fabric institutions', path: '/site-settings' },
+  { title: 'About Hero & Highlights', group: 'Site Settings', to: '/site-settings?tab=hero', keywords: 'about hero photo banner highlights tags', path: '/site-settings' },
+  { title: 'Company Story & Media', group: 'Site Settings', to: '/site-settings?tab=who', keywords: 'company story media who we are inset photo pillars', path: '/site-settings' },
+  { title: 'Fabric Standards', group: 'Site Settings', to: '/site-settings?tab=fabrics', keywords: 'fabric standards gsm poly cotton clinical textile', path: '/site-settings' },
+  { title: 'Mission & Values', group: 'Site Settings', to: '/site-settings?tab=mission', keywords: 'mission values anr care in house', path: '/site-settings' },
+  { title: 'Bulk & Institutions', group: 'Site Settings', to: '/site-settings?tab=bulk', keywords: 'bulk institutions hospitals colleges labs clinics', path: '/site-settings' },
+  { title: 'Contact & Office Details', group: 'Site Settings', to: '/site-settings?tab=contact', keywords: 'contact office address phone email google maps', path: '/site-settings' },
+  { title: 'FAQs & Shipping Perks', group: 'Site Settings', to: '/site-settings?tab=faqs', keywords: 'faq frequently asked questions shipping perks home page', path: '/site-settings' },
   // Core Admin Pages
   { title: 'Dashboard', group: 'Overview', to: '/dashboard', keywords: 'dashboard analytics sales overview home', path: '/dashboard' },
   { title: 'All Orders', group: 'Orders', to: '/orders', keywords: 'orders shiprocket tracking invoice shipment', path: '/orders' },
@@ -127,8 +135,11 @@ const ADMIN_SEARCH_ITEMS = [
   { title: 'Confirmed Orders', group: 'Orders', to: '/orders?status=CONFIRMED', keywords: 'confirmed orders', path: '/orders' },
   { title: 'Packing Orders', group: 'Orders', to: '/orders?status=PROCESSING', keywords: 'packing processing orders', path: '/orders' },
   { title: 'Dispatched Orders', group: 'Orders', to: '/orders?status=SHIPPED', keywords: 'dispatched shipped orders', path: '/orders' },
-  { title: 'Delivered Orders', group: 'Orders', to: '/orders?status=DELIVERED', keywords: 'delivered orders', path: '/orders' },
-  { title: 'Products', group: 'Catalog', to: '/products', keywords: 'products catalog garments scrubs coats', path: '/products' },
+  { title: 'Out for Delivery Orders', group: 'Orders', to: '/orders?status=OUT_FOR_DELIVERY', keywords: 'out for delivery transit orders', path: '/orders' },
+  { title: 'Delivered Orders', group: 'Orders', to: '/orders?status=DELIVERED', keywords: 'delivered orders completed', path: '/orders' },
+  { title: 'Cancelled Orders', group: 'Orders', to: '/orders?status=CANCELLED', keywords: 'cancelled orders', path: '/orders' },
+  { title: 'Refunded Orders', group: 'Orders', to: '/orders?status=REFUNDED', keywords: 'refunded returned orders', path: '/orders' },
+  { title: 'Products', group: 'Catalog', to: '/products', keywords: 'products catalog garments scrubs coats gst', path: '/products' },
   { title: 'Add New Product', group: 'Catalog', to: '/products/new', keywords: 'create add new product', path: '/products' },
   { title: 'Variants & Stock', group: 'Catalog', to: '/variants', keywords: 'variants sku stock size color', path: '/variants' },
   { title: 'Categories', group: 'Catalog', to: '/categories', keywords: 'categories', path: '/categories' },
@@ -394,18 +405,97 @@ const AdminLayout = ({ children, title = '' }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeSearchIdx, setActiveSearchIdx] = useState(0);
+  const [liveSearchResults, setLiveSearchResults] = useState([]);
+  const [liveSearching, setLiveSearching] = useState(false);
   const searchInputRef = useRef(null);
   const searchBoxRef = useRef(null);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!searchOpen || q.length < 2) {
+      setLiveSearchResults([]);
+      setLiveSearching(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setLiveSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const reqs = [];
+        if (canAccessNav(admin, '/products')) {
+          reqs.push(
+            api.get('/products', { params: { search: q, limit: 4, admin: 'true' } })
+              .then((res) => (res.data?.products || []).map((p) => ({
+                title: p.name,
+                subtitle: [p.sku, p.price ? `₹${p.price}` : ''].filter(Boolean).join(' · '),
+                group: 'Product',
+                to: `/products/${p.id}/edit`,
+              })))
+              .catch(() => [])
+          );
+        }
+        if (canAccessNav(admin, '/orders')) {
+          reqs.push(
+            api.get('/orders', { params: { search: q, limit: 4 } })
+              .then((res) => (res.data?.orders || []).map((o) => ({
+                title: `Order ${o.orderNumber || `#${o.id}`}`,
+                subtitle: [o.customer?.name || o.shippingAddress?.fullName, o.status, o.totalAmount ? `₹${o.totalAmount}` : ''].filter(Boolean).join(' · '),
+                group: 'Order',
+                to: `/orders/${o.id}`,
+              })))
+              .catch(() => [])
+          );
+        }
+        if (canAccessNav(admin, '/customers')) {
+          reqs.push(
+            api.get('/customers', { params: { search: q, limit: 3 } })
+              .then((res) => (res.data?.customers || []).map((c) => ({
+                title: c.name || c.email || `Customer #${c.id}`,
+                subtitle: [c.email, c.phone].filter(Boolean).join(' · '),
+                group: 'Customer',
+                to: '/customers',
+              })))
+              .catch(() => [])
+          );
+        }
+        if (canAccessNav(admin, '/categories')) {
+          reqs.push(
+            api.get('/categories', { params: { search: q, limit: 3, all: 'true' } })
+              .then((res) => (res.data?.categories || []).slice(0, 3).map((c) => ({
+                title: c.name,
+                subtitle: c.slug,
+                group: 'Category',
+                to: '/categories',
+              })))
+              .catch(() => [])
+          );
+        }
+        const chunks = await Promise.all(reqs);
+        if (!cancelled) {
+          setLiveSearchResults(chunks.flat());
+        }
+      } finally {
+        if (!cancelled) setLiveSearching(false);
+      }
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, searchOpen, admin]);
 
   const searchResults = (() => {
     const q = searchQuery.trim().toLowerCase();
     const accessible = ADMIN_SEARCH_ITEMS.filter((item) => canAccessNav(admin, item.path));
     if (!q) return accessible.slice(0, 8);
-    return accessible
+    const staticMatches = accessible
       .filter((item) =>
         `${item.title} ${item.group} ${item.keywords}`.toLowerCase().includes(q)
       )
-      .slice(0, 10);
+      .slice(0, 6);
+    return [...staticMatches, ...liveSearchResults].slice(0, 14);
   })();
 
   useEffect(() => {
@@ -413,9 +503,13 @@ const AdminLayout = ({ children, title = '' }) => {
   }, [searchQuery]);
 
   useEffect(() => {
+    const hasOpenModal = () =>
+      Boolean(document.querySelector('[role="dialog"][aria-modal="true"], main .fixed.inset-0'));
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (hasOpenModal()) return;
+        setNotificationsOpen(false);
         searchInputRef.current?.focus();
         setSearchOpen(true);
       }
@@ -696,10 +790,17 @@ const AdminLayout = ({ children, title = '' }) => {
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
-                onFocus={() => setSearchOpen(true)}
+                onFocus={() => {
+                  if (document.querySelector('[role="dialog"][aria-modal="true"], main .fixed.inset-0')) return;
+                  setNotificationsOpen(false);
+                  setSearchOpen(true);
+                }}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
-                  setSearchOpen(true);
+                  if (!document.querySelector('[role="dialog"][aria-modal="true"], main .fixed.inset-0')) {
+                    setNotificationsOpen(false);
+                    setSearchOpen(true);
+                  }
                 }}
                 onKeyDown={(e) => {
                   if (!searchOpen) setSearchOpen(true);
@@ -740,11 +841,13 @@ const AdminLayout = ({ children, title = '' }) => {
             {searchOpen && (
               <div className="absolute left-0 right-0 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-neutral-200 bg-white shadow-xl z-50 py-1.5">
                 {searchResults.length === 0 ? (
-                  <p className="px-4 py-3 text-xs text-neutral-500">No matching admin pages or settings found.</p>
+                  <p className="px-4 py-3 text-xs text-neutral-500">
+                    {liveSearching ? 'Searching products, orders, customers…' : 'No matching pages, products, orders, or settings found.'}
+                  </p>
                 ) : (
                   searchResults.map((item, idx) => (
                     <button
-                      key={item.to}
+                      key={`${item.group}-${item.to}-${item.title}-${idx}`}
                       type="button"
                       onMouseEnter={() => setActiveSearchIdx(idx)}
                       onClick={() => handleSelectSearchResult(item)}
@@ -752,7 +855,12 @@ const AdminLayout = ({ children, title = '' }) => {
                         idx === activeSearchIdx ? 'bg-[#1a175a]/8 text-[#1a175a]' : 'text-neutral-700 hover:bg-neutral-50'
                       }`}
                     >
-                      <span className="font-semibold truncate">{item.title}</span>
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">{item.title}</p>
+                        {item.subtitle && (
+                          <p className="text-[10px] text-neutral-400 truncate">{item.subtitle}</p>
+                        )}
+                      </div>
                       <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-500">
                         {item.group}
                       </span>
@@ -771,7 +879,11 @@ const AdminLayout = ({ children, title = '' }) => {
             {/* Notification Bell */}
             <div className="relative">
               <button
-                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                onClick={() => {
+                  if (document.querySelector('[role="dialog"][aria-modal="true"], main .fixed.inset-0')) return;
+                  setSearchOpen(false);
+                  setNotificationsOpen(!notificationsOpen);
+                }}
                 className="p-1.5 text-brand-grey hover:text-[#1a175a] transition-colors focus-visible:outline-[#1a175a] relative flex items-center justify-center"
                 aria-label="Notifications"
                 id="admin-notifications-bell"

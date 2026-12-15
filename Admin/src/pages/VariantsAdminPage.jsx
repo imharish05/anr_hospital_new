@@ -1115,13 +1115,6 @@ const VariantsAdminPage = () => {
     return groupedProducts.slice(startIndex, startIndex + limit);
   }, [groupedProducts, page, limit]);
 
-  // Auto-expand first group on initial load if none toggled yet
-  useEffect(() => {
-    if (paginatedGroups.length > 0 && Object.keys(expandedProducts).length === 0) {
-      setExpandedProducts({ [String(paginatedGroups[0].productId)]: true });
-    }
-  }, [paginatedGroups, expandedProducts]);
-
   const toggleGroup = (pid) => {
     const key = String(pid);
     setExpandedProducts(prev => ({ ...prev, [key]: !prev[key] }));
@@ -1184,18 +1177,7 @@ const VariantsAdminPage = () => {
           totalItems={groupedProducts.length}
           limit={limit}
           onLimitChange={(l) => { setLimit(l); setPage(1); }}
-        >
-          <select
-            value={productFilter}
-            onChange={(e) => { setProductFilter(e.target.value); setPage(1); }}
-            className="border border-neutral-300 bg-neutral-50/50 rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-800 focus:outline-none focus:border-[#1a175a] cursor-pointer"
-          >
-            <option value="">All Products</option>
-            {products.map(p => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </PaginationTop>
+        />
 
         <div className="divide-y divide-brand-light">
           {loading ? (

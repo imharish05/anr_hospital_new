@@ -14,16 +14,31 @@ export const resolveImageUrl = (value, serverUrl = '', pageUrl = '') => {
   if (typeof value !== 'string' || !value.trim()) return '';
   let path = value.trim();
   if (/^(data:|blob:)/i.test(path)) return path;
-  const page = new URL(pageUrl || 'https://storefront.invalid');
+  let page;
+  try {
+    page = new URL(pageUrl || 'https://storefront.invalid');
+  } catch {
+    page = new URL('https://storefront.invalid');
+  }
   const publicPage = !isLocalHost(page.hostname);
   let base = serverUrl.replace(/\/$/, '');
-  if (base && publicPage && isLocalHost(new URL(base, page).hostname)) base = '';
+  if (base && publicPage) {
+    try {
+      if (isLocalHost(new URL(base, page).hostname)) base = '';
+    } catch {
+      base = '';
+    }
+  }
   if (/^(https?:)?\/\//i.test(path)) {
-    const url = new URL(path, page);
-    if (!publicPage || !isLocalHost(url.hostname)) return path;
-    // Only known uploaded assets can be relocated to this deployment.
-    if (!url.pathname.startsWith('/uploads/')) return '';
-    path = url.pathname + url.search + url.hash;
+    try {
+      const url = new URL(path, page);
+      if (!publicPage || !isLocalHost(url.hostname)) return path;
+      // Only known uploaded assets can be relocated to this deployment.
+      if (!url.pathname.startsWith('/uploads/')) return '';
+      path = url.pathname + url.search + url.hash;
+    } catch {
+      return '';
+    }
   }
   return `${base}/${path.replace(/^\/+/, '')}`;
 };

@@ -202,8 +202,9 @@ const EmbroiderySettingsPanel = () => {
   const [draftError, setDraftError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [busyIcon, setBusyIcon] = useState('');
-  const [showBuiltIn, setShowBuiltIn] = useState(false);
+  const [showBuiltIn, setShowBuiltIn] = useState(true);
   const fileRef = useRef(null);
+  const draftNameRef = useRef(null);
 
   useEffect(() => {
     let alive = true;
@@ -286,9 +287,9 @@ const EmbroiderySettingsPanel = () => {
     setDraftError('');
     setDraftFile(file);
     setDraftPreview(URL.createObjectURL(file));
-    // Suggest a name from the file name: "red-cross_logo.png" -> "Red cross logo"
-    const base = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
-    setDraftName((current) => current || (base ? base.charAt(0).toUpperCase() + base.slice(1, 40) : ''));
+    // Leave name empty so the admin enters a clean, customer-friendly name on upload
+    setDraftName('');
+    setTimeout(() => draftNameRef.current?.focus(), 40);
   };
 
   const addIcon = async () => {
@@ -506,14 +507,16 @@ const EmbroiderySettingsPanel = () => {
               <div className="min-w-0 flex-1 space-y-3">
                 <div>
                   <label htmlFor="emb-icon-name" className="mb-1.5 block text-sm font-semibold text-neutral-800">
-                    Icon name
+                    Icon name <span className="text-red-500">*</span>
                   </label>
                   <input
+                    ref={draftNameRef}
                     id="emb-icon-name"
                     type="text"
+                    required
                     value={draftName}
                     maxLength={40}
-                    onChange={(e) => setDraftName(e.target.value)}
+                    onChange={(e) => { setDraftName(e.target.value); if (draftError) setDraftError(''); }}
                     placeholder="e.g. Cardiology crest"
                     className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 focus:border-[#1a175a] focus:outline-none"
                   />
@@ -559,46 +562,57 @@ const EmbroiderySettingsPanel = () => {
               No icons added yet. Upload one above and it appears here straight away.
             </p>
           ) : (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-embroidery-icon-grid>
+            <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-6" data-embroidery-icon-grid>
               {icons.map((icon) => (
-                <li key={icon.id} className={`flex items-center gap-3 rounded-xl border bg-white p-3 ${icon.enabled ? 'border-neutral-200' : 'border-neutral-200 opacity-70'}`}>
-                  <IconTiles src={getImageUrl(icon.url)} name={icon.name} />
-                  <div className="min-w-0 flex-1">
-                    <input
-                      type="text"
-                      defaultValue={icon.name}
-                      maxLength={40}
-                      aria-label={`Name of icon ${icon.name}`}
-                      onBlur={(e) => {
-                        const next = e.target.value.trim();
-                        if (!next) e.target.value = icon.name;
-                        else if (next !== icon.name) patchIcon(icon, { name: next }, 'Icon renamed');
-                      }}
-                      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                      className="w-full truncate rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm font-semibold text-neutral-900 hover:border-neutral-300 focus:border-[#1a175a] focus:bg-white focus:outline-none"
+                <li
+                  key={icon.id}
+                  className={`group relative flex flex-col items-center gap-1.5 rounded-xl border bg-white p-2.5 text-center transition-all ${
+                    icon.enabled ? 'border-neutral-200 hover:border-[#1a175a]/40' : 'border-neutral-200 opacity-60'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    disabled={busyIcon === icon.id}
+                    onClick={() => deleteIcon(icon)}
+                    title="Delete icon"
+                    aria-label={`Delete ${icon.name}`}
+                    className="absolute top-1.5 right-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-500 shadow-2xs transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 cursor-pointer"
+                  >
+                    <X size={11} />
+                  </button>
+                  <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-slate-50 p-1.5">
+                    <img
+                      src={getImageUrl(icon.url)}
+                      alt={icon.name}
+                      className="h-full w-full object-contain"
                     />
-                    <p className={`px-1.5 text-xs font-medium ${icon.enabled ? 'text-green-700' : 'text-neutral-500'}`}>
-                      {icon.enabled ? 'Shown to customers' : 'Hidden from customers'}
-                    </p>
-                    <div className="mt-1.5 flex items-center gap-1.5 px-1.5">
-                      <button
-                        type="button"
-                        disabled={busyIcon === icon.id}
-                        onClick={() => patchIcon(icon, { enabled: !icon.enabled }, icon.enabled ? 'Icon hidden from customers' : 'Icon shown to customers')}
-                        className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:border-[#1a175a] hover:text-[#1a175a] disabled:opacity-50"
-                      >
-                        {icon.enabled ? 'Hide' : 'Show'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyIcon === icon.id}
-                        onClick={() => deleteIcon(icon)}
-                        className="flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-semibold text-red-600 hover:border-red-400 disabled:opacity-50"
-                      >
-                        <Trash2 size={12} /> Delete
-                      </button>
-                    </div>
                   </div>
+                  <input
+                    type="text"
+                    defaultValue={icon.name}
+                    maxLength={40}
+                    aria-label={`Name of icon ${icon.name}`}
+                    title="Click to rename"
+                    onBlur={(e) => {
+                      const next = e.target.value.trim();
+                      if (!next) e.target.value = icon.name;
+                      else if (next !== icon.name) patchIcon(icon, { name: next }, 'Icon renamed');
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                    className="w-full truncate rounded bg-transparent px-1 py-0.5 text-center text-[11px] font-semibold text-neutral-800 outline-none hover:bg-slate-50 focus:bg-slate-50 focus:ring-1 focus:ring-[#1a175a]"
+                  />
+                  <button
+                    type="button"
+                    disabled={busyIcon === icon.id}
+                    onClick={() => patchIcon(icon, { enabled: !icon.enabled }, icon.enabled ? 'Icon hidden from customers' : 'Icon shown to customers')}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                      icon.enabled
+                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                        : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'
+                    }`}
+                  >
+                    {icon.enabled ? 'Shown' : 'Hidden'}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -607,15 +621,27 @@ const EmbroiderySettingsPanel = () => {
 
         {/* Built-in icons */}
         <div>
-          <button type="button" onClick={() => setShowBuiltIn((v) => !v)} aria-expanded={showBuiltIn} className="text-sm font-semibold text-[#1a175a] underline-offset-2 hover:underline">
-            {showBuiltIn ? 'Hide' : 'Show'} the {BUILT_IN_ICONS.length} built-in icons
-          </button>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+              Built-in icons ({BUILT_IN_ICONS.length})
+            </p>
+            <button type="button" onClick={() => setShowBuiltIn((v) => !v)} aria-expanded={showBuiltIn} className="text-xs font-semibold text-[#1a175a] underline-offset-2 hover:underline cursor-pointer">
+              {showBuiltIn ? 'Hide' : 'Show'}
+            </button>
+          </div>
           {showBuiltIn && (
-            <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <ul className="mt-2.5 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
               {BUILT_IN_ICONS.map((icon) => (
                 <li key={icon.id} className="flex flex-col items-center gap-1.5 rounded-xl border border-neutral-200 bg-white p-2.5 text-center">
-                  <IconTiles svg={icon.svg} name={icon.name} size="h-14 w-14" img="h-10 w-10" />
-                  <span className="text-xs font-semibold text-neutral-800">{icon.name}</span>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-50 p-2 text-[#1a175a]">
+                    <svg
+                      viewBox="0 0 48 48"
+                      aria-hidden="true"
+                      className="h-8 w-8"
+                      dangerouslySetInnerHTML={{ __html: icon.svg }}
+                    />
+                  </div>
+                  <span className="w-full truncate text-[11px] font-semibold text-neutral-800">{icon.name}</span>
                 </li>
               ))}
             </ul>

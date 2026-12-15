@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart, formatColorLabel } from '../context/CartContext';
-import { fetchCategoriesTree, fetchProducts, normalizeColorOption } from '../services/api';
+import { fetchProducts, normalizeColorOption } from '../services/api';
 import { SearchItemSkeleton } from './SkeletonLoaders';
 import ProductImage from './ProductImage';
 import {
@@ -9,15 +9,12 @@ import {
   X,
   AlertCircle,
   RefreshCw,
-  Star,
   ChevronRight
 } from 'lucide-react';
 
 const SearchModal = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { addToCart, searchQuery, setSearchQuery } = useCart();
-  const [activeCategoryFilter, setActiveCategoryFilter] = useState("ALL");
-  const [categories, setCategories] = useState([]);
   const [productsList, setProductsList] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [searchError, setSearchError] = useState('');
@@ -28,12 +25,8 @@ const SearchModal = ({ isOpen, onClose }) => {
     setLoadingProducts(true);
     setSearchError('');
     try {
-      const [liveProducts, tree] = await Promise.all([
-        fetchProducts(forceRefresh ? { forceRefresh: true } : undefined),
-        fetchCategoriesTree(forceRefresh).catch(() => []),
-      ]);
+      const liveProducts = await fetchProducts(forceRefresh ? { forceRefresh: true } : undefined);
       setProductsList(Array.isArray(liveProducts) ? liveProducts : []);
-      setCategories(Array.isArray(tree) ? tree : []);
     } catch (err) {
       setSearchError(err?.message || 'Unable to load catalog right now.');
       setProductsList([]);
@@ -71,18 +64,11 @@ const SearchModal = ({ isOpen, onClose }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Filter products based on searchQuery and category filter
+  // Filter products based on searchQuery
   const filteredProducts = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
 
     return productsList.filter((product) => {
-      // Category filter
-      if (activeCategoryFilter !== "ALL") {
-        const catMatch = (product.category || '').toLowerCase();
-        const filterMatch = activeCategoryFilter.toLowerCase();
-        if (!catMatch.includes(filterMatch) && !filterMatch.includes(catMatch)) return false;
-      }
-
       if (!q) return true;
 
       // Text match across fields + variants
@@ -100,7 +86,7 @@ const SearchModal = ({ isOpen, onClose }) => {
 
       return nameMatch || catMatch || subCatMatch || skuMatch || overviewMatch || tagsMatch || variantMatch;
     });
-  }, [productsList, searchQuery, activeCategoryFilter]);
+  }, [productsList, searchQuery]);
 
   const handleAddToCart = (product, e) => {
     e.stopPropagation();
@@ -122,7 +108,7 @@ const SearchModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity duration-300"
@@ -132,29 +118,29 @@ const SearchModal = ({ isOpen, onClose }) => {
 
       {/* Modal Dialog Card */}
       <div
-        className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-4 sm:my-8 z-10 flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-200"
+        className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto z-10 flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
         aria-label="Search Products"
       >
         {/* Header Search Input Bar */}
-        <div className="p-4 bg-[#1A175A] text-white border-b border-white/10">
+        <div className="p-4 bg-white text-slate-900 border-b border-slate-200">
           <div className="flex items-center gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-blue-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 ref={inputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search products by name, category, or fabric..."
-                className="w-full bg-[#110E3F] text-white placeholder-blue-300/60 pl-10 pr-9 py-2.5 rounded-xl text-sm border border-white/15 focus:outline-none focus:border-blue-300 focus:ring-1 focus:ring-blue-300 transition-all"
+                placeholder="Search scrubs, lab coats, colours..."
+                className="w-full h-11 bg-white text-slate-900 placeholder-slate-400 pl-10 pr-9 rounded-xl text-sm border border-slate-300 hover:border-slate-400 focus:outline-none focus:border-[#1A175A] focus:ring-2 focus:ring-[#1A175A]/15 transition-all"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-blue-300 hover:text-white p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
                   aria-label="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -164,48 +150,16 @@ const SearchModal = ({ isOpen, onClose }) => {
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-blue-200 hover:text-white hover:bg-white/10 transition-colors focus:outline-none"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
               aria-label="Close search"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
-
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pt-3 scrollbar-hide">
-            <button
-              type="button"
-              onClick={() => setActiveCategoryFilter("ALL")}
-              className={`px-3 py-1 rounded-lg font-semibold text-xs whitespace-nowrap transition-colors ${
-                activeCategoryFilter === "ALL"
-                  ? 'bg-white text-[#1A175A]'
-                  : 'bg-white/10 text-blue-100 hover:bg-white/20'
-              }`}
-            >
-              All Products
-            </button>
-            {categories.map((cat) => {
-              const isActive = activeCategoryFilter === cat.name;
-              return (
-                <button
-                  key={cat.id || cat.name}
-                  type="button"
-                  onClick={() => setActiveCategoryFilter(isActive ? "ALL" : cat.name)}
-                  className={`px-3 py-1 rounded-lg font-semibold text-xs whitespace-nowrap transition-colors ${
-                    isActive
-                      ? 'bg-white text-[#1A175A]'
-                      : 'bg-white/10 text-blue-100 hover:bg-white/20'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Content Body: Compact & Professional Products List */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-slate-50">
+        <div className="flex-1 max-h-[58vh] overflow-y-auto p-3 sm:p-4 bg-slate-50 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-track]:bg-transparent">
           {loadingProducts ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -274,12 +228,6 @@ const SearchModal = ({ isOpen, onClose }) => {
                             ₹{typeof product.originalPrice === 'number' ? product.originalPrice.toLocaleString('en-IN') : product.originalPrice}
                           </span>
                         )}
-                        {product.rating && (
-                          <span className="text-[10px] text-slate-500 inline-flex items-center gap-0.5 ml-auto">
-                            <Star className="w-2.5 h-2.5 fill-[#1A175A] text-[#1A175A]" />
-                            {product.rating}
-                          </span>
-                        )}
                       </div>
                     </div>
 
@@ -307,7 +255,7 @@ const SearchModal = ({ isOpen, onClose }) => {
               </p>
               <button
                 type="button"
-                onClick={() => { setSearchQuery(""); setActiveCategoryFilter("ALL"); }}
+                onClick={() => setSearchQuery("")}
                 className="px-4 py-1.5 rounded-lg bg-[#1A175A] text-white text-xs font-bold hover:bg-blue-900 transition-colors"
               >
                 Clear Search

@@ -663,10 +663,23 @@ const OrderSuccessPage = () => {
                         </span>
                       </div>
 
+                      {(() => {
+                        const hasExclusiveItem = Array.isArray(order.items) && order.items.some(
+                          (it) => String(it.gstType || it.product?.gstType || 'inclusive').toLowerCase() === 'exclusive'
+                        );
+                        const taxAmt = Number(order.taxAmount || 0);
+                        return hasExclusiveItem && taxAmt > 0 ? (
+                          <div className="flex justify-between text-slate-600">
+                            <span>GST</span>
+                            <span className="font-semibold text-slate-900">+₹{taxAmt.toLocaleString('en-IN')}</span>
+                          </div>
+                        ) : null;
+                      })()}
+
                       <div className="flex items-baseline justify-between pt-3.5 border-t border-slate-100">
                         <div>
                           <p className="text-sm font-black text-slate-900 uppercase">Total {isPaid ? 'Paid' : 'Amount'}</p>
-                          <p className="text-xs text-slate-400">Inclusive of all taxes &amp; GST</p>
+                          <p className="text-xs text-slate-400">Includes GST</p>
                         </div>
                         <span className="text-2xl font-black text-[#1A175A]">
                           ₹{Number(order.totalAmount || 0).toLocaleString('en-IN')}

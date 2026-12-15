@@ -299,6 +299,10 @@ const processProductData = async (req) => {
   delete data.completeLook;
   if (data.categoryId !== undefined) data.categoryId = data.categoryId === '' || data.categoryId === 'null' ? null : parseInt(data.categoryId, 10);
   if (data.subCategoryId !== undefined) data.subCategoryId = data.subCategoryId === '' || data.subCategoryId === 'null' ? null : parseInt(data.subCategoryId, 10);
+  if (data.gstType !== undefined) {
+    const normalizedGstType = String(data.gstType).trim().toLowerCase();
+    data.gstType = normalizedGstType === 'exclusive' ? 'exclusive' : 'inclusive';
+  }
 
   if (data.isFeatured !== undefined) data.isFeatured = data.isFeatured === 'true' || data.isFeatured === true;
   if (data.isNewArrival !== undefined) data.isNewArrival = data.isNewArrival === 'true' || data.isNewArrival === true;

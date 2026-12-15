@@ -2138,13 +2138,26 @@ const ProductsAdminPage = () => {
   const navigate = useNavigate();
   const { items, loading, total, totalPages, page: serverPage, limit: serverLimit } = useSelector(s => s.products);
   const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [categories, setCategories] = useState([]);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [previewProduct, setPreviewProduct] = useState(null);
 
   useEffect(() => {
-    dispatch(fetchAdminProducts({ search: search || undefined, page, limit }));
-  }, [search, page, limit, dispatch]);
+    api.get('/categories?all=true')
+      .then((res) => setCategories(res.data?.categories || []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    dispatch(fetchAdminProducts({
+      search: search || undefined,
+      category: selectedCategory || undefined,
+      page,
+      limit,
+    }));
+  }, [search, selectedCategory, page, limit, dispatch]);
 
   // Deleting the last row of the last page would otherwise leave an empty table
   useEffect(() => {
@@ -2173,7 +2186,12 @@ const ProductsAdminPage = () => {
       }
       setModalOpen(false);
       setEditing(null);
-      dispatch(fetchAdminProducts({ search: search || undefined, page, limit }));
+      dispatch(fetchAdminProducts({
+        search: search || undefined,
+        category: selectedCategory || undefined,
+        page,
+        limit,
+      }));
     } catch (err) {
       const errMsg = typeof err === 'string' ? err : (err?.message || err?.error || 'Failed to save product');
       toast.error(errMsg);
@@ -2187,7 +2205,12 @@ const ProductsAdminPage = () => {
     try {
       await dispatch(deleteProduct(id)).unwrap();
       toast.success('Product deleted successfully');
-      dispatch(fetchAdminProducts({ search: search || undefined, page, limit }));
+      dispatch(fetchAdminProducts({
+        search: search || undefined,
+        category: selectedCategory || undefined,
+        page,
+        limit,
+      }));
     } catch (err) {
       toast.error(typeof err === 'string' ? err : 'Failed to delete product');
     }
@@ -2238,6 +2261,37 @@ const ProductsAdminPage = () => {
           <button onClick={() => navigate('/products/new')} className="btn-primary flex items-center gap-2 whitespace-nowrap" id="add-product-btn">
             <Plus size={16} /> Add Product
           </button>
+        </div>
+      )}
+
+      {/* Category Filter Tabs */}
+      {categories.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4 scrollbar-none">
+          <button
+            type="button"
+            onClick={() => { setSelectedCategory(''); setPage(1); }}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all shadow-2xs ${
+              selectedCategory === ''
+                ? 'bg-[#1a175a] text-white shadow-sm'
+                : 'bg-white text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 border border-neutral-200'
+            }`}
+          >
+            All Categories
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => { setSelectedCategory(String(cat.id)); setPage(1); }}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all shadow-2xs ${
+                String(selectedCategory) === String(cat.id)
+                  ? 'bg-[#1a175a] text-white shadow-sm'
+                  : 'bg-white text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 border border-neutral-200'
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
         </div>
       )}
 

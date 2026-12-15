@@ -17,14 +17,14 @@
         aria-label="Loading ANR Hospital Garments"
         style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;background:#ffffff;font-family:Inter,system-ui,-apple-system,sans-serif;"
       >
-        <div style="position:relative;width:80px;height:80px;display:flex;align-items:center;justify-content:center;">
+        <div style="position:relative;width:clamp(128px,30vw,144px);height:clamp(128px,30vw,144px);display:flex;align-items:center;justify-content:center;">
           <div style="position:absolute;inset:0;border-radius:9999px;border:2px solid rgba(40,184,181,0.6);animation:anr-hb-ring 1.35s cubic-bezier(0.2,0.7,0.3,1) infinite;"></div>
-          <div style="position:absolute;inset:6px;border-radius:9999px;border:1px solid rgba(26,23,90,0.25);animation:anr-hb-ring 1.35s cubic-bezier(0.2,0.7,0.3,1) 0.24s infinite;"></div>
-          <div style="position:relative;width:56px;height:56px;border-radius:9999px;background:#ffffff;border:1px solid rgba(226,232,240,0.8);box-shadow:0 4px 12px rgba(26,23,90,0.1);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px;animation:anr-hb 1.35s cubic-bezier(0.4,0,0.2,1) infinite;">
+          <div style="position:absolute;inset:8px;border-radius:9999px;border:1px solid rgba(26,23,90,0.25);animation:anr-hb-ring 1.35s cubic-bezier(0.2,0.7,0.3,1) 0.24s infinite;"></div>
+          <div style="position:relative;width:clamp(96px,22vw,112px);height:clamp(96px,22vw,112px);border-radius:9999px;background:#ffffff;border:1px solid rgba(226,232,240,0.8);box-shadow:0 4px 12px rgba(26,23,90,0.1);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px;animation:anr-hb 1.35s cubic-bezier(0.4,0,0.2,1) infinite;">
             <img src="/anr-logo.jpg" alt="ANR" style="width:100%;height:100%;object-fit:contain;border-radius:9999px;" />
           </div>
         </div>
-        <div style="margin-top:12px;width:144px;height:36px;display:flex;align-items:center;justify-content:center;" aria-hidden="true">
+        <div style="margin-top:16px;width:144px;height:36px;display:flex;align-items:center;justify-content:center;" aria-hidden="true">
           <svg viewBox="0 0 140 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;">
             <defs>
               <linearGradient id="anr-boot-ecg-grad" x1="0%" y1="0%" x2="100%" y2="0%">

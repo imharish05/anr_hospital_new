@@ -4,7 +4,6 @@ import Layout from '../components/Layout';
 import ProductCard from '../components/ProductCard';
 import { ProductCardSkeleton } from '../components/SkeletonLoaders';
 import CategoryRail from '../components/shop/CategoryRail';
-import SearchBox from '../components/shop/SearchBox';
 import FilterDrawer from '../components/shop/FilterDrawer';
 import { FilterGroup, CheckList, SizeChips, PriceFilter } from '../components/shop/FilterControls';
 import { normalizeSlug, inr, PRICE_STEP } from '../components/shop/shopShared';
@@ -14,6 +13,7 @@ import {
   getCategoryPageLink,
   normalizeColorOption,
 } from '../services/api';
+import { useEmbroiderySettings } from '../services/embroideryApi';
 import {
   SlidersHorizontal,
   X,
@@ -40,14 +40,16 @@ const SORT_IDS = SORT_OPTIONS.map((o) => o.id);
 const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL'];
 const HIGHLIGHTS = ['Bestseller', 'New Arrival', 'On Sale', 'In Stock', 'Embroidery Available'];
 
-const highlightsOf = (p) => {
+const highlightsOf = (p, embroideryGloballyEnabled = true) => {
   const out = [];
   if (p.isBestSeller) out.push('Bestseller');
   if (p.isNewArrival) out.push('New Arrival');
   if (Number(p.discountPercent) > 0) out.push('On Sale');
   if (p.inStock) out.push('In Stock');
-  const emb = p.raw?.isEmbroideryAvailable;
-  if (emb === true || emb === 1 || emb === 'true') out.push('Embroidery Available');
+  if (embroideryGloballyEnabled) {
+    const emb = p.raw?.isEmbroideryAvailable;
+    if (emb === true || emb === 1 || emb === 'true') out.push('Embroidery Available');
+  }
   return out;
 };
 
@@ -138,7 +140,10 @@ const ProductsPage = () => {
 
   const [allProducts, setAllProducts] = useState([]);
   const [categoriesTree, setCategoriesTree] = useState([]);
+  const { settings: embroiderySettings } = useEmbroiderySettings();
+  const embroideryGloballyEnabled = embroiderySettings?.enabled !== false;
   const [loading, setLoading] = useState(true);
+  const [loadingMoreCatalog, setLoadingMoreCatalog] = useState(false);
   const [error, setError] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterTriggerRef = useRef(null);
@@ -211,50 +216,57 @@ const ProductsPage = () => {
 
       // Background progressive load for remaining products so all facet filters stay accurate
       if (totalAvailable > firstList.length) {
-        const mergeUnique = (prev, additions) => {
-          const seen = new Set(prev.map((p) => p.id));
-          const next = [...prev];
-          for (const item of additions) {
-            if (item && !seen.has(item.id)) {
-              seen.add(item.id);
-              next.push(item);
+        setLoadingMoreCatalog(true);
+        try {
+          const mergeUnique = (prev, additions) => {
+            const seen = new Set(prev.map((p) => p.id));
+            const next = [...prev];
+            for (const item of additions) {
+              if (item && !seen.has(item.id)) {
+                seen.add(item.id);
+                next.push(item);
+              }
             }
-          }
-          return next;
-        };
+            return next;
+          };
 
-        const smallTotalPages = Math.min(4, Math.ceil(totalAvailable / PAGE_SIZE));
-        if (smallTotalPages >= 2) {
-          const smallReqs = [];
-          for (let p = 2; p <= smallTotalPages; p++) {
-            smallReqs.push(
-              fetchProducts({ page: p, limit: PAGE_SIZE, ...scopeParams, forceRefresh })
-                .catch(() => [])
-            );
-          }
-          const smallChunks = await Promise.all(smallReqs);
-          if (loadSeqRef.current !== seq) return;
-          setAllProducts((prev) => mergeUnique(prev, smallChunks.flat()));
-        }
-
-        // For catalogs larger than 96 products, fetch remaining pages in 96-item chunks
-        const largeChunkSize = PAGE_SIZE * 4;
-        if (totalAvailable > largeChunkSize) {
-          const largeTotalPages = Math.ceil(totalAvailable / largeChunkSize);
-          for (let p = 2; p <= largeTotalPages; p += 3) {
-            if (loadSeqRef.current !== seq) return;
-            const batch = [];
-            for (let b = p; b < p + 3 && b <= largeTotalPages; b++) {
-              batch.push(
-                fetchProducts({ page: b, limit: largeChunkSize, ...scopeParams, forceRefresh })
+          const smallTotalPages = Math.min(4, Math.ceil(totalAvailable / PAGE_SIZE));
+          if (smallTotalPages >= 2) {
+            const smallReqs = [];
+            for (let p = 2; p <= smallTotalPages; p++) {
+              smallReqs.push(
+                fetchProducts({ page: p, limit: PAGE_SIZE, ...scopeParams, forceRefresh })
                   .catch(() => [])
               );
             }
-            const chunks = await Promise.all(batch);
+            const smallChunks = await Promise.all(smallReqs);
             if (loadSeqRef.current !== seq) return;
-            setAllProducts((prev) => mergeUnique(prev, chunks.flat()));
+            setAllProducts((prev) => mergeUnique(prev, smallChunks.flat()));
           }
+
+          // For catalogs larger than 96 products, fetch remaining pages in 96-item chunks
+          const largeChunkSize = PAGE_SIZE * 4;
+          if (totalAvailable > largeChunkSize) {
+            const largeTotalPages = Math.ceil(totalAvailable / largeChunkSize);
+            for (let p = 2; p <= largeTotalPages; p += 3) {
+              if (loadSeqRef.current !== seq) return;
+              const batch = [];
+              for (let b = p; b < p + 3 && b <= largeTotalPages; b++) {
+                batch.push(
+                  fetchProducts({ page: b, limit: largeChunkSize, ...scopeParams, forceRefresh })
+                    .catch(() => [])
+                );
+              }
+              const chunks = await Promise.all(batch);
+              if (loadSeqRef.current !== seq) return;
+              setAllProducts((prev) => mergeUnique(prev, chunks.flat()));
+            }
+          }
+        } finally {
+          if (loadSeqRef.current === seq) setLoadingMoreCatalog(false);
         }
+      } else {
+        setLoadingMoreCatalog(false);
       }
     } catch (err) {
       if (loadSeqRef.current !== seq) return;
@@ -382,7 +394,9 @@ const ProductsPage = () => {
       scopedProducts.map((p) => {
         const vals = {};
         FACETS.forEach((f) => {
-          vals[f.key] = uniqueStrings(f.get(p));
+          vals[f.key] = uniqueStrings(
+            f.key === 'highlight' ? highlightsOf(p, embroideryGloballyEnabled) : f.get(p)
+          );
         });
         return {
           p,
@@ -399,7 +413,7 @@ const ProductsPage = () => {
           price: Number(p.price || 0),
         };
       }),
-    [scopedProducts]
+    [scopedProducts, embroideryGloballyEnabled]
   );
 
   const knownColors = useMemo(() => {
@@ -470,6 +484,49 @@ const ProductsPage = () => {
           if (!wanted.some((raw) => have.includes(lower(raw)))) return false;
         }
       }
+
+      // If "In Stock" is active alongside color/size filters, verify at least one matching variant has stock > 0
+      const activeHighlights = skipKey === 'highlight' ? [] : selected.highlight || [];
+      const wantsInStock = activeHighlights.some((h) => lower(h) === 'in stock');
+      const activeColors = skipKey === 'color' ? [] : selected.color || [];
+      const activeSizes = skipKey === 'size' ? [] : selected.size || [];
+      if (wantsInStock && (activeColors.length > 0 || activeSizes.length > 0) && Array.isArray(item.p.variants) && item.p.variants.length > 0) {
+        const hasMatchingInStockVariant = item.p.variants.some((v) => {
+          if (Number(v?.stock) <= 0) return false;
+          const attrs = v?.attributes && typeof v.attributes === 'object' ? v.attributes : {};
+          if (activeColors.length > 0) {
+            const rawColor = attrs.Color || attrs.color || v?.color;
+            const normColor = normalizeColorOption(rawColor);
+            if (normColor) {
+              const vName = lower(normColor.name);
+              const vHex = lower(normColor.hex);
+              const colorHit = activeColors.some((raw) => {
+                const w = lower(raw);
+                if (knownColors.has(w)) return vName === w;
+                return vName.includes(w) || vHex === w;
+              });
+              if (!colorHit) return false;
+            }
+          }
+          if (activeSizes.length > 0) {
+            const vSizes = [
+              attrs.Size,
+              attrs.size,
+              attrs['Top Size'],
+              attrs['Bottom Size'],
+              v?.size,
+            ]
+              .filter(Boolean)
+              .map(lower);
+            if (vSizes.length > 0 && !activeSizes.some((s) => vSizes.includes(lower(s)))) {
+              return false;
+            }
+          }
+          return true;
+        });
+        if (!hasMatchingInStockVariant) return false;
+      }
+
       return true;
     },
     [searchQ, hasPriceFilter, sliderMinPrice, sliderMaxPrice, enabledFacets, selected, knownColors]
@@ -796,7 +853,7 @@ const ProductsPage = () => {
   return (
     <Layout>
       {/* Page header */}
-      <section className="bg-slate-50">
+      <section className="relative z-40 bg-slate-50">
         <div className={`${wrap} pt-6 sm:pt-8 pb-6 sm:pb-8`}>
           <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-sm text-slate-500">
             <Link to="/" className="hover:text-[#1A175A] transition-colors">Home</Link>
@@ -817,24 +874,6 @@ const ProductsPage = () => {
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-blue-700">ANR Hospital Garments</p>
               <h1 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-[#1A175A]">{pageTitle}</h1>
               {pageBlurb && <p className="mt-2 max-w-2xl text-sm sm:text-base text-slate-600">{pageBlurb}</p>}
-              <p role="status" aria-live="polite" className="mt-2 text-base text-slate-500">
-                {loading ? (
-                  'Loading products…'
-                ) : (
-                  <>
-                    <span className="font-semibold text-[#1A175A]">{total}</span> {total === 1 ? 'item' : 'items'}
-                  </>
-                )}
-              </p>
-            </div>
-
-            <div className="w-full lg:w-[420px] lg:shrink-0">
-              <SearchBox
-                value={searchQ}
-                onChange={(v) => updateParam('q', v)}
-                products={scopedProducts}
-                ideas={searchIdeas}
-              />
             </div>
           </div>
         </div>
@@ -850,7 +889,7 @@ const ProductsPage = () => {
       />
 
       {/* Filter · gender · grid · sort bar. Stays under the navbar while scrolling. */}
-      <div className="sticky top-[var(--anr-navbar-height,80px)] z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      <div className="sticky top-[var(--anr-navbar-height,80px)] z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
         <div className={`${wrap} flex items-center gap-2 sm:gap-3 py-3`}>
           <button
             ref={filterTriggerRef}
@@ -1072,7 +1111,11 @@ const ProductsPage = () => {
         activeCount={activeDrawerCount}
         resultCount={total}
         returnFocusRef={filterTriggerRef}
-        subtitle={`${total} ${total === 1 ? 'item' : 'items'} match`}
+        subtitle={
+          loadingMoreCatalog
+            ? `${total} ${total === 1 ? 'item' : 'items'} match (syncing full catalog…)`
+            : `${total} ${total === 1 ? 'item' : 'items'} match`
+        }
       >
         {filterPanels}
       </FilterDrawer>
