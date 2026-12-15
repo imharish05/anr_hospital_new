@@ -40,7 +40,7 @@ const WishlistPage = () => {
 
   return (
     <Layout>
-      <Breadcrumbs items={[{ label: 'Saved Hospital Uniforms (Wishlist)' }]} />
+      <Breadcrumbs items={[{ label: 'Wishlist' }]} />
 
       <section className="py-5 sm:py-7 bg-slate-50 min-h-[60vh]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
