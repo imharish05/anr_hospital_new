@@ -853,7 +853,7 @@ const ProductsPage = () => {
   return (
     <Layout>
       {/* Page header */}
-      <section className="relative z-40 bg-slate-50">
+      <section className="bg-slate-50">
         <div className={`${wrap} pt-6 sm:pt-8 pb-6 sm:pb-8`}>
           <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-sm text-slate-500">
             <Link to="/" className="hover:text-[#1A175A] transition-colors">Home</Link>

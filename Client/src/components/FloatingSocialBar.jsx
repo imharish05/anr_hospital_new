@@ -97,7 +97,7 @@ const FloatingSocialBar = () => {
   return (
     <div
       aria-label="Social media links"
-      className={`fixed right-4 lg:right-8 z-40 flex flex-col gap-2.5 transition-all duration-300 ${
+      className={`fixed right-4 lg:right-8 z-30 flex flex-col gap-2.5 transition-all duration-300 ${
         scrolled ? 'bottom-36 lg:bottom-24' : 'bottom-20 lg:bottom-8'
       }`}
     >

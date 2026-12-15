@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/Layout';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { useCart, formatColorLabel } from '../context/CartContext';
-import { Heart, ShoppingBag, Trash2, ArrowRight, Loader2 } from 'lucide-react';
+import { Heart, ShoppingBag, Trash2, ArrowRight, Loader2, ChevronRight } from 'lucide-react';
 import ProductImage from '../components/ProductImage';
 
 const WISHLIST_BATCH_SIZE = 10;
@@ -40,22 +39,26 @@ const WishlistPage = () => {
 
   return (
     <Layout>
-      <Breadcrumbs items={[{ label: 'Wishlist' }]} />
+      {/* Page Header (matches ProductsPage) */}
+      <section className="bg-slate-50 border-b border-slate-200/80">
+        <div className="w-full max-w-[1640px] mx-auto px-3 sm:px-6 xl:px-8 pt-6 sm:pt-8 pb-6 sm:pb-8">
+          <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-sm text-slate-500">
+            <Link to="/" className="hover:text-[#1A175A] transition-colors">Home</Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
+            <span className="font-semibold text-[#1A175A]">Wishlist</span>
+          </nav>
 
-      <section className="py-5 sm:py-7 bg-slate-50 min-h-[60vh]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200/80">
+          <div className="mt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <span className="text-[11px] uppercase font-extrabold tracking-widest text-[#1A175A]">
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-blue-700">
                 Healthcare Wardrobe
-              </span>
-              <div className="flex items-center gap-2.5 mt-0.5">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+              </p>
+              <div className="flex items-center gap-3 mt-2">
+                <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1A175A]">
                   Your Wishlist
                 </h1>
                 {wishlistItems.length > 0 && (
-                  <span className="text-xs font-bold text-[#1A175A] bg-white border border-slate-200 px-2.5 py-0.5 rounded-full shadow-2xs">
+                  <span className="text-xs font-bold text-[#1A175A] bg-white border border-slate-200 px-3 py-1 rounded-full shadow-2xs">
                     {wishlistItems.length} {wishlistItems.length === 1 ? 'Item' : 'Items'}
                   </span>
                 )}
@@ -64,12 +67,17 @@ const WishlistPage = () => {
 
             <Link
               to="/products"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#1A175A] hover:bg-[#1A175A] hover:text-white hover:border-[#1A175A] transition-colors shadow-2xs"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs sm:text-sm font-semibold text-[#1A175A] hover:bg-[#1A175A] hover:text-white hover:border-[#1A175A] transition-colors shadow-2xs self-start sm:self-auto"
             >
               <span>Continue Shopping</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
+        </div>
+      </section>
+
+      <section className="bg-white py-6 sm:py-8 pb-14 sm:pb-20 min-h-[55vh]">
+        <div className="w-full max-w-[1640px] mx-auto px-3 sm:px-6 xl:px-8">
 
           {wishlistItems.length === 0 ? (
             <div className="bg-white rounded-3xl p-12 text-center max-w-md mx-auto border border-slate-200 shadow-sm space-y-4">
@@ -90,13 +98,13 @@ const WishlistPage = () => {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-2.5 sm:gap-x-5 gap-y-3.5 sm:gap-y-7">
                 {wishlistItems.slice(0, visibleCount).map((item) => (
                 <div
                   key={item.id}
                   className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
                 >
-                  <div className="relative aspect-square bg-slate-100 overflow-hidden group">
+                  <div className="relative aspect-[4/5] bg-slate-100 overflow-hidden group">
                     <Link to={`/product/${item.slug || item.id}`} className="block w-full h-full">
                       <ProductImage
                         src={item.image}

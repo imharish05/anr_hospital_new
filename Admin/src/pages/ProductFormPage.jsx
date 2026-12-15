@@ -346,18 +346,32 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
 
   const [optionRows, setOptionRows] = useState(() => {
     if (product && Array.isArray(product.variants) && product.variants.length > 0) {
-      const primaryVar = product.variants[0];
-      const rawAttrs = typeof primaryVar.attributes === 'string' ? (JSON.parse(primaryVar.attributes) || {}) : (primaryVar.attributes || {});
-      if (Object.keys(rawAttrs).length > 0) {
-        return Object.entries(rawAttrs).map(([k, v], i) => {
-          const keyStr = String(k || '').trim();
-          const valStr = Array.isArray(v) ? v.join(', ') : (v !== null && v !== undefined ? String(v).trim() : '');
+      const defaultVar = product.variants[0];
+      const aggregated = new Map();
+      const firstColorHex = defaultVar.colorHex || '#8B0000';
+      const rawAttrs = typeof defaultVar.attributes === 'string'
+        ? (() => { try { return JSON.parse(defaultVar.attributes) || {}; } catch { return {}; } })()
+        : (defaultVar.attributes || {});
+      Object.entries(rawAttrs).forEach(([k, val]) => {
+        const keyStr = String(k || '').trim();
+        const valStr = Array.isArray(val) ? val.join(', ') : (val !== null && val !== undefined ? String(val).trim() : '');
+        if (!keyStr || !valStr) return;
+        if (!aggregated.has(keyStr)) aggregated.set(keyStr, []);
+        valStr.split(',').map(s => s.trim()).filter(Boolean).forEach((item) => {
+          if (!aggregated.get(keyStr).some(existing => existing.toLowerCase() === item.toLowerCase())) {
+            aggregated.get(keyStr).push(item);
+          }
+        });
+      });
+      if (aggregated.size > 0) {
+        return Array.from(aggregated.entries()).map(([keyStr, vals], i) => {
+          const valStr = vals.join(', ');
           return {
             id: Date.now() + i,
             optionName: keyStr,
             optionValue: valStr,
-            colorHex: primaryVar.colorHex || (valStr.startsWith('#') ? valStr : '#8B0000'),
-            savedColorHex: keyStr.toLowerCase() === 'color' ? (primaryVar.colorHex || null) : null,
+            colorHex: firstColorHex,
+            savedColorHex: keyStr.toLowerCase() === 'color' ? firstColorHex : null,
           };
         });
       }
@@ -378,7 +392,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
 
   const [productVariants, setProductVariants] = useState(() => {
     if (product && Array.isArray(product.variants) && product.variants.length > 0) {
-      return product.variants.map((primaryVar, idx) => {
+      return [product.variants[0]].map((primaryVar, idx) => {
         const rawAttrs = typeof primaryVar.attributes === 'string' ? (JSON.parse(primaryVar.attributes) || {}) : (primaryVar.attributes || {});
         const rawImgs = typeof primaryVar?.images === 'string' ? (JSON.parse(primaryVar.images) || []) : (Array.isArray(primaryVar?.images) ? primaryVar.images : []);
         const mainImg = primaryVar.image || null;
@@ -447,16 +461,22 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
 
     const cartesian = (arrays) => arrays.reduce((acc, curr) => acc.flatMap(d => curr.vals.map(e => ({ ...d, [curr.name]: e }))), [{}]);
     const combinations = cartesian(optionMap);
-    const colorHex = validRows.find(r => r.optionName.toLowerCase() === 'color')?.savedColorHex || null;
+    const fallbackColorHex = validRows.find(r => r.optionName.toLowerCase() === 'color')?.savedColorHex || null;
 
     setProductVariants(prev => {
       const existingMap = new Map();
+      const colorHexByName = new Map();
       prev.forEach(v => {
         const key = Object.entries(v.attributes || {})
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([k, val]) => `${k.trim().toLowerCase()}:${String(val).trim().toLowerCase()}`)
           .join('|');
         existingMap.set(key, v);
+
+        const cEntry = Object.entries(v.attributes || {}).find(([k]) => k.trim().toLowerCase() === 'color');
+        if (cEntry && v.colorHex) {
+          colorHexByName.set(String(cEntry[1]).trim().toLowerCase(), v.colorHex);
+        }
       });
 
       return combinations.map((combo, idx) => {
@@ -464,12 +484,26 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([k, val]) => `${k.trim().toLowerCase()}:${String(val).trim().toLowerCase()}`)
           .join('|');
-        const existing = existingMap.get(key) || prev[idx];
+        const existing = existingMap.get(key);
         const generatedSku = generateAutoVariantSku(form.sku, form.name, combo, idx);
+
+        const comboColorEntry = Object.entries(combo).find(([k]) => k.trim().toLowerCase() === 'color');
+        const comboColorKey = comboColorEntry ? String(comboColorEntry[1]).trim().toLowerCase() : '';
+        const resolvedComboHex =
+          existing?.colorHex ||
+          (comboColorKey && colorHexByName.get(comboColorKey)) ||
+          (comboColorEntry ? resolveColor(comboColorEntry[1]) : null) ||
+          fallbackColorHex;
 
         if (existing) {
           const currentSku = (existing.sku && existing.sku.trim() !== '') ? existing.sku : generatedSku;
-          return { ...existing, attributes: combo, colorHex, sku: currentSku, customEmbroidery: existing.customEmbroidery || createInitialEmbroideryState(null) };
+          return {
+            ...existing,
+            attributes: combo,
+            colorHex: resolvedComboHex,
+            sku: currentSku,
+            customEmbroidery: existing.customEmbroidery || createInitialEmbroideryState(null),
+          };
         }
 
         return {
@@ -481,7 +515,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
           lowStockThreshold: '',
           gstRate: formatGstPercent(form.gstRate),
           attributes: combo,
-          colorHex,
+          colorHex: resolvedComboHex,
           existingImages: [],
           newFiles: [],
           customEmbroidery: createInitialEmbroideryState(null),
@@ -920,6 +954,9 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     newVariantImageFiles.forEach(file => fd.append('variantImages', file));
 
     if (productVariants.length > 0) {
+      if (product?.id) {
+        fd.append('isSingleVariantEdit', 'true');
+      }
       const sanitizedVariants = productVariants.map((v, idx) => {
         const sanitizedExisting = Array.isArray(v.existingImages)
           ? v.existingImages.filter(url => url && !isLocalPreviewUrl(url))
@@ -1534,8 +1571,15 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
 
             {productVariants.length > 0 && (
               <div className="pt-4 border-t border-neutral-200 space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-600">Generated Variant Combinations ({productVariants.length})</span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                    {product?.id ? 'Default Variant' : `Generated Variant Combinations (${productVariants.length})`}
+                  </span>
+                  {product?.id && product.variants?.length > 1 && (
+                    <span className="text-[11px] text-neutral-500">
+                      Editing default variant only ({product.variants.length - 1} other {product.variants.length - 1 === 1 ? 'variant is' : 'variants are'} managed in Variants).
+                    </span>
+                  )}
                 </div>
 
                 {productVariants.map((v) => {

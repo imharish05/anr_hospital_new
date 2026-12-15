@@ -309,7 +309,10 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
           else if (typeof raw === 'string') raw.split(',').forEach(v => v.trim() && valuesSet.add(v.trim()));
         }
       } else if (typeof selectedProduct.attributes === 'object') {
-        const raw = selectedProduct.attributes[key];
+        const matchedEntry = Object.entries(selectedProduct.attributes).find(
+          ([k]) => k.toLowerCase() === key.toLowerCase()
+        );
+        const raw = matchedEntry ? matchedEntry[1] : undefined;
         if (Array.isArray(raw)) raw.forEach(v => valuesSet.add(v));
         else if (typeof raw === 'string') raw.split(',').forEach(v => v.trim() && valuesSet.add(v.trim()));
       }
@@ -618,7 +621,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
                             handleAttributeChange(key, val);
                             if (key.toLowerCase() === 'color') setColorHex(hex || '');
                           }}
-                          suggestions={[]}
+                          suggestions={getExistingValues(key)}
                         />
                       );
                     })}

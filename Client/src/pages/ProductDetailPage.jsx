@@ -284,7 +284,6 @@ const ProductDetailPage = () => {
   const [reviewSortBy, setReviewSortBy] = useState('newest');
   const [openReviewDropdown, setOpenReviewDropdown] = useState(null);
   const reviewToolbarRef = useRef(null);
-  const reviewSentinelRef = useRef(null);
   const [activeTab, setActiveTab] = useState('description'); // 'description' | 'reviews' | 'care'
   const [reviewsList, setReviewsList] = useState([]);
   const [reviewForm, setReviewForm] = useState({
@@ -575,23 +574,6 @@ const ProductDetailPage = () => {
   useEffect(() => {
     setVisibleReviewCount(REVIEWS_BATCH_SIZE);
   }, [reviewStarFilter, reviewSortBy]);
-
-  useEffect(() => {
-    const el = reviewSentinelRef.current;
-    if (!el || visibleReviewCount >= filteredReviews.length || typeof IntersectionObserver === 'undefined') {
-      return undefined;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisibleReviewCount((prev) => Math.min(filteredReviews.length, prev + REVIEWS_BATCH_SIZE));
-        }
-      },
-      { rootMargin: '120px' }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [visibleReviewCount, filteredReviews.length]);
 
   // Derive dynamic average rating & breakdown
   const averageRating = effectiveReviews.length > 0
@@ -1021,7 +1003,7 @@ const ProductDetailPage = () => {
             
             {/* Left 6-7 Cols: Sticky Image Gallery */}
             <div className="lg:col-span-7 space-y-4 lg:sticky lg:top-24 lg:self-start">
-              <div className="relative aspect-[4/5] rounded-3xl overflow-hidden bg-slate-100 border border-slate-200/90 shadow-sm group select-none">
+              <div className="relative aspect-square rounded-3xl overflow-hidden bg-white border border-slate-200/90 shadow-sm group select-none">
                 {/* Scrollable Image Track */}
                 <div
                   ref={galleryScrollRef}
@@ -1128,9 +1110,9 @@ const ProductDetailPage = () => {
                           alt={`${product.name} ${idx + 1}`}
                           eager={idx === 0}
                           fallbackLabel="No product image"
-                          containerClassName="w-full h-full"
+                          containerClassName="w-full h-full bg-white"
                           draggable={false}
-                          className="w-full h-full object-cover object-center transition-transform duration-150 ease-out will-change-transform"
+                          className="w-full h-full object-contain object-center p-2 transition-transform duration-150 ease-out will-change-transform"
                           style={{
                             transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
                             transform: isZooming && isCurrent ? 'scale(2.2)' : 'scale(1)',
@@ -2501,8 +2483,8 @@ const ProductDetailPage = () => {
 
                   {/* Showing count */}
                   <div className="text-xs text-slate-500">
-                    Showing <span className="font-semibold text-slate-900">{filteredReviews.length}</span> of{' '}
-                    <span className="font-semibold text-slate-900">{effectiveReviews.length}</span> reviews
+                    Showing <span className="font-semibold text-slate-900">{Math.min(visibleReviewCount, filteredReviews.length)}</span> of{' '}
+                    <span className="font-semibold text-slate-900">{filteredReviews.length}</span> reviews
                   </div>
                 </div>
 
@@ -2592,16 +2574,16 @@ const ProductDetailPage = () => {
                   </div>
                 )}
 
-                {/* Infinite Scroll Sentinel + Manual Fallback */}
+                {/* Read More Button */}
                 {visibleReviewCount < filteredReviews.length && (
-                  <div ref={reviewSentinelRef} className="-mt-4 relative z-10 flex flex-col items-center gap-2 pt-2">
+                  <div className="-mt-4 relative z-10 flex flex-col items-center gap-2 pt-2">
                     <button
                       type="button"
                       onClick={() => setVisibleReviewCount((prev) => Math.min(filteredReviews.length, prev + REVIEWS_BATCH_SIZE))}
                       className="px-6 py-2.5 rounded-tl-2xl rounded-br-2xl rounded-tr-sm rounded-bl-sm bg-[#1A175A] hover:bg-[#141247] text-white text-xs font-semibold tracking-wide shadow-md hover:shadow-lg transition-all inline-flex items-center gap-2 cursor-pointer"
                     >
-                      <Loader2 className="w-3.5 h-3.5 animate-spin opacity-80" />
-                      <span>Loading more ({filteredReviews.length - visibleReviewCount} remaining)</span>
+                      <span>Read More ({filteredReviews.length - visibleReviewCount} remaining)</span>
+                      <ChevronDown className="w-3.5 h-3.5 opacity-85" />
                     </button>
                   </div>
                 )}
