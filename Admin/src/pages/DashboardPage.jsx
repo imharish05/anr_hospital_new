@@ -227,16 +227,67 @@ const DashboardPage = () => {
     <AdminLayout title="Dashboard">
       <div className="space-y-6">
         
-        {/* Top Header Action Bar with Refresh Button */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-xl p-4 shadow-sm border border-brand-light/60">
-          <div>
-            <h1 className="text-2xl sm:text-[32px] font-bold text-neutral-900 font-playfair tracking-tight leading-tight">
+        {/* Top Header Action Bar with Visible Abstract Artwork & Refresh Button */}
+        <div className="relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#1A175A] via-[#222074] to-[#1E3A8A] rounded-2xl p-5 sm:p-6 shadow-md border border-[#1A175A]/20 text-white">
+          {/* Visible Abstract Medical-Analytics SVG Artwork */}
+          <svg
+            className="pointer-events-none absolute right-0 top-0 h-full w-[420px] sm:w-[520px] opacity-90"
+            viewBox="0 0 520 160"
+            fill="none"
+            preserveAspectRatio="xMaxYMid slice"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="dash-wave-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#818CF8" stopOpacity="0.08" />
+              </linearGradient>
+              <linearGradient id="dash-bar-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.05" />
+              </linearGradient>
+            </defs>
+            {/* Concentric abstract rings */}
+            <circle cx="430" cy="80" r="95" stroke="rgba(255,255,255,0.12)" strokeWidth="22" />
+            <circle cx="430" cy="80" r="56" stroke="rgba(56,189,248,0.28)" strokeWidth="2" strokeDasharray="6 6" />
+            <circle cx="430" cy="80" r="24" fill="rgba(56,189,248,0.18)" />
+            {/* Flowing abstract wave */}
+            <path
+              d="M140 160 C210 95, 290 135, 365 75 C420 30, 470 50, 520 20 L520 160 Z"
+              fill="url(#dash-wave-grad)"
+            />
+            {/* Stylized rising analytics bars */}
+            <rect x="275" y="96" width="14" height="44" rx="4" fill="url(#dash-bar-grad)" />
+            <rect x="297" y="76" width="14" height="64" rx="4" fill="url(#dash-bar-grad)" />
+            <rect x="319" y="54" width="14" height="86" rx="4" fill="url(#dash-bar-grad)" />
+            <rect x="341" y="68" width="14" height="72" rx="4" fill="url(#dash-bar-grad)" />
+            {/* Subtle glowing nodes */}
+            <circle cx="282" cy="86" r="3" fill="#7DD3FC" fillOpacity="0.7" />
+            <circle cx="326" cy="44" r="3.5" fill="#7DD3FC" fillOpacity="0.85" />
+            <circle cx="385" cy="52" r="2.5" fill="#FFFFFF" fillOpacity="0.55" />
+          </svg>
+
+          {/* Subtle dot grid */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-6 bottom-2 hidden sm:block h-10 w-24 opacity-20"
+            style={{
+              backgroundImage: 'radial-gradient(#FFFFFF 1.5px, transparent 1.5px)',
+              backgroundSize: '10px 10px',
+            }}
+          />
+
+          <div className="relative z-10">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] font-bold uppercase tracking-widest text-sky-200 mb-2">
+              ANR Operations Center
+            </span>
+            <h1 className="text-2xl sm:text-[32px] font-bold text-white font-playfair tracking-tight leading-tight">
               Dashboard Overview
             </h1>
-            <p className="text-xs sm:text-sm text-brand-grey mt-1 font-sans">
+            <p className="text-xs sm:text-sm text-blue-100/85 mt-1 font-sans">
               Real-time stock inventory, orders, and sales performance
               {lastRefreshedAt && (
-                <span className="ml-2 text-[11px] text-emerald-600 font-medium">
+                <span className="ml-2 text-[11px] text-emerald-300 font-medium">
                   • Last refreshed: {lastRefreshedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </span>
               )}
@@ -246,7 +297,7 @@ const DashboardPage = () => {
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="flex items-center justify-center gap-2 px-4 py-2 bg-[#1a175a] hover:bg-[#120f40] text-white text-xs font-semibold rounded-lg shadow-sm transition-all duration-200 disabled:opacity-60 focus-visible:outline-[#1a175a] cursor-pointer"
+            className="relative z-10 flex items-center justify-center gap-2 px-4 py-2.5 bg-white hover:bg-blue-50 text-[#1a175a] text-xs font-bold rounded-xl shadow-md transition-all duration-200 disabled:opacity-60 focus-visible:outline-white cursor-pointer shrink-0"
             id="dashboard-refresh-btn"
             title="Refresh stock, orders, and stats"
           >

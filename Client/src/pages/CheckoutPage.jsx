@@ -4,12 +4,12 @@ import Layout from '../components/Layout';
 import Breadcrumbs from '../components/Breadcrumbs';
 import SearchableSelect from '../components/SearchableSelect';
 import { useCart, formatColorLabel } from '../context/CartContext';
-import { fetchSetting, fetchAvailableCoupons, validateCouponApi, createCheckoutOrder, checkPincodeServiceability, fetchShiprocketPostcodeDetails, INDIAN_STATES } from '../services/api';
+import { fetchSetting, fetchAvailableCoupons, validateCouponApi, createCheckoutOrder, checkPincodeServiceability, fetchShiprocketPostcodeDetails, fetchProductBySlug, INDIAN_STATES } from '../services/api';
 import { getDistrictsForState } from '../utils/indiaLocations';
 import { fetchAddressesApi, createAddressApi } from '../services/authApi';
 import { payForOrder, PAYMENT_OUTCOME } from '../services/paymentShippingApi';
 import { getShippingCharge } from '../utils/shipping';
-import { EMAIL_PATTERN, validateIndianPhone } from '../utils/formValidation';
+import { EMAIL_PATTERN, validateIndianPhone, sanitizeGstinInput, validateGstin } from '../utils/formValidation';
 
 import {
   CreditCard,
@@ -127,6 +127,7 @@ const CheckoutPage = () => {
   // GST Invoice
   const [needGstInvoice, setNeedGstInvoice] = useState(false);
   const [gstin, setGstin] = useState('');
+  const [gstErrors, setGstErrors] = useState({ legalEntityName: '', gstin: '' });
   const [legalEntityName, setLegalEntityName] = useState('');
 
   // Payment Selection
@@ -378,6 +379,49 @@ const CheckoutPage = () => {
     : (selectedCourier && Number(selectedCourier.rate) > 0
         ? Math.round(Number(selectedCourier.rate))
         : (couriersLoading ? 0 : getShippingCharge(subtotal, appliedCoupon)));
+  const [liveGstMap, setLiveGstMap] = useState({});
+  const cartProductKey = cartItems.map((it) => `${it.id}:${it.variantId || ''}:${it.slug || ''}`).join('|');
+
+  // Sync live gstRate & gstType from server so cart items added earlier never miss exclusive GST
+  useEffect(() => {
+    if (!cartItems.length) {
+      setLiveGstMap({});
+      return;
+    }
+    let cancelled = false;
+    const uniqueTargets = [];
+    const seen = new Set();
+    for (const it of cartItems) {
+      const k = String(it.id);
+      if (!seen.has(k)) {
+        seen.add(k);
+        uniqueTargets.push({ id: it.id, slug: it.slug || String(it.id) });
+      }
+    }
+    Promise.all(
+      uniqueTargets.map((t) =>
+        fetchProductBySlug(t.slug)
+          .then((prod) => (prod ? { id: t.id, prod } : null))
+          .catch(() => null)
+      )
+    ).then((rows) => {
+      if (cancelled) return;
+      const next = {};
+      for (const r of rows) {
+        if (!r?.prod) continue;
+        next[String(r.id)] = {
+          gstType: r.prod.gstType === 'exclusive' ? 'exclusive' : 'inclusive',
+          gstRate: r.prod.gstRate || '0%',
+          variants: Array.isArray(r.prod.variants) ? r.prod.variants : [],
+        };
+      }
+      setLiveGstMap(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cartProductKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const gstSummary = React.useMemo(() => {
     let exclusiveGstAmount = 0;
     let inclusiveGstAmount = 0;
@@ -391,10 +435,13 @@ const CheckoutPage = () => {
       const itemDiscount = subtotal > 0 ? (discountAmount * itemLineTotal) / subtotal : 0;
       const itemTaxable = Math.max(0, itemLineTotal - itemDiscount);
 
-      const rawGst = item.gstRate ?? item.product?.gstRate ?? '0%';
+      const live = liveGstMap[String(item.id)];
+      const liveVariant = live?.variants?.find((v) => String(v.id) === String(item.variantId));
+      const rawGst = liveVariant?.gstRate ?? live?.gstRate ?? item.gstRate ?? item.product?.gstRate ?? '0%';
       const parsedRate = parseFloat(String(rawGst).replace(/[^0-9.]/g, ''));
       const rate = Number.isFinite(parsedRate) ? parsedRate : 0;
-      const isExclusive = String(item.gstType || item.product?.gstType || 'inclusive').toLowerCase() === 'exclusive';
+      const resolvedType = live?.gstType ?? item.gstType ?? item.product?.gstType ?? 'inclusive';
+      const isExclusive = String(resolvedType).toLowerCase() === 'exclusive';
 
       if (isExclusive && rate > 0) {
         hasExclusive = true;
@@ -415,7 +462,7 @@ const CheckoutPage = () => {
       hasInclusive,
       exclusiveRates: Array.from(exclusiveRates).sort((a, b) => a - b),
     };
-  }, [cartItems, subtotal, discountAmount]);
+  }, [cartItems, subtotal, discountAmount, liveGstMap]);
 
   const finalPayable = Math.max(0, subtotal - discountAmount) + shippingCharge + gstSummary.exclusiveGstAmount;
 
@@ -480,6 +527,24 @@ const CheckoutPage = () => {
         setErrorMsg('Please enter a valid 6-digit billing PIN code.');
         return false;
       }
+    }
+    if (needGstInvoice) {
+      const nextGstErrors = { legalEntityName: '', gstin: '' };
+      const cleanEntity = legalEntityName.trim();
+      if (!cleanEntity || cleanEntity.length < 2) {
+        nextGstErrors.legalEntityName = 'Enter the Registered Legal Entity Name (min 2 characters).';
+      }
+      const gstinErr = validateGstin(gstin, { required: true });
+      if (gstinErr) {
+        nextGstErrors.gstin = gstinErr;
+      }
+      setGstErrors(nextGstErrors);
+      if (nextGstErrors.legalEntityName || nextGstErrors.gstin) {
+        setErrorMsg(nextGstErrors.legalEntityName || nextGstErrors.gstin);
+        return false;
+      }
+    } else if (gstErrors.legalEntityName || gstErrors.gstin) {
+      setGstErrors({ legalEntityName: '', gstin: '' });
     }
     return true;
   };
@@ -1065,8 +1130,8 @@ const CheckoutPage = () => {
                             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                               Mobile Number <span className="text-rose-500">*</span>
                             </label>
-                            <div className="flex">
-                              <span className="inline-flex items-center px-3 h-11 text-sm font-semibold text-slate-500 bg-slate-100 border border-r-0 border-slate-300 rounded-l-xl">
+                            <div className="flex items-center h-11 overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-[#1A175A] focus-within:ring-2 focus-within:ring-[#1A175A]/15">
+                              <span className="inline-flex items-center shrink-0 whitespace-nowrap px-3 h-full text-sm font-semibold text-slate-500 bg-slate-100 border-r border-slate-200 select-none">
                                 IN +91
                               </span>
                               <input
@@ -1077,7 +1142,7 @@ const CheckoutPage = () => {
                                 value={billingPhone}
                                 onChange={e => setBillingPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                                 placeholder="9876543210"
-                                className="w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-r-xl focus:border-[#1A175A] focus:outline-none focus:ring-2 focus:ring-[#1A175A]/15"
+                                className="w-full h-full px-3.5 text-sm bg-transparent focus:outline-none"
                               />
                             </div>
                           </div>
@@ -1196,29 +1261,64 @@ const CheckoutPage = () => {
                       <input
                         type="checkbox"
                         checked={needGstInvoice}
-                        onChange={e => setNeedGstInvoice(e.target.checked)}
+                        onChange={e => {
+                          const checked = e.target.checked;
+                          setNeedGstInvoice(checked);
+                          if (!checked) setGstErrors({ legalEntityName: '', gstin: '' });
+                        }}
                         className="w-4 h-4 accent-[#1A175A] rounded"
                       />
-                      <span>Require Official GST Tax Invoice (ITC)</span>
+                      <span>Require Official GST Tax Invoice</span>
                     </label>
 
                     {needGstInvoice && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                        <input
-                          type="text"
-                          value={legalEntityName}
-                          onChange={e => setLegalEntityName(e.target.value)}
-                          placeholder="Registered Legal Entity Name"
-                          className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg"
-                        />
-                        <input
-                          type="text"
-                          maxLength={15}
-                          value={gstin}
-                          onChange={e => setGstin(e.target.value.toUpperCase())}
-                          placeholder="15-Digit GSTIN (e.g. 29AAAAA0000A1Z5)"
-                          className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg uppercase"
-                        />
+                        <div>
+                          <input
+                            type="text"
+                            maxLength={120}
+                            value={legalEntityName}
+                            onChange={e => {
+                              setLegalEntityName(e.target.value);
+                              if (gstErrors.legalEntityName) setGstErrors(prev => ({ ...prev, legalEntityName: '' }));
+                            }}
+                            onBlur={() => {
+                              const clean = legalEntityName.trim();
+                              if (!clean || clean.length < 2) {
+                                setGstErrors(prev => ({ ...prev, legalEntityName: 'Enter the Registered Legal Entity Name (min 2 characters).' }));
+                              }
+                            }}
+                            placeholder="Registered Legal Entity Name *"
+                            className={`w-full px-3 py-2 text-xs bg-slate-50 border rounded-lg ${
+                              gstErrors.legalEntityName ? 'border-red-400 focus:outline-red-500' : 'border-slate-300'
+                            }`}
+                          />
+                          {gstErrors.legalEntityName && (
+                            <p className="mt-1 text-[11px] font-medium text-red-600">{gstErrors.legalEntityName}</p>
+                          )}
+                        </div>
+                        <div>
+                          <input
+                            type="text"
+                            maxLength={15}
+                            value={gstin}
+                            onChange={e => {
+                              setGstin(sanitizeGstinInput(e.target.value));
+                              if (gstErrors.gstin) setGstErrors(prev => ({ ...prev, gstin: '' }));
+                            }}
+                            onBlur={() => {
+                              const err = validateGstin(gstin, { required: true });
+                              if (err) setGstErrors(prev => ({ ...prev, gstin: err }));
+                            }}
+                            placeholder="15-Digit GSTIN (e.g. 29AAAAA0000A1Z5) *"
+                            className={`w-full px-3 py-2 text-xs font-mono bg-slate-50 border rounded-lg uppercase ${
+                              gstErrors.gstin ? 'border-red-400 focus:outline-red-500' : 'border-slate-300'
+                            }`}
+                          />
+                          {gstErrors.gstin && (
+                            <p className="mt-1 text-[11px] font-medium text-red-600">{gstErrors.gstin}</p>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1561,23 +1661,12 @@ const CheckoutPage = () => {
                     </div>
                   )}
 
-                  {gstSummary.exclusiveGstAmount > 0 && (
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>
-                        GST{gstSummary.exclusiveRates.length === 1 ? ` (${gstSummary.exclusiveRates[0]}%)` : ''}
-                      </span>
-                      <span className="font-semibold text-slate-900">+₹{gstSummary.exclusiveGstAmount.toLocaleString()}</span>
-                    </div>
-                  )}
-
                   <div className="flex items-baseline justify-between pt-3.5 border-t border-slate-200">
                     <span className="text-sm font-bold uppercase tracking-wide text-slate-900">TOTAL</span>
                     <div className="text-right">
                       <span className="text-xl font-bold text-slate-900">₹{finalPayable.toLocaleString()}</span>
                       <span className="block text-[11px] text-slate-400 font-normal mt-0.5">
-                        {gstSummary.exclusiveGstAmount > 0
-                          ? (gstSummary.hasInclusive ? 'Includes GST on inclusive items' : 'GST added above')
-                          : 'Includes GST'}
+                        Includes GST
                       </span>
                     </div>
                   </div>

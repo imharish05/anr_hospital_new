@@ -132,7 +132,13 @@ export const CartProvider = ({ children }) => {
             const nextQty = effectiveMax !== null
               ? Math.min(effectiveMax, item.quantity + quantity)
               : item.quantity + quantity;
-            return { ...item, quantity: Math.max(1, nextQty), ...(effectiveMax !== null ? { maxStock: effectiveMax } : {}) };
+            return {
+              ...item,
+              quantity: Math.max(1, nextQty),
+              ...(product.gstRate ? { gstRate: product.gstRate } : {}),
+              ...(product.gstType ? { gstType: product.gstType === 'exclusive' ? 'exclusive' : 'inclusive' } : {}),
+              ...(effectiveMax !== null ? { maxStock: effectiveMax } : {}),
+            };
           }
           return item;
         });

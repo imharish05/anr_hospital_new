@@ -280,7 +280,7 @@ export const GarmentMockup = ({
           {!icon?.src && icon?.svg && (
             <g
               transform={`translate(${EMBROIDERY_ZONES.topIcon.imgX}, ${EMBROIDERY_ZONES.topIcon.imgY}) scale(${EMBROIDERY_ZONES.topIcon.svgScale})`}
-              style={{ color: threadHex }}
+              style={{ color: !showingPhoto && light ? '#1A175A' : '#FFFFFF' }}
               filter={`url(#${ids.sew})`}
               dangerouslySetInnerHTML={{ __html: icon.svg }}
             />

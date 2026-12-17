@@ -14,10 +14,10 @@ export const AnimatedText = ({
   children,
   text,
   className = '',
-  mode = 'chars',
+  mode = 'words',
   delay = 0,
   stagger,
-  duration = 440,
+  duration = 560,
   immediate = false,
   triggerKey,
   ...rest
@@ -25,7 +25,8 @@ export const AnimatedText = ({
   const containerRef = useRef(null);
   const rawText = typeof text === 'string' ? text : typeof children === 'string' ? children : '';
   const words = rawText ? rawText.trim().split(/\s+/) : [];
-  const effectiveMode = mode === 'words' || rawText.length > 26 ? 'words' : 'chars';
+  // Always animate by words for smooth 60fps+ scroll without creating 30+ character GPU layers
+  const effectiveMode = mode === 'chars' && rawText.length <= 12 ? 'chars' : 'words';
 
   useEffect(() => {
     const el = containerRef.current;
@@ -40,8 +41,8 @@ export const AnimatedText = ({
 
     const defaultStagger =
       effectiveMode === 'words'
-        ? Math.max(16, Math.min(28, Math.round(140 / Math.max(1, words.length))))
-        : Math.max(8, Math.min(14, Math.round(180 / Math.max(1, rawText.length))));
+        ? Math.max(14, Math.min(24, Math.round(120 / Math.max(1, words.length))))
+        : Math.max(10, Math.min(16, Math.round(120 / Math.max(1, rawText.length))));
     const actualStagger = stagger ?? defaultStagger;
 
     const run = () => {
@@ -67,7 +68,7 @@ export const AnimatedText = ({
           observer.disconnect();
         }
       },
-      { threshold: 0.01, rootMargin: '80px 0px 40px 0px' }
+      { threshold: 0.05, rootMargin: '0px 0px -40px 0px' }
     );
 
     observer.observe(el);
@@ -118,10 +119,10 @@ export const ScrollReveal = ({
   className = '',
   direction = 'up',
   delay = 0,
-  duration = 440,
+  duration = 680,
   staggerChildren = false,
   staggerSelector,
-  staggerMs = 40,
+  staggerMs = 55,
   immediate = false,
   triggerKey,
   ...rest
@@ -149,8 +150,9 @@ export const ScrollReveal = ({
           : el.children;
 
         animateStaggerElements(targets, {
-          y: direction === 'down' ? -14 : direction === 'none' ? 0 : 14,
-          scale: direction === 'pop' ? 0.92 : 0.99,
+          y: direction === 'down' ? -26 : direction === 'none' || direction === 'left' || direction === 'right' ? 0 : 28,
+          x: direction === 'left' ? 36 : direction === 'right' ? -36 : 0,
+          scale: direction === 'zoom-in' ? 0.88 : direction === 'zoom-out' ? 1.07 : direction === 'pop' ? 0.9 : 0.96,
           delay,
           stagger: staggerMs,
           duration,
@@ -160,24 +162,24 @@ export const ScrollReveal = ({
 
       const initialTransform =
         direction === 'down'
-          ? 'translate3d(0, -14px, 0) scale(0.99)'
+          ? 'translate3d(0, -32px, 0) scale(0.98)'
           : direction === 'left'
-          ? 'translate3d(18px, 0, 0) scale(0.99)'
+          ? 'translate3d(48px, 0, 0) scale(0.98)'
           : direction === 'right'
-          ? 'translate3d(-18px, 0, 0) scale(0.99)'
+          ? 'translate3d(-48px, 0, 0) scale(0.98)'
+          : direction === 'zoom-in'
+          ? 'translate3d(0, 18px, 0) scale(0.88)'
+          : direction === 'zoom-out'
+          ? 'translate3d(0, 14px, 0) scale(1.08)'
           : direction === 'pop'
-          ? 'scale(0.92)'
+          ? 'scale(0.86)'
           : direction === 'scale'
-          ? 'scale(0.96)'
-          : 'translate3d(0, 14px, 0) scale(0.99)';
+          ? 'scale(0.92)'
+          : 'translate3d(0, 36px, 0) scale(0.97)';
 
-      const easing =
-        direction === 'pop'
-          ? 'cubic-bezier(0.34, 1.56, 0.64, 1)'
-          : 'cubic-bezier(0.22, 1, 0.36, 1)';
+      const easing = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
       try {
-        el.style.willChange = 'transform, opacity';
         const anim = el.animate(
           [
             { opacity: 0, transform: initialTransform },
@@ -187,17 +189,13 @@ export const ScrollReveal = ({
             duration,
             delay,
             easing,
-            fill: 'forwards',
+            fill: 'both',
           }
         );
         anim.onfinish = () => {
-          el.style.willChange = '';
-          el.style.opacity = '';
-          el.style.transform = '';
           anim.cancel();
         };
       } catch {
-        el.style.willChange = '';
         el.style.opacity = '1';
       }
     };
@@ -219,7 +217,7 @@ export const ScrollReveal = ({
           observer.disconnect();
         }
       },
-      { threshold: 0.01, rootMargin: '80px 0px 40px 0px' }
+      { threshold: 0.05, rootMargin: '0px 0px -50px 0px' }
     );
 
     observer.observe(el);

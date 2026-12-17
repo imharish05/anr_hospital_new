@@ -1068,6 +1068,22 @@ const VariantsAdminPage = () => {
     });
   }, [variants, search, productFilter]);
 
+  const productFilterOptions = useMemo(() => {
+    const map = new Map();
+    variants.forEach((v) => {
+      if (!v.productId) return;
+      const pid = String(v.productId);
+      if (!map.has(pid)) {
+        const prodObj = v.product || products.find((p) => String(p.id) === pid);
+        map.set(pid, {
+          id: pid,
+          name: prodObj?.name || 'Unnamed Product',
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [variants, products]);
+
   // Group filtered variants by parent product
   const groupedProducts = useMemo(() => {
     const map = new Map();
@@ -1180,7 +1196,24 @@ const VariantsAdminPage = () => {
           totalItems={groupedProducts.length}
           limit={limit}
           onLimitChange={(l) => { setLimit(l); setPage(1); }}
-        />
+        >
+          <select
+            value={productFilter}
+            onChange={(e) => {
+              setProductFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by product"
+            className="w-full sm:w-56 border border-neutral-300 rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-800 bg-neutral-50/50 focus:outline-none focus:border-[#1a175a] focus:ring-1 focus:ring-[#1a175a]/20 cursor-pointer"
+          >
+            <option value="">All Products</option>
+            {productFilterOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </PaginationTop>
 
         <div className="divide-y divide-brand-light">
           {loading ? (
@@ -1195,7 +1228,7 @@ const VariantsAdminPage = () => {
             </div>
           ) : (
             paginatedGroups.map(group => {
-              const isExpanded = Boolean(expandedProducts[String(group.productId)] || search.trim());
+              const isExpanded = Boolean(expandedProducts[String(group.productId)] || search.trim() || productFilter !== '');
               return (
                 <div key={group.productId || group.productName} className="bg-white">
                   {/* Parent Product Header Row */}
@@ -1269,7 +1302,23 @@ const VariantsAdminPage = () => {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-neutral-200/70 bg-white">
-                          {group.variants.map((variant, vIdx) => {
+                          {(() => {
+                            const groupOptionKeys = [];
+                            group.variants.forEach((gv) => {
+                              const attrs = readAttributes(gv.attributes);
+                              Object.entries(attrs).forEach(([k, val]) => {
+                                const key = String(k).trim();
+                                if (
+                                  key &&
+                                  !['id', 'sku', 'price', 'stock', 'hex', 'colorhex'].includes(key.toLowerCase()) &&
+                                  isOptionKey(key, val) &&
+                                  !groupOptionKeys.some(existing => existing.toLowerCase() === key.toLowerCase())
+                                ) {
+                                  groupOptionKeys.push(key);
+                                }
+                              });
+                            });
+                            return group.variants.map((variant, vIdx) => {
                             let rawAttrs = variant.attributes;
                             for (let k = 0; k < 4; k++) {
                               if (typeof rawAttrs === 'string') {
@@ -1353,6 +1402,17 @@ const VariantsAdminPage = () => {
                                         <Scissors size={10} /> Embroidery ({embLabel})
                                       </span>
                                     )}
+                                    {groupOptionKeys
+                                      .filter((optKey) => !attrEntries.some(([k]) => k.trim().toLowerCase() === optKey.toLowerCase()))
+                                      .map((missingKey) => (
+                                        <span
+                                          key={`${variant.id}-missing-${missingKey}`}
+                                          title={`This variant is missing "${missingKey}". Edit variant to set a value.`}
+                                          className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200"
+                                        >
+                                          Missing: {missingKey}
+                                        </span>
+                                      ))}
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap text-xs text-brand-grey">
@@ -1402,7 +1462,8 @@ const VariantsAdminPage = () => {
                                 )}
                               </tr>
                             );
-                          })}
+                          });
+                          })()}
                         </tbody>
                       </table>
                     </div>

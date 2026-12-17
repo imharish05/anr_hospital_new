@@ -4,6 +4,7 @@ import Breadcrumbs from '../components/Breadcrumbs';
 import useStorefrontSetting from '../hooks/useStorefrontSetting';
 import { ChevronDown, ChevronUp, HelpCircle, Phone, ArrowRight, AlertCircle, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AnimatedText, ScrollReveal } from '../components/MotionPrimitives';
 
 const FaqPage = () => {
   const [openItems, setOpenItems] = useState({});
@@ -43,9 +44,14 @@ const FaqPage = () => {
             <span className="text-xs uppercase font-extrabold tracking-widest text-[#1A175A]">
               {faqData?.eyebrow || 'Help & Information Center'}
             </span>
-            <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
+            <AnimatedText
+              as="h1"
+              mode="words"
+              immediate
+              className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight block"
+            >
               {faqData?.title || 'Frequently Asked Questions'}
-            </h1>
+            </AnimatedText>
             {faqData?.subtitle && (
               <p className="text-sm text-slate-600 max-w-xl mx-auto">
                 {faqData.subtitle}
@@ -81,7 +87,7 @@ const FaqPage = () => {
               No FAQs are currently published. Please reach out via our contact desk.
             </div>
           ) : (
-            <div className="space-y-8">
+            <ScrollReveal staggerChildren staggerMs={60} triggerKey={categorizedFaqs.length} className="space-y-8">
               {categorizedFaqs.map((cat, catIdx) => (
                 <div key={cat.category || catIdx} className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-4">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-[#1A175A] pb-3 border-b border-slate-100">
@@ -120,7 +126,7 @@ const FaqPage = () => {
                   </div>
                 </div>
               ))}
-            </div>
+            </ScrollReveal>
           )}
 
           {/* Need More Assistance Card */}

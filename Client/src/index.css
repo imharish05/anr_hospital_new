@@ -80,57 +80,66 @@
   scrollbar-width: none;  /* Firefox */
 }
 
-/* Smooth continuous skeleton shimmer flow (no opacity blinking) */
+/* Smooth continuous skeleton shimmer flow (GPU-composited, zero paint thrashing) */
 @keyframes skeleton-flow {
   0% {
-    background-position: 150% 0;
+    transform: translate3d(-100%, 0, 0);
   }
   100% {
-    background-position: -50% 0;
+    transform: translate3d(100%, 0, 0);
   }
+}
+
+.skeleton-bone,
+.skeleton-bone-soft {
+  position: relative;
+  overflow: hidden;
 }
 
 .skeleton-bone {
   background-color: #e9eef5;
-  background-image: linear-gradient(
-    90deg,
-    #e9eef5 0%,
-    #e9eef5 36%,
-    #f8fafc 50%,
-    #e9eef5 64%,
-    #e9eef5 100%
-  );
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
-  animation: skeleton-flow 1.8s linear infinite;
-  will-change: background-position;
 }
 
 .skeleton-bone-soft {
   background-color: #f3f6fa;
-  background-image: linear-gradient(
+}
+
+.skeleton-bone::after,
+.skeleton-bone-soft::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  animation: skeleton-flow 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.skeleton-bone::after {
+  background: linear-gradient(
     90deg,
-    #f3f6fa 0%,
-    #f3f6fa 36%,
-    #ffffff 50%,
-    #f3f6fa 64%,
-    #f3f6fa 100%
+    transparent 0%,
+    rgba(248, 250, 252, 0.75) 50%,
+    transparent 100%
   );
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
-  animation: skeleton-flow 1.8s linear infinite;
-  will-change: background-position;
+}
+
+.skeleton-bone-soft::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.85) 50%,
+    transparent 100%
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-bone,
-  .skeleton-bone-soft,
+  .skeleton-bone::after,
+  .skeleton-bone-soft::after,
   .animate-universal-progress,
   .animate-ecg-pulse,
   .animate-heartbeat,
   .animate-heartbeat-ring {
     animation: none !important;
-    background-image: none;
   }
 }
 
@@ -241,20 +250,39 @@
   opacity: 0;
 }
 
+/* Smooth page-level entrance transition (no forwards fill so position:fixed children are never trapped) */
+@keyframes page-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-page-enter {
+  animation: page-enter 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .brisko-reveal-pending,
   .brisko-text-pending .brisko-ch {
     opacity: 1 !important;
   }
+  .animate-page-enter {
+    animation: none !important;
+  }
 }
 
 /* Smooth tactile lift on cards */
 [data-lift] {
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-lift]:hover {
-  transform: translateY(-4px);
+  transform: translate3d(0, -4px, 0);
 }
 
 /* Hero banner responsive height: normal aspect ratio on mobile so full banner is visible without cropping, full viewport on desktop */

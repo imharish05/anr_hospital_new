@@ -4,7 +4,6 @@ import { fetchCategoriesTree, getCategoryPageLink } from '../services/api';
 import useStorefrontSetting from '../hooks/useStorefrontSetting';
 import anrLogo from '../assets/anr-logo.jpg';
 import { Mail, Phone, MapPin, ChevronRight } from 'lucide-react';
-import { ScrollReveal } from './MotionPrimitives';
 import { renderSocialIcon } from './FloatingSocialBar';
 
 // Base social platforms; WhatsApp number is dynamically derived from storefront settings
@@ -106,11 +105,7 @@ const Footer = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Main Footer Columns */}
-        <ScrollReveal
-          staggerChildren
-          staggerMs={80}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12 pb-12 border-b border-white/10"
-        >
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12 pb-12 border-b border-white/10">
 
           {/* Col 1: Brand & About */}
           <div className="space-y-4">
@@ -162,7 +157,7 @@ const Footer = () => {
                         to={href}
                         className="hover:text-blue-200 transition-colors inline-flex items-center gap-2 group"
                       >
-                        <ChevronRight className="w-3 h-3 text-blue-200/60 group-hover:text-blue-200 group-hover:translate-x-0.5 transition-all" />
+                        <ChevronRight className="w-3 h-3 text-blue-200/60 group-hover:text-blue-200 group-hover:translate-x-0.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]" />
                         <span>{name}</span>
                       </Link>
                     </li>
@@ -186,7 +181,7 @@ const Footer = () => {
                     to={item.to}
                     className="hover:text-blue-200 transition-colors inline-flex items-center gap-2 group"
                   >
-                    <ChevronRight className="w-3 h-3 text-blue-200/60 group-hover:text-blue-200 group-hover:translate-x-0.5 transition-all" />
+                    <ChevronRight className="w-3 h-3 text-blue-200/60 group-hover:text-blue-200 group-hover:translate-x-0.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]" />
                     <span>{item.label}</span>
                   </Link>
                 </li>
@@ -242,7 +237,7 @@ const Footer = () => {
                           rel="noopener noreferrer"
                           aria-label={s.name}
                           title={s.name}
-                          className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center transition-all duration-300 hover:-translate-y-0.5 shadow-sm"
+                          className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 shadow-sm"
                         >
                           {s.icon}
                         </a>
@@ -254,7 +249,7 @@ const Footer = () => {
             </ul>
           </div>
 
-        </ScrollReveal>
+        </div>
 
         {/* Bottom Bar */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-blue-200/80 gap-4">

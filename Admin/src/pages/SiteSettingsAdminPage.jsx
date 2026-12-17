@@ -2670,15 +2670,17 @@ const SiteSettingsAdminPage = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        const newIdx = faqSettings.items.length;
                         setFaqSettings((prev) => ({
                           ...prev,
                           items: [
                             ...prev.items,
-                            { category: 'Products & Sizing', q: '', a: '' },
+                            { category: '', q: '', a: '' },
                           ],
-                        }))
-                      }
+                        }));
+                        scrollAndHighlight(`faq-item-${newIdx}`);
+                      }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a175a] text-white text-xs font-semibold hover:bg-[#141247] transition-colors cursor-pointer shrink-0"
                     >
                       <Plus size={14} /> Add FAQ
@@ -2687,7 +2689,15 @@ const SiteSettingsAdminPage = () => {
 
                   <div className="space-y-4">
                     {faqSettings.items.map((item, idx) => (
-                      <div key={idx} className="rounded-xl border border-brand-light bg-neutral-50/50 p-4 space-y-3">
+                      <div
+                        key={idx}
+                        id={`faq-item-${idx}`}
+                        className={`rounded-xl border p-4 space-y-3 transition-all duration-300 ${
+                          highlightedKey === `faq-item-${idx}`
+                            ? 'border-[#1a175a] ring-2 ring-[#1a175a]/30 bg-blue-50/40 shadow-sm'
+                            : 'border-brand-light bg-neutral-50/50'
+                        }`}
+                      >
                         <div className="flex items-center justify-between gap-3">
                           <span className="text-xs font-bold text-[#1a175a] uppercase tracking-wider">FAQ #{idx + 1}</span>
                           <button
@@ -2766,12 +2776,14 @@ const SiteSettingsAdminPage = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        const newIdx = faqSettings.shippingPerks.length;
                         setFaqSettings((prev) => ({
                           ...prev,
                           shippingPerks: [...prev.shippingPerks, { title: '', description: '' }],
-                        }))
-                      }
+                        }));
+                        scrollAndHighlight(`faq-perk-${newIdx}`);
+                      }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#1a175a] text-[#1a175a] text-xs font-semibold hover:bg-[#1a175a] hover:text-white transition-colors cursor-pointer shrink-0"
                     >
                       <Plus size={14} /> Add Perk
@@ -2780,7 +2792,15 @@ const SiteSettingsAdminPage = () => {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {faqSettings.shippingPerks.map((perk, idx) => (
-                      <div key={idx} className="rounded-xl border border-brand-light bg-neutral-50/50 p-4 space-y-2.5">
+                      <div
+                        key={idx}
+                        id={`faq-perk-${idx}`}
+                        className={`rounded-xl border p-4 space-y-2.5 transition-all duration-300 ${
+                          highlightedKey === `faq-perk-${idx}`
+                            ? 'border-[#1a175a] ring-2 ring-[#1a175a]/30 bg-blue-50/40 shadow-sm'
+                            : 'border-brand-light bg-neutral-50/50'
+                        }`}
+                      >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-[#1a175a]">Perk #{idx + 1}</span>
                           <button

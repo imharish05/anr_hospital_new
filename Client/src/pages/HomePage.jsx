@@ -106,7 +106,7 @@ const HomePage = () => {
               key={sec.key}
               anchorId={sec.anchorId}
               minHeight={640}
-              rootMargin="600px 0px"
+              rootMargin="1200px 0px"
               fallback={<ProductCollectionSkeleton bgClass={bgClass} />}
             >
               <ProductCollectionSection
@@ -133,7 +133,7 @@ const HomePage = () => {
         </LazySection>
       </main>
 
-      <LazySection anchorId="footer" minHeight={340} rootMargin="400px 0px">
+      <LazySection anchorId="footer" minHeight={340} eager>
         <Footer />
       </LazySection>
 

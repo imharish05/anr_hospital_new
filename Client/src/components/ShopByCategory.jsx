@@ -86,7 +86,7 @@ const ShopByCategory = () => {
   return (
     <section
       id="shop-categories"
-      className="scroll-mt-24 py-14 sm:py-20 bg-gradient-to-b from-[#F7F8FC] via-white to-[#F7F8FC] relative overflow-hidden"
+      className="scroll-mt-24 py-10 sm:py-12 bg-gradient-to-b from-[#F7F8FC] via-white to-[#F7F8FC] relative overflow-hidden"
     >
       <span id="categories" className="absolute -top-24 left-0" aria-hidden="true" />
 
@@ -109,9 +109,15 @@ const ShopByCategory = () => {
           />
         </svg>
 
-        {/* Soft glow blobs */}
-        <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#1A175A]/[0.04] blur-3xl" />
-        <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-blue-500/[0.08] blur-3xl" />
+        {/* Soft glow blobs (radial gradient, zero blur cost) */}
+        <div
+          className="absolute -top-24 -left-24 w-72 h-72 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(26,23,90,0.05) 0%, rgba(26,23,90,0) 70%)' }}
+        />
+        <div
+          className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(59,130,246,0.08) 0%, rgba(59,130,246,0) 70%)' }}
+        />
 
         {/* Scattered icons */}
         {BG_ICONS.map(({ Icon, top, left, size, rotate, tone, mobile }, k) => (
@@ -128,7 +134,7 @@ const ShopByCategory = () => {
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Heading */}
-        <div className="text-center mb-8 sm:mb-12">
+        <div className="text-center mb-7 sm:mb-9">
           <ScrollReveal direction="pop" className="inline-block">
             <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.28em] text-blue-700 mb-3">
               Our Range

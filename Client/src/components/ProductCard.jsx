@@ -51,7 +51,7 @@ const ProductCard = ({ product, preferredColors = EMPTY_COLORS }) => {
   };
 
   return (
-    <article className="group relative flex h-full flex-col rounded-xl sm:rounded-2xl bg-white p-2.5 sm:p-3 shadow-sm ring-1 ring-slate-900/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-[#1A175A]/10">
+    <article className="group relative flex h-full flex-col rounded-xl sm:rounded-2xl bg-white p-2.5 sm:p-3 shadow-sm ring-1 ring-slate-900/5 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-xl hover:shadow-[#1A175A]/10">
       {/* ---------- Image (clicking opens Product Detail Page) ---------- */}
       <div className="relative aspect-[4/5] overflow-hidden rounded-lg sm:rounded-xl bg-white">
         <Link
@@ -68,7 +68,7 @@ const ProductCard = ({ product, preferredColors = EMPTY_COLORS }) => {
             containerClassName={`absolute inset-0 h-full w-full bg-white ${
               altImage ? 'opacity-100 [@media(hover:hover)]:group-hover:opacity-0' : ''
             }`}
-            className={`absolute inset-0 h-full w-full object-contain object-center p-2 transition-all duration-500 ease-out ${
+            className={`absolute inset-0 h-full w-full object-contain object-center p-2 transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               altImage ? '[@media(hover:hover)]:group-hover:opacity-0' : 'group-hover:scale-[1.04]'
             }`}
           />
@@ -82,7 +82,7 @@ const ProductCard = ({ product, preferredColors = EMPTY_COLORS }) => {
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
               }}
-              className="absolute inset-0 h-full w-full scale-105 bg-[#F5F6FA] object-contain object-center opacity-0 transition-all duration-500 ease-out [@media(hover:hover)]:group-hover:scale-100 [@media(hover:hover)]:group-hover:opacity-100"
+              className="absolute inset-0 h-full w-full scale-105 bg-[#F5F6FA] object-contain object-center opacity-0 transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:group-hover:scale-100 [@media(hover:hover)]:group-hover:opacity-100"
             />
           )}
 

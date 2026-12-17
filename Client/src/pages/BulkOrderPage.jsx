@@ -365,8 +365,8 @@ const BulkOrderPage = () => {
       <section className="relative overflow-hidden bg-gradient-to-br from-[#0D0B33] via-[#1A175A] to-[#1E3A8A] text-white py-10 sm:py-16">
         {/* Abstract SVG Background */}
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <span className="absolute -top-24 -left-20 w-80 h-80 rounded-full bg-[#28B8B5]/20 blur-3xl" />
-          <span className="absolute -bottom-28 right-10 w-96 h-96 rounded-full bg-sky-400/15 blur-3xl" />
+          <span className="absolute -top-24 -left-20 w-80 h-80 rounded-full" style={{ background: 'radial-gradient(circle, rgba(40,184,181,0.2) 0%, transparent 70%)' }} />
+          <span className="absolute -bottom-28 right-10 w-96 h-96 rounded-full" style={{ background: 'radial-gradient(circle, rgba(56,189,248,0.16) 0%, transparent 70%)' }} />
           <svg className="absolute inset-0 h-full w-full opacity-25" viewBox="0 0 1200 420" preserveAspectRatio="none">
             <defs>
               <pattern id="bulk-hero-dots" width="28" height="28" patternUnits="userSpaceOnUse">
@@ -427,8 +427,8 @@ const BulkOrderPage = () => {
 
             {/* Right Abstract Institutional Visual Card */}
             <div className="lg:col-span-5">
-              <div className="relative rounded-2xl sm:rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 p-4 sm:p-6 shadow-2xl overflow-hidden">
-                <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-[#28B8B5]/25 blur-2xl" aria-hidden="true" />
+              <div className="relative rounded-2xl sm:rounded-3xl bg-[#18164F]/90 border border-white/20 p-4 sm:p-6 shadow-2xl overflow-hidden">
+                <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full" style={{ background: 'radial-gradient(circle, rgba(40,184,181,0.25) 0%, transparent 70%)' }} aria-hidden="true" />
                 <div className="relative flex items-center justify-between gap-4 pb-4 border-b border-white/15">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-widest text-teal-200">

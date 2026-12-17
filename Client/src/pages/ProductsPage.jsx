@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import ProductCard from '../components/ProductCard';
+import { ScrollReveal } from '../components/MotionPrimitives';
 import { ProductCardSkeleton } from '../components/SkeletonLoaders';
 import CategoryRail from '../components/shop/CategoryRail';
 import FilterDrawer from '../components/shop/FilterDrawer';
@@ -31,9 +32,6 @@ const SORT_OPTIONS = [
   { id: 'price-asc', label: 'Price: Low to High' },
   { id: 'price-desc', label: 'Price: High to Low' },
   { id: 'rating', label: 'Highest Rated' },
-  { id: 'discount', label: 'Biggest Discount' },
-  { id: 'name-asc', label: 'Name: A to Z' },
-  { id: 'name-desc', label: 'Name: Z to A' },
 ];
 const SORT_IDS = SORT_OPTIONS.map((o) => o.id);
 
@@ -889,7 +887,7 @@ const ProductsPage = () => {
       />
 
       {/* Filter · gender · grid · sort bar. Stays under the navbar while scrolling. */}
-      <div className="sticky top-[var(--anr-navbar-height,80px)] z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      <div className="sticky top-[var(--anr-navbar-height,80px)] z-20 border-b border-slate-200 bg-white">
         <div className={`${wrap} flex items-center gap-2 sm:gap-3 py-3`}>
           <button
             ref={filterTriggerRef}
@@ -942,7 +940,7 @@ const ProductsPage = () => {
       </div>
 
       {/* Catalogue */}
-      <section className="bg-white pb-14 sm:pb-20 min-h-[60vh]">
+      <section className="bg-white pb-8 sm:pb-10 min-h-[36vh]">
         <div className={`${wrap} pt-4 sm:pt-5`}>
           {showGenderTabs && (
             <GenderTabs
@@ -1055,7 +1053,13 @@ const ProductsPage = () => {
               </div>
             ) : (
               <>
-                <div className={`grid ${gridCols} ${gridGap}`}>
+                <ScrollReveal
+                  staggerChildren
+                  staggerMs={32}
+                  immediate
+                  triggerKey={`${categorySlug || 'all'}-${subCategorySlug || ''}-${selected.gender || ''}-${selectedSort}-${visibleProducts.length}`}
+                  className={`grid ${gridCols} ${gridGap}`}
+                >
                   {visibleProducts.map((product) => (
                     <ProductCard
                       key={product.id}
@@ -1064,9 +1068,9 @@ const ProductsPage = () => {
                       showTaxNote
                     />
                   ))}
-                </div>
+                </ScrollReveal>
 
-                <div className="mt-10 flex flex-col items-center gap-4">
+                <div className="mt-6 flex flex-col items-center gap-2.5">
                   <p className="text-sm text-slate-500">
                     Showing <span className="font-semibold text-slate-800">{visibleProducts.length}</span> of{' '}
                     <span className="font-semibold text-slate-800">{total}</span> {total === 1 ? 'item' : 'items'}

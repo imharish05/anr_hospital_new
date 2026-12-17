@@ -39,7 +39,7 @@ const LazySection = ({
   children,
   fallback,
   minHeight = 320,
-  rootMargin = '600px 0px',
+  rootMargin = '1200px 0px',
   eager = false,
 }) => {
   const effectiveAnchor = anchorId || id;

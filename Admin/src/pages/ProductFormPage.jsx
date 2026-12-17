@@ -1,8 +1,8 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Plus, Trash2, X, ChevronDown, Check, RefreshCw, Camera, Palette, Ruler, Layers, Search
+  ArrowLeft, Plus, Trash2, X, ChevronDown, Check, RefreshCw, Camera, Palette, Ruler, Layers, Search, AlertTriangle
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import Switch from '../components/Switch';
@@ -378,6 +378,63 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     }
     return [{ id: Date.now(), optionName: 'Size', optionValue: '', colorHex: '#8B0000' }];
   });
+
+  const [applyOptionBackfill, setApplyOptionBackfill] = useState(true);
+  const [optionBackfillDefaults, setOptionBackfillDefaults] = useState({});
+
+  // Detect option keys added to Default Variant that are missing on existing sibling variants
+  const missingOptionsInfo = useMemo(() => {
+    if (!product?.id || !Array.isArray(product.variants) || product.variants.length <= 1) {
+      return [];
+    }
+    const siblingVariants = product.variants.slice(1);
+    const parsedSiblingAttrs = siblingVariants.map((sv) => {
+      let attrs = sv.attributes || {};
+      if (typeof attrs === 'string') {
+        try { attrs = JSON.parse(attrs) || {}; } catch { attrs = {}; }
+      }
+      return (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) ? attrs : {};
+    });
+
+    const results = [];
+    optionRows.forEach((row) => {
+      const optName = String(row.optionName || '').trim();
+      const rawVal = Array.isArray(row.optionValue) ? row.optionValue.join(', ') : String(row.optionValue || '');
+      const firstVal = rawVal.split(',').map(v => v.trim()).filter(Boolean)[0] || '';
+      if (!optName || !firstVal) return;
+
+      const missingCount = parsedSiblingAttrs.reduce((acc, attrs) => {
+        const matchKey = Object.keys(attrs).find(k => k.trim().toLowerCase() === optName.toLowerCase());
+        const hasVal = matchKey && String(attrs[matchKey] ?? '').trim() !== '';
+        return hasVal ? acc : acc + 1;
+      }, 0);
+
+      if (missingCount > 0) {
+        results.push({
+          optionName: optName,
+          firstValue: firstVal,
+          missingCount,
+          totalSiblings: siblingVariants.length,
+        });
+      }
+    });
+    return results;
+  }, [product, optionRows]);
+
+  useEffect(() => {
+    if (missingOptionsInfo.length === 0) return;
+    setOptionBackfillDefaults((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      missingOptionsInfo.forEach(({ optionName, firstValue }) => {
+        if (next[optionName] === undefined) {
+          next[optionName] = firstValue;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [missingOptionsInfo]);
 
   const generateAutoVariantSku = useCallback((baseSku, _productName, _combo, idx = 0) => {
     if (product?.id) {
@@ -956,6 +1013,19 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     if (productVariants.length > 0) {
       if (product?.id) {
         fd.append('isSingleVariantEdit', 'true');
+        if (applyOptionBackfill && missingOptionsInfo.length > 0) {
+          const backfillPayload = {};
+          for (const item of missingOptionsInfo) {
+            const chosenDefault = String(optionBackfillDefaults[item.optionName] ?? item.firstValue ?? '').trim();
+            if (!chosenDefault) {
+              toast.error(`Please enter a default value for "${item.optionName}" to backfill existing variants`);
+              scrollToField('section-variant-options');
+              return;
+            }
+            backfillPayload[item.optionName] = chosenDefault;
+          }
+          fd.append('optionBackfill', JSON.stringify(backfillPayload));
+        }
       }
       const sanitizedVariants = productVariants.map((v, idx) => {
         const sanitizedExisting = Array.isArray(v.existingImages)
@@ -1139,7 +1209,21 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSpecRows(prev => [...prev, { id: Date.now() + Math.random(), label: '', value: '' }])}
+                  onClick={() => {
+                    const newId = Date.now() + Math.random();
+                    setSpecRows(prev => [...prev, { id: newId, label: '', value: '' }]);
+                    setTimeout(() => {
+                      const el = document.getElementById(`spec-row-${newId}`);
+                      if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        el.classList.add('ring-2', 'ring-[#1a175a]/40', 'border-[#1a175a]', 'bg-blue-50/40');
+                        el.querySelector('input')?.focus();
+                        setTimeout(() => {
+                          el.classList.remove('ring-2', 'ring-[#1a175a]/40', 'border-[#1a175a]', 'bg-blue-50/40');
+                        }, 2200);
+                      }
+                    }, 60);
+                  }}
                   className="bg-[#1a175a] text-white text-[11px] px-3 py-1.5 font-semibold uppercase tracking-wider rounded-lg flex items-center gap-1 hover:bg-[#141247] transition-colors"
                 >
                   <Plus size={13} /> Add Specification
@@ -1148,7 +1232,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
 
               <div className="space-y-2.5">
                 {specRows.map((row, idx) => (
-                  <div key={row.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-neutral-50/70 p-2.5 rounded-lg border border-neutral-200">
+                  <div key={row.id} id={`spec-row-${row.id}`} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-neutral-50/70 p-2.5 rounded-lg border border-neutral-200 transition-all duration-300">
                     <input
                       type="text"
                       value={row.label}
@@ -1567,6 +1651,60 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
                   </span>
                 )}
               </div>
+
+              {missingOptionsInfo.length > 0 && (
+                <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-4 space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1 flex-1">
+                      <p className="text-xs font-bold text-amber-900">
+                        Existing variants are missing {missingOptionsInfo.map(m => `"${m.optionName}"`).join(', ')}
+                      </p>
+                      <p className="text-[11px] text-amber-800 leading-relaxed">
+                        In e-commerce, all variants of a product should share the same option types. Apply a default value to the other {missingOptionsInfo[0].totalSiblings} {missingOptionsInfo[0].totalSiblings === 1 ? 'variant' : 'variants'} now, and customize individual variants later in the Variants page.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs font-semibold text-amber-950 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={applyOptionBackfill}
+                      onChange={(e) => setApplyOptionBackfill(e.target.checked)}
+                      className="rounded border-amber-400 text-[#1a175a] focus:ring-[#1a175a]"
+                    />
+                    Automatically backfill missing options to other variants on save
+                  </label>
+
+                  {applyOptionBackfill ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      {missingOptionsInfo.map((item) => (
+                        <div key={item.optionName} className="bg-white border border-amber-200 rounded-lg p-2.5 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-neutral-800">
+                              Default for {item.optionName}
+                            </span>
+                            <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
+                              Missing in {item.missingCount} {item.missingCount === 1 ? 'variant' : 'variants'}
+                            </span>
+                          </div>
+                          <input
+                            type="text"
+                            value={optionBackfillDefaults[item.optionName] ?? item.firstValue}
+                            onChange={(e) => setOptionBackfillDefaults(prev => ({ ...prev, [item.optionName]: e.target.value }))}
+                            placeholder={`e.g. ${item.firstValue} or None`}
+                            className="w-full border border-neutral-300 rounded-md px-2.5 py-1.5 text-xs font-medium text-neutral-800 focus:outline-none focus:border-[#1a175a]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-amber-800 italic">
+                      Other variants will be left unchanged — missing options will be highlighted in the Variants page.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {productVariants.length > 0 && (

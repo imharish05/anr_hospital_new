@@ -47,38 +47,38 @@ export function getElementCircleMetrics(element, event) {
   };
 }
 
+const SMOOTH_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
 /**
- * Splits text nodes / elements cleanly and animates each character or word
- * rising out of a masked container (`translate3d(0, 85%, 0) -> 0`).
+ * Splits text nodes / elements cleanly and animates each word
+ * rising out of a masked container (`translate3d(0, 55%, 0) -> 0`).
+ * Capped stagger keeps long headings fluid and prevents GPU layer thrashing.
  */
-export function animateSplitElement(container, { delay = 0, stagger = 14, duration = 440 } = {}) {
+export function animateSplitElement(container, { delay = 0, stagger = 28, duration = 620 } = {}) {
   if (!container || prefersReducedMotion()) return;
 
-  const chars = container.querySelectorAll('.brisko-ch');
-  if (!chars.length) return;
+  const chunks = container.querySelectorAll('.brisko-ch');
+  if (!chunks.length) return;
 
-  chars.forEach((ch, idx) => {
-    ch.style.willChange = 'transform, opacity';
-    ch.style.transform = 'translate3d(0, 85%, 0)';
-    ch.style.opacity = '0';
+  const maxTotalStagger = 180;
+  const effectiveStagger =
+    chunks.length > 1 ? Math.min(stagger, Math.round(maxTotalStagger / (chunks.length - 1))) : 0;
 
+  chunks.forEach((ch, idx) => {
     const anim = ch.animate(
       [
-        { transform: 'translate3d(0, 85%, 0)', opacity: 0 },
+        { transform: 'translate3d(0, 75%, 0)', opacity: 0 },
         { transform: 'translate3d(0, 0, 0)', opacity: 1 },
       ],
       {
         duration,
-        delay: delay + idx * stagger,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        fill: 'forwards',
+        delay: delay + idx * effectiveStagger,
+        easing: SMOOTH_EASE,
+        fill: 'both',
       }
     );
 
     anim.onfinish = () => {
-      ch.style.willChange = '';
-      ch.style.transform = '';
-      ch.style.opacity = '';
       anim.cancel();
     };
   });
@@ -89,7 +89,7 @@ export function animateSplitElement(container, { delay = 0, stagger = 14, durati
  */
 export function animateStaggerElements(
   elements,
-  { y = 14, scale = 0.99, delay = 0, stagger = 40, duration = 420 } = {}
+  { y = 28, x = 0, scale = 0.95, delay = 0, stagger = 55, duration = 640 } = {}
 ) {
   const list = Array.from(elements || []);
   if (!list.length) return;
@@ -102,28 +102,25 @@ export function animateStaggerElements(
     return;
   }
 
-  list.forEach((el, idx) => {
-    el.style.willChange = 'transform, opacity';
-    el.style.opacity = '0';
-    el.style.transform = `translate3d(0, ${y}px, 0) scale(${scale})`;
+  const maxTotalStagger = 300;
+  const effectiveStagger =
+    list.length > 1 ? Math.min(stagger, Math.round(maxTotalStagger / (list.length - 1))) : 0;
 
+  list.forEach((el, idx) => {
     const anim = el.animate(
       [
-        { opacity: 0, transform: `translate3d(0, ${y}px, 0) scale(${scale})` },
+        { opacity: 0, transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})` },
         { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
       ],
       {
         duration,
-        delay: delay + idx * stagger,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        fill: 'forwards',
+        delay: delay + idx * effectiveStagger,
+        easing: SMOOTH_EASE,
+        fill: 'both',
       }
     );
 
     anim.onfinish = () => {
-      el.style.willChange = '';
-      el.style.opacity = '';
-      el.style.transform = '';
       anim.cancel();
     };
   });

@@ -45,12 +45,18 @@ const FaqShippingPerks = () => {
   return (
     <section
       id="faq"
-      className="relative overflow-x-clip py-16 sm:py-20 bg-gradient-to-br from-[#F4F8FF] via-[#EBF2FC] to-[#E0ECFA] border-b border-slate-200/80 font-sans"
+      className="relative overflow-x-clip py-10 sm:py-12 bg-gradient-to-br from-[#F4F8FF] via-[#EBF2FC] to-[#E0ECFA] border-b border-slate-200/80 font-sans"
     >
-      {/* Organic Background Waves & Dot Matrices */}
+      {/* Organic Background Waves & Dot Matrices (soft radial gradients instead of heavy blur-3xl) */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-white/70 blur-3xl" />
-        <div className="absolute top-12 right-0 w-[420px] h-[420px] rounded-full bg-blue-200/30 blur-3xl" />
+        <div
+          className="absolute -top-24 -left-24 w-96 h-96 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 70%)' }}
+        />
+        <div
+          className="absolute top-12 right-0 w-[420px] h-[420px] rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(191,219,254,0.35) 0%, rgba(191,219,254,0) 70%)' }}
+        />
 
         {/* Right-side flowing navy wave */}
         <svg
@@ -75,7 +81,7 @@ const FaqShippingPerks = () => {
         <DotGrid className="hidden lg:block absolute top-16 right-44 text-[#11164B]/70" />
       </div>
 
-      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
         {/* TOP SECTION: 4 Centered Guarantee / Perk Cards */}
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
@@ -99,7 +105,7 @@ const FaqShippingPerks = () => {
                 <div
                   key={perk.title || idx}
                   data-lift
-                  className="h-full bg-white/95 backdrop-blur-sm p-6 sm:p-7 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-brand hover:border-[#1A175A]/30 transition-all duration-300 flex flex-col items-center text-center"
+                  className="h-full bg-white p-6 sm:p-7 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-brand hover:border-[#1A175A]/30 transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col items-center text-center"
                 >
                   <div className="w-12 h-12 rounded-2xl bg-[#11164B] text-white flex items-center justify-center shadow-md mb-4 shrink-0">
                     <Icon className="w-5 h-5 text-white" />
@@ -117,7 +123,7 @@ const FaqShippingPerks = () => {
         ) : null}
 
         {/* BOTTOM SECTION: Elevated Rounded Wave FAQ Stage */}
-        <div className="relative rounded-[2rem] sm:rounded-[2.5rem] bg-white/95 backdrop-blur-md border border-white shadow-brand-lg overflow-hidden px-5 sm:px-10 lg:px-14 py-10 sm:py-14">
+        <div className="relative rounded-[2rem] sm:rounded-[2.5rem] bg-white border border-white shadow-brand-lg overflow-hidden px-5 sm:px-10 lg:px-14 py-8 sm:py-10">
           {/* Bottom Corner Flowing Navy Waves inside FAQ card */}
           <svg
             className="pointer-events-none absolute bottom-0 left-0 w-48 sm:w-64 h-24 text-[#11164B]"
@@ -212,7 +218,7 @@ const FaqShippingPerks = () => {
                     return (
                       <div
                         key={faq.q || index}
-                        className={`rounded-2xl border overflow-hidden transition-all duration-200 bg-white ${
+                        className={`rounded-2xl border overflow-hidden transition-[border-color,box-shadow] duration-300 bg-white ${
                           isOpen
                             ? 'border-[#1A175A]/30 shadow-md'
                             : 'border-slate-200/90 shadow-xs hover:border-[#1A175A]/25'

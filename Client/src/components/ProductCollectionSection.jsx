@@ -188,7 +188,7 @@ const ProductCollectionSection = ({
   }
 
   return (
-    <section id={id} className={`py-16 ${bgClass} border-b border-slate-100 `}>
+    <section id={id} className={`py-10 sm:py-12 ${bgClass} border-b border-slate-100`}>
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
           <div className="space-y-1.5">

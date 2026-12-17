@@ -152,18 +152,18 @@ const ShopByColor = () => {
   };
 
   return (
-    <section id="shop-colors" className="relative overflow-hidden py-16 sm:py-24 bg-white">
-      {/* colour-reactive ambient glow */}
+    <section id="shop-colors" className="relative overflow-hidden py-10 sm:py-14 bg-white">
+      {/* colour-reactive ambient glow (radial gradient, zero blur cost) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[38%] h-[34rem] w-[34rem] sm:h-[48rem] sm:w-[48rem] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl opacity-[0.16] transition-[background-color] duration-700"
-        style={{ backgroundColor: glow }}
+        className="pointer-events-none absolute left-1/2 top-[38%] h-[34rem] w-[34rem] sm:h-[48rem] sm:w-[48rem] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.18] transition-opacity duration-500"
+        style={{ background: `radial-gradient(circle, ${glow} 0%, transparent 68%)` }}
       />
 
       <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
         {/* ---------- Heading ---------- */}
         <div className="text-center">
-          <ScrollReveal direction="pop" className="inline-block">
+          <ScrollReveal direction="zoom-out" className="inline-block">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-blue-700 mb-3">
               Hospital Department Color Palette
             </p>

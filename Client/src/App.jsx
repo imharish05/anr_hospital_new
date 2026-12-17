@@ -50,6 +50,15 @@ const ScrollManager = () => {
   return null;
 };
 
+const PageTransition = ({ children }) => {
+  const { pathname } = useLocation();
+  return (
+    <div key={pathname} className="animate-page-enter">
+      {children}
+    </div>
+  );
+};
+
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -107,7 +116,8 @@ function App() {
           <BrowserRouter>
             <ScrollManager />
             <Suspense fallback={<RouteFallback />}>
-              <Routes>
+              <PageTransition>
+                <Routes>
                 {/* 1. Core Storefront */}
                 <Route path="/" element={<HomePage />} />
 
@@ -141,7 +151,8 @@ function App() {
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
                 <Route path="*" element={<NotFoundPage />} />
-              </Routes>
+                </Routes>
+              </PageTransition>
               <Suspense fallback={null}>
                 <FloatingSocialBar />
                 <ScrollToTopButton />

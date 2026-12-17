@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import { useCart, formatColorLabel } from '../context/CartContext';
 import { Heart, ShoppingBag, Trash2, ArrowRight, Loader2, ChevronRight } from 'lucide-react';
 import ProductImage from '../components/ProductImage';
+import { AnimatedText, ScrollReveal } from '../components/MotionPrimitives';
 
 const WISHLIST_BATCH_SIZE = 10;
 
@@ -54,9 +55,14 @@ const WishlistPage = () => {
                 Healthcare Wardrobe
               </p>
               <div className="flex items-center gap-3 mt-2">
-                <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1A175A]">
+                <AnimatedText
+                  as="h1"
+                  mode="words"
+                  immediate
+                  className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1A175A] block"
+                >
                   Your Wishlist
-                </h1>
+                </AnimatedText>
                 {wishlistItems.length > 0 && (
                   <span className="text-xs font-bold text-[#1A175A] bg-white border border-slate-200 px-3 py-1 rounded-full shadow-2xs">
                     {wishlistItems.length} {wishlistItems.length === 1 ? 'Item' : 'Items'}
@@ -98,7 +104,7 @@ const WishlistPage = () => {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-2.5 sm:gap-x-5 gap-y-3.5 sm:gap-y-7">
+              <ScrollReveal staggerChildren staggerMs={40} immediate triggerKey={visibleCount} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-2.5 sm:gap-x-5 gap-y-3.5 sm:gap-y-7">
                 {wishlistItems.slice(0, visibleCount).map((item) => (
                 <div
                   key={item.id}
@@ -172,7 +178,7 @@ const WishlistPage = () => {
                   </div>
                 </div>
               ))}
-              </div>
+              </ScrollReveal>
 
               {visibleCount < wishlistItems.length && (
                 <div ref={loadMoreRef} className="pt-6 flex justify-center">

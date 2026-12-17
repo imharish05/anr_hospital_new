@@ -18,101 +18,119 @@ const OrderEmbroideryDetails = ({ embroidery, fallback = null }) => {
   const imageUrl = info.icon?.path ? getImageUrl(info.icon.path) : '';
   const isLogo = info.icon?.kind === 'logo';
 
-  const cell = (label, value) =>
+  const specCard = (label, value, extra = null) =>
     value ? (
-      <div>
+      <div className="rounded-lg border border-neutral-200/80 bg-white px-2.5 py-2">
         <dt className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">{label}</dt>
-        <dd className="text-xs font-semibold text-neutral-900 break-words">{value}</dd>
+        <dd className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-neutral-900 break-words">
+          {extra}
+          <span>{value}</span>
+        </dd>
       </div>
     ) : null;
 
   return (
-    <div className="mt-2.5 max-w-xl rounded-lg border border-[#1a175a]/20 bg-[#1a175a]/[0.03] p-3" data-order-embroidery>
-      <div className="flex flex-wrap items-center gap-2">
-        <Scissors size={14} className="text-[#1a175a]" aria-hidden="true" />
-        <span className="text-xs font-bold text-[#1a175a]">Custom embroidery</span>
-        {info.price > 0 && (
-          <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
-            +₹{info.price.toLocaleString('en-IN')} per garment
+    <div
+      className="mt-3 w-full max-w-2xl overflow-hidden rounded-xl border border-[#1a175a]/15 bg-[#f8f9fc] shadow-2xs"
+      data-order-embroidery
+    >
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1a175a]/10 bg-[#1a175a]/[0.04] px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1a175a] text-white">
+            <Scissors size={13} aria-hidden="true" />
           </span>
+          <span className="text-xs font-bold tracking-tight text-[#1a175a]">Custom Embroidery</span>
+          {info.price > 0 && (
+            <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+              +₹{info.price.toLocaleString('en-IN')} / garment
+            </span>
+          )}
+        </div>
+
+        {isLogo && imageUrl && (
+          <div className="flex items-center gap-1.5">
+            <a
+              href={imageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700 transition-colors hover:border-[#1a175a] hover:text-[#1a175a]"
+              title="Open logo in new tab"
+            >
+              <ExternalLink size={11} aria-hidden="true" />
+              View Logo
+            </a>
+            <a
+              href={imageUrl}
+              download={info.icon.name || 'embroidery-logo'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#1a175a] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-blue-900"
+              title="Download logo file"
+            >
+              <Download size={11} aria-hidden="true" />
+              Download
+            </a>
+          </div>
         )}
       </div>
 
-      <div className="mt-2.5 flex items-start gap-3">
+      {/* Body */}
+      <div className="flex flex-col sm:flex-row items-start gap-3.5 p-3.5">
         {info.icon && (
-          <div className="shrink-0 text-center">
-            {/* Shown on a dark and a light tile so white and dark artwork are both visible */}
-            <div className="flex overflow-hidden rounded-lg border border-neutral-200">
-              {['#1a175a', '#ffffff'].map((bg) => (
-                <span key={bg} className="flex h-16 w-16 items-center justify-center" style={{ backgroundColor: bg }}>
-                  {imageUrl ? (
-                    <img src={imageUrl} alt={info.icon.name} className="h-12 w-12 object-contain" />
-                  ) : (
-                    <svg
-                      viewBox="0 0 48 48"
-                      className="h-12 w-12"
-                      role="img"
-                      aria-label={info.icon.name}
-                      style={{ color: info.threadHex || '#1a175a' }}
-                      dangerouslySetInnerHTML={{ __html: info.icon.svg }}
-                    />
-                  )}
+          <div className="shrink-0">
+            {imageUrl ? (
+              <a
+                href={imageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Click to view full-size artwork"
+                className="group relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5 shadow-2xs transition-colors hover:border-[#1a175a]"
+              >
+                <img src={imageUrl} alt={info.icon.name} className="h-full w-full object-contain" />
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-neutral-900/70 py-0.5 text-center text-[9px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  Full size
                 </span>
-              ))}
-            </div>
-            <p className="mt-1 max-w-32 truncate text-[10px] font-semibold text-neutral-600" title={info.icon.name}>
-              {isLogo ? 'Customer logo' : info.icon.name}
+              </a>
+            ) : (
+              <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-neutral-200 bg-white p-2 shadow-2xs">
+                <svg
+                  viewBox="0 0 48 48"
+                  className="h-14 w-14"
+                  role="img"
+                  aria-label={info.icon.name}
+                  style={{ color: '#1a175a' }}
+                  dangerouslySetInnerHTML={{ __html: info.icon.svg }}
+                />
+              </div>
+            )}
+            <p className="mt-1.5 w-24 truncate text-center text-[10px] font-semibold text-neutral-600" title={info.icon.name}>
+              {isLogo ? 'Customer Logo' : info.icon.name}
             </p>
           </div>
         )}
 
-        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-2">
-          {cell('Line 1', info.line1)}
-          {cell('Line 2', info.line2)}
-          {cell('Pant text', info.pantText)}
-          {info.hasText && cell('Lettering', info.font)}
-          {(info.hasText || info.icon?.kind === 'builtin') && info.threadName && (
-            <div>
-              <dt className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Thread</dt>
-              <dd className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900">
-                {info.threadHex && (
-                  <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-neutral-300" style={{ backgroundColor: info.threadHex }} />
-                )}
-                {info.threadName}
-                {info.threadHex && <span className="font-mono text-[10px] font-normal text-neutral-400">{info.threadHex}</span>}
-              </dd>
-            </div>
-          )}
-          {cell('Placement', info.placement)}
+        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-2 w-full">
+          {specCard('Line 1', info.line1)}
+          {specCard('Line 2', info.line2)}
+          {specCard('Pant Text', info.pantText)}
+          {info.hasText && specCard('Lettering', info.font)}
+          {(info.hasText || info.icon?.kind === 'builtin') &&
+            info.threadName &&
+            specCard(
+              'Thread',
+              info.threadName,
+              info.threadHex ? (
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full border border-neutral-300"
+                  style={{ backgroundColor: info.threadHex }}
+                  title={info.threadHex}
+                />
+              ) : null
+            )}
+          {specCard('Placement', info.placement)}
         </dl>
       </div>
-
-      {isLogo && imageUrl && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[#1a175a]/10 pt-2.5">
-          <span className="min-w-0 flex-1 truncate text-[11px] text-neutral-600" title={info.icon.name}>
-            Logo file: <strong className="text-neutral-900">{info.icon.name}</strong>
-          </span>
-          <a
-            href={imageUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-800 hover:border-[#1a175a] hover:text-[#1a175a]"
-          >
-            <ExternalLink size={12} aria-hidden="true" />
-            Open full size
-          </a>
-          <a
-            href={imageUrl}
-            download={info.icon.name || 'embroidery-logo'}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a175a] px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-900"
-          >
-            <Download size={12} aria-hidden="true" />
-            Download
-          </a>
-        </div>
-      )}
     </div>
   );
 };

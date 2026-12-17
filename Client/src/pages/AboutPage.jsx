@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Breadcrumbs from '../components/Breadcrumbs';
 import useStorefrontSetting from '../hooks/useStorefrontSetting';
-import { AnimatedText } from '../components/MotionPrimitives';
+import { AnimatedText, ScrollReveal } from '../components/MotionPrimitives';
 import { fetchBanners, fetchCategoriesTree, getImageUrl } from '../services/api';
 import { ABOUT_DEFAULTS } from '../content/aboutDefaults';
 import {
@@ -261,13 +261,14 @@ const AboutPage = () => {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#1A175A]/[0.04] blur-2xl"
+          className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(26,23,90,0.05) 0%, rgba(26,23,90,0) 70%)' }}
         />
 
         <div className={`${wrap} relative py-12 sm:py-16 lg:py-20`}>
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
             {/* Left: Framed portrait photo with accent tab & dot grids */}
-            <div className="relative mx-auto w-full max-w-md lg:col-span-5 lg:max-w-none">
+            <ScrollReveal direction="right" immediate className="relative mx-auto w-full max-w-md lg:col-span-5 lg:max-w-none">
               {/* Top-left & bottom-right dot grids */}
               <div
                 aria-hidden="true"
@@ -304,7 +305,7 @@ const AboutPage = () => {
                   className="relative aspect-[3/4] rounded-3xl border border-white/80 bg-white shadow-xl"
                 />
               </div>
-            </div>
+            </ScrollReveal>
 
             {/* Right: Eyebrow, Title, Description, CTAs & Highlight Card */}
             <div className="lg:col-span-7">
@@ -406,9 +407,13 @@ const AboutPage = () => {
                 <Eyebrow>{about.who.eyebrow}</Eyebrow>
               </div>
 
-              <h2 className="mt-3 text-2xl font-bold tracking-tight text-[#1A175A] sm:text-4xl">
+              <AnimatedText
+                as="h2"
+                mode="words"
+                className="mt-3 block text-2xl font-bold tracking-tight text-[#1A175A] sm:text-4xl"
+              >
                 {about.who.title}
-              </h2>
+              </AnimatedText>
 
               <div className="mt-4 max-w-2xl space-y-3.5 text-base leading-relaxed text-slate-600">
                 {whoParagraphs.map((para, idx) => (
@@ -417,7 +422,7 @@ const AboutPage = () => {
               </div>
 
               {/* What We Make dark-header 2-column card */}
-              <div className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
+              <ScrollReveal direction="zoom-in" delay={80} className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
                 <div className="flex items-center gap-3 bg-[#1A175A] px-5 py-3 text-white">
                   <Shirt className="h-5 w-5 shrink-0 text-blue-200" aria-hidden="true" />
                   <span className="text-xs font-bold uppercase tracking-[0.16em] sm:text-sm">
@@ -457,7 +462,7 @@ const AboutPage = () => {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </ScrollReveal>
             </div>
 
             {/* Right: Tilted framed portrait + overlapping rack inset + medical cross/dot accents */}
@@ -546,7 +551,8 @@ const AboutPage = () => {
       <section className="relative overflow-hidden border-y border-slate-200 bg-white text-slate-900">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#1A175A]/[0.04] blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(26,23,90,0.05) 0%, rgba(26,23,90,0) 70%)' }}
         />
 
         <div className={`${wrap} relative py-16 sm:py-20 lg:py-24`}>
@@ -557,9 +563,13 @@ const AboutPage = () => {
                 {about.fabrics.eyebrow}
               </span>
 
-              <h2 className="mt-4 text-xl font-bold leading-snug tracking-tight text-[#1A175A] sm:text-2xl">
+              <AnimatedText
+                as="h2"
+                mode="words"
+                className="mt-4 block text-xl font-bold leading-snug tracking-tight text-[#1A175A] sm:text-2xl"
+              >
                 {about.fabrics.title}
-              </h2>
+              </AnimatedText>
 
               <p className="mt-4 text-base leading-relaxed text-slate-600">
                 {about.fabrics.text}
@@ -640,7 +650,7 @@ const AboutPage = () => {
               </div>
 
               {/* Stacked Mission & Values rows with circular icon badges */}
-              <div className="flex-1 space-y-8">
+              <ScrollReveal staggerChildren staggerMs={80} className="flex-1 space-y-8">
                 {/* Row 1: Our Mission */}
                 <div className="flex items-start gap-5">
                   <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-slate-100 bg-white text-[#1A175A] shadow-md ring-4 ring-[#1A175A]/5">
@@ -673,11 +683,11 @@ const AboutPage = () => {
                     </ul>
                   </div>
                 </div>
-              </div>
+              </ScrollReveal>
             </div>
 
             {/* Right: Diamond mosaic photo collage */}
-            <div className="flex items-center justify-center py-6 lg:col-span-5">
+            <ScrollReveal direction="zoom-out" delay={80} className="flex items-center justify-center py-6 lg:col-span-5">
               <div className="relative grid h-60 w-60 max-w-full grid-cols-2 gap-3.5 rotate-45 sm:h-80 sm:w-80 sm:gap-5">
                 {/* Diamond 1: Main Mission Image */}
                 <div className="overflow-hidden rounded-2xl border-2 border-white bg-white shadow-lg">
@@ -723,7 +733,7 @@ const AboutPage = () => {
                   />
                 </div>
               </div>
-            </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -733,7 +743,7 @@ const AboutPage = () => {
         <div className={`${wrap} py-16 sm:py-20 lg:py-24`}>
           <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
             {/* Left Dark Navy Sidebar Card */}
-            <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-[#1A175A] to-[#141247] p-7 text-white shadow-xl sm:p-9 lg:col-span-4">
+            <ScrollReveal direction="right" className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-[#1A175A] to-[#141247] p-7 text-white shadow-xl sm:p-9 lg:col-span-4">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full border border-dashed border-white/20"
@@ -763,7 +773,7 @@ const AboutPage = () => {
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
-            </div>
+            </ScrollReveal>
 
             {/* Right Top: 3-Step Horizontal Timeline */}
             <div className="flex flex-col justify-center lg:col-span-8">
@@ -774,7 +784,7 @@ const AboutPage = () => {
                   className="pointer-events-none absolute left-[16%] right-[16%] top-4 hidden h-[2px] bg-slate-200 md:block"
                 />
 
-                <ol className="relative grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-6">
+                <ScrollReveal as="ol" staggerChildren staggerMs={80} className="relative grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-6">
                   {about.bulkSection.steps.map((step, idx) => (
                     <li key={step.title} className="flex flex-col items-center text-center">
                       {/* Number Circle */}
@@ -795,7 +805,7 @@ const AboutPage = () => {
                       <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{step.text}</p>
                     </li>
                   ))}
-                </ol>
+                </ScrollReveal>
               </div>
             </div>
           </div>
@@ -935,7 +945,7 @@ const AboutPage = () => {
             </div>
 
             {/* Right: Floating-tab White Office Card */}
-            <div className="relative pt-4 lg:col-span-5">
+            <ScrollReveal direction="zoom-in" delay={80} className="relative pt-4 lg:col-span-5">
               {/* Dot grid accent above card */}
               <div
                 aria-hidden="true"
@@ -1019,7 +1029,7 @@ const AboutPage = () => {
                   )}
                 </ul>
               </address>
-            </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>

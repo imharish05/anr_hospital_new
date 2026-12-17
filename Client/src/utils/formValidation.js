@@ -1,4 +1,24 @@
 export const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+export const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
+
+export const sanitizeGstinInput = (value) => {
+  return String(value || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
+};
+
+export const validateGstin = (value, { required = false } = {}) => {
+  const clean = sanitizeGstinInput(value);
+  if (!clean) {
+    return required ? '15-digit GSTIN is required for a GST Tax Invoice.' : '';
+  }
+  if (!GSTIN_PATTERN.test(clean)) {
+    return 'Enter a valid 15-character GSTIN (e.g. 29AAAAA0000A1Z5).';
+  }
+  const stateCode = parseInt(clean.slice(0, 2), 10);
+  if (Number.isNaN(stateCode) || stateCode < 1 || stateCode > 38) {
+    return 'GSTIN must start with a valid Indian state code (01–38).';
+  }
+  return '';
+};
 
 /**
  * Normalizes and validates an Indian mobile phone number.

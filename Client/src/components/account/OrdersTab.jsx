@@ -28,6 +28,7 @@ import {
 } from '../../services/paymentShippingApi';
 
 const ORDER_STEPS = [
+  { id: 'PLACED', label: 'Order Placed' },
   { id: 'CONFIRMED', label: 'Confirmed' },
   { id: 'PROCESSING', label: 'Packing' },
   { id: 'SHIPPED', label: 'Dispatched' },
@@ -41,17 +42,18 @@ const getStepIndex = (status) => {
     case 'PLACED':
     case 'PENDING_PAYMENT':
     case 'PAID':
-    case 'CONFIRMED':
       return 0;
+    case 'CONFIRMED':
+      return 1;
     case 'PROCESSING':
     case 'PACKED':
-      return 1;
-    case 'SHIPPED':
       return 2;
-    case 'OUT_FOR_DELIVERY':
+    case 'SHIPPED':
       return 3;
-    case 'DELIVERED':
+    case 'OUT_FOR_DELIVERY':
       return 4;
+    case 'DELIVERED':
+      return 5;
     default:
       return 0;
   }
@@ -259,12 +261,13 @@ const getStatusBadge = (ord) => {
   }
   if (statusKey === 'PAID' || ord.paymentStatus === 'PAID') {
     const label = {
+      CONFIRMED: 'Confirmed',
       PROCESSING: 'Packing',
       PACKED: 'Packing',
       SHIPPED: 'Dispatched',
       OUT_FOR_DELIVERY: 'Out for Delivery',
       DELIVERED: 'Delivered',
-    }[statusKey] || 'Paid';
+    }[statusKey] || 'Order Placed';
     return {
       label,
       cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
@@ -810,9 +813,7 @@ const OrdersTab = ({
       <div className="lg:col-span-8 space-y-3.5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg sm:text-xl font-black text-[#1A175A]">My Orders</h2>
-          <span className="text-xs font-semibold text-slate-500">
-            Click an order to view tracking &amp; invoice
-          </span>
+          
         </div>
 
         <div className="space-y-3.5">

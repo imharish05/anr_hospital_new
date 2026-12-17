@@ -18,11 +18,15 @@ const ProfileTab = ({ user, loading, onSaved }) => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ tone: '', text: '' });
+  const [showGstDetails, setShowGstDetails] = useState(() => Boolean(user?.gstin || user?.legalEntityName));
 
   // Refill when fresher details arrive from the server (but not while the customer is typing)
   const userKey = [user?.name, user?.phone, user?.gstin, user?.legalEntityName].join('|');
   useEffect(() => {
     setForm(toForm(user));
+    if (user?.gstin || user?.legalEntityName) {
+      setShowGstDetails(true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userKey]);
 
@@ -161,40 +165,64 @@ const ProfileTab = ({ user, loading, onSaved }) => {
         />
       </div>
 
-      <h2 className="text-base font-bold text-slate-900 mt-6">GST invoice details</h2>
-      <p className="text-sm text-slate-600 mt-1 mb-4">
-        Add these if your hospital or clinic claims input tax credit.
-      </p>
+      <div className="mt-6 pt-5 border-t border-slate-100">
+        <div className="flex items-start sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">GST invoice details</h2>
+            <p className="text-sm text-slate-600 mt-1">
+              Add these if your hospital or clinic claims input tax credit.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showGstDetails}
+            aria-label="Toggle GST invoice details"
+            onClick={() => setShowGstDetails((prev) => !prev)}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#1A175A]/30 ${
+              showGstDetails ? 'bg-[#1A175A]' : 'bg-slate-200'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                showGstDetails ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Field
-          id="profile-gstin"
-          label="GSTIN"
-          optional
-          type="text"
-          autoCapitalize="characters"
-          spellCheck={false}
-          maxLength={15}
-          disabled={loading}
-          value={form.gstin}
-          onChange={setField('gstin')}
-          onBlur={handleBlur('gstin')}
-          placeholder="29ABCDE1234F1Z5"
-          error={fieldErrors.gstin}
-        />
-        <Field
-          id="profile-legalEntityName"
-          label="Registered business name"
-          optional
-          type="text"
-          autoComplete="organization"
-          maxLength={150}
-          disabled={loading}
-          value={form.legalEntityName}
-          onChange={setField('legalEntityName')}
-          placeholder="As printed on the GST certificate"
-          error={fieldErrors.legalEntityName}
-        />
+        {showGstDetails && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+            <Field
+              id="profile-gstin"
+              label="GSTIN"
+              optional
+              type="text"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={15}
+              disabled={loading}
+              value={form.gstin}
+              onChange={setField('gstin')}
+              onBlur={handleBlur('gstin')}
+              placeholder="29ABCDE1234F1Z5"
+              error={fieldErrors.gstin}
+            />
+            <Field
+              id="profile-legalEntityName"
+              label="Registered business name"
+              optional
+              type="text"
+              autoComplete="organization"
+              maxLength={150}
+              disabled={loading}
+              value={form.legalEntityName}
+              onChange={setField('legalEntityName')}
+              placeholder="As printed on the GST certificate"
+              error={fieldErrors.legalEntityName}
+            />
+          </div>
+        )}
       </div>
 
       <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3">

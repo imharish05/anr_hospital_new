@@ -14,6 +14,7 @@ import {
 import Layout from './Layout';
 import Breadcrumbs from './Breadcrumbs';
 import useStorefrontSetting from '../hooks/useStorefrontSetting';
+import { AnimatedText, ScrollReveal } from './MotionPrimitives';
 
 const POLICY_NAV = [
   { key: 'policy_shipping', label: 'Shipping & Delivery', to: '/shipping-policy', icon: Truck },
@@ -115,8 +116,8 @@ const PolicyPageView = ({
       {/* Deep Navy Editorial Hero */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#0C0A2E] via-[#1A175A] to-[#222B70] text-white">
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <div className="absolute -top-28 -right-24 w-96 h-96 rounded-full bg-teal-400/10 blur-3xl" />
-          <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-sky-400/10 blur-3xl" />
+          <div className="absolute -top-28 -right-24 w-96 h-96 rounded-full" style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.12) 0%, transparent 70%)' }} />
+          <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full" style={{ background: 'radial-gradient(circle, rgba(56,189,248,0.12) 0%, transparent 70%)' }} />
         </div>
 
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 sm:pt-14 sm:pb-20">
@@ -125,9 +126,14 @@ const PolicyPageView = ({
             <span>ANR Hospital Garments • Store Policy</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-serif font-bold tracking-tight text-white leading-tight">
+          <AnimatedText
+            as="h1"
+            mode="words"
+            immediate
+            className="text-3xl sm:text-4xl lg:text-[42px] font-serif font-bold tracking-tight text-white leading-tight block"
+          >
             {policy.title}
-          </h1>
+          </AnimatedText>
 
           {policy.effectiveLine && (
             <div className="mt-3.5 inline-flex items-center gap-2 text-xs sm:text-sm text-blue-100/85 font-medium">
@@ -143,7 +149,7 @@ const PolicyPageView = ({
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
             {/* Sticky Left Rail */}
-            <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+            <ScrollReveal as="aside" direction="up" immediate className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
               {/* Auto Table of Contents */}
               {headings.length > 0 && (
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
@@ -232,10 +238,10 @@ const PolicyPageView = ({
                   </div>
                 </div>
               )}
-            </aside>
+            </ScrollReveal>
 
             {/* Main Policy Document */}
-            <article className="lg:col-span-8 bg-white rounded-3xl border border-slate-200/80 shadow-brand p-6 sm:p-10">
+            <ScrollReveal as="article" direction="up" delay={60} immediate className="lg:col-span-8 bg-white rounded-3xl border border-slate-200/80 shadow-brand p-6 sm:p-10">
               <div
                 className="text-slate-700 text-sm sm:text-[15px] leading-relaxed
                   [&_h1]:text-xl [&_h1]:sm:text-2xl [&_h1]:font-bold [&_h1]:text-[#1A175A] [&_h1]:mt-8 [&_h1]:mb-3 [&_h1:first-child]:mt-0
@@ -249,7 +255,7 @@ const PolicyPageView = ({
                   [&_a]:text-[#0284C7] [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-[#1A175A]"
                 dangerouslySetInnerHTML={{ __html: processedHtml }}
               />
-            </article>
+            </ScrollReveal>
           </div>
         </div>
       </section>

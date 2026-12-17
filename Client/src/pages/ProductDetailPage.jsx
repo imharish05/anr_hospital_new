@@ -737,7 +737,7 @@ const ProductDetailPage = () => {
       .join(' • ');
     const effectivePocket = [selectedPocket, customSummary].filter(Boolean).join(' • ');
 
-    const variantProduct = activeVariant
+        const variantProduct = activeVariant
       ? {
           ...product,
           variantId: activeVariant.id,
@@ -747,6 +747,8 @@ const ProductDetailPage = () => {
           sku: activeVariant.sku || product.sku,
           stock: activeStock,
           image: activeVariant.image || product.image,
+          gstRate: activeVariant.gstRate || product.gstRate || '0%',
+          gstType: product.gstType === 'exclusive' ? 'exclusive' : 'inclusive',
         }
       : {
           ...product,
@@ -1335,8 +1337,8 @@ const ProductDetailPage = () => {
                   )}
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  {product?.gstType === 'exclusive' && product?.gstRate && product.gstRate !== '0%'
-                    ? `+ ${product.gstRate} GST (added at checkout)`
+                  {product?.gstType === 'exclusive'
+                    ? 'GST added at checkout'
                     : 'Inclusive of all applicable taxes'}
                 </p>
               </div>

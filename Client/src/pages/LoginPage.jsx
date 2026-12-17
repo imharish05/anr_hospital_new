@@ -118,7 +118,7 @@ const LoginPage = () => {
             Code sent to <span className="font-semibold text-white underline decoration-teal-300/70 underline-offset-2">{email.trim().toLowerCase()}</span>
           </>
         ) : (
-          'Enter your email and we will send you a 6-digit sign-in code. No password needed.'
+          'Enter your email and we will send you a 6-digit sign-in code'
         )
       }
       footer={

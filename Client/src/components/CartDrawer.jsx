@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useCart, formatColorLabel } from '../context/CartContext';
 import { getShippingCharge } from '../utils/shipping';
@@ -71,7 +72,7 @@ const CartDrawer = () => {
     }
   };
 
-  return (
+  const content = (
     <>
     <div
       className={`fixed inset-0 z-50 overflow-hidden transition-all duration-300 ${
@@ -289,6 +290,9 @@ const CartDrawer = () => {
     />
     </>
   );
+
+  if (typeof document === 'undefined') return content;
+  return createPortal(content, document.body);
 };
 
 export default CartDrawer;

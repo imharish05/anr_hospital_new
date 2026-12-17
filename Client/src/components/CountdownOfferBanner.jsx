@@ -97,18 +97,24 @@ const CountdownOfferBanner = () => {
     <section
       id="special-offer"
       aria-label="Special Offer"
-      className="relative overflow-hidden py-14 sm:py-20 bg-gradient-to-br from-[#F4F8FF] via-[#EBF2FC] to-[#E0ECFA] border-y border-slate-200/80"
+      className="relative overflow-hidden py-10 sm:py-12 bg-gradient-to-br from-[#F4F8FF] via-[#EBF2FC] to-[#E0ECFA] border-y border-slate-200/80"
     >
-      {/* Background Shades & Abstract Waves matching FaqShippingPerks */}
+      {/* Background Shades & Abstract Waves matching FaqShippingPerks (radial gradients, zero blur cost) */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-white/80 blur-3xl" />
-        <div className="absolute -bottom-24 right-10 h-80 w-80 rounded-full bg-blue-200/40 blur-3xl" />
+        <div
+          className="absolute -top-24 -left-24 h-80 w-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 70%)' }}
+        />
+        <div
+          className="absolute -bottom-24 right-10 h-80 w-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(191,219,254,0.45) 0%, rgba(191,219,254,0) 70%)' }}
+        />
         <DotGrid className="hidden lg:block absolute top-10 left-10 text-[#1A175A]/15" />
         <DotGrid className="hidden lg:block absolute bottom-10 right-12 text-[#1A175A]/15" />
       </div>
 
       <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <ScrollReveal direction="up">
+        <ScrollReveal direction="zoom-in">
           <div className="relative overflow-hidden rounded-3xl bg-white/95 border border-slate-200/80 shadow-xl shadow-[#1A175A]/10">
             <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
               {/* Left 7 Cols: Offer Details & Countdown */}

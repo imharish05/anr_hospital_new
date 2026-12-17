@@ -491,7 +491,7 @@ const OrderSuccessPage = () => {
                           ? 3
                           : orderStatus === 'PROCESSING' || orderStatus === 'PACKED'
                             ? 2
-                            : isPaid || isCod
+                            : orderStatus === 'CONFIRMED'
                               ? 1
                               : 0;
                     const fillPercent = Math.min(100, Math.max(0, (activeStep / (steps.length - 1)) * 100));

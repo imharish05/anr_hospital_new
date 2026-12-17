@@ -146,11 +146,13 @@ const ContactPage = () => {
       <section className="relative bg-gradient-to-b from-[#F5F7FF] to-[#EBF0FF] pt-9 pb-10 sm:pt-12 sm:pb-12 text-center overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-blue-200/35 blur-3xl"
+          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(191,219,254,0.38) 0%, transparent 70%)' }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-16 -right-20 w-72 h-72 rounded-full bg-indigo-200/35 blur-3xl"
+          className="pointer-events-none absolute -top-16 -right-20 w-72 h-72 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(199,210,254,0.38) 0%, transparent 70%)' }}
         />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-3">
           <ScrollReveal direction="pop" immediate className="inline-block">
@@ -272,11 +274,13 @@ const ContactPage = () => {
       <section className="relative py-10 sm:py-12 bg-gradient-to-b from-[#F5F7FF] via-[#EEF3FF] to-white overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-20 w-80 h-80 rounded-full bg-blue-200/30 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -left-20 w-80 h-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(191,219,254,0.35) 0%, transparent 70%)' }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-12 -right-20 w-80 h-80 rounded-full bg-indigo-200/30 blur-3xl"
+          className="pointer-events-none absolute top-12 -right-20 w-80 h-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(199,210,254,0.35) 0%, transparent 70%)' }}
         />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
@@ -450,7 +454,7 @@ const ContactPage = () => {
             </div>
 
             {/* Right 6 Cols: Info + Embedded Map + Direct Actions */}
-            <div className="lg:col-span-6 bg-white/90 backdrop-blur-xs rounded-3xl border border-white/90 shadow-lg shadow-[#1A175A]/6 p-6 sm:p-8 flex flex-col justify-between gap-5">
+            <div className="lg:col-span-6 bg-white rounded-3xl border border-white/90 shadow-lg shadow-[#1A175A]/6 p-6 sm:p-8 flex flex-col justify-between gap-5">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-black text-[#1A175A] tracking-tight">
                   Information? Send Us a <span className="text-blue-600">Message</span>

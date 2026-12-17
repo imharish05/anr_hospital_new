@@ -285,7 +285,10 @@ const AccountPage = () => {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveTab(item.id)}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
                       className={`shrink-0 lg:w-full flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl text-[13px] font-bold transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-[#1A175A] text-white shadow-xs'

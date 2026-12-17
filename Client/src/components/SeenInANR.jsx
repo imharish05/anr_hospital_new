@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Star,
   ShieldCheck,
@@ -122,12 +121,12 @@ const SeenInANR = () => {
   return (
     <section
       id="seen-in-anr"
-      className="py-16 sm:py-20 bg-gradient-to-b from-[#F4F7FC] to-[#EEF3FB] border-b border-slate-200 overflow-x-clip"
+      className="py-10 sm:py-12 bg-gradient-to-b from-[#F4F7FC] to-[#EEF3FB] border-b border-slate-200 overflow-x-clip"
     >
       <div className="w-full">
         {/* Full-width Editorial Backdrop */}
         <div
-          className="relative bg-white/85 backdrop-blur-sm border-y border-slate-200/80 shadow-sm px-4 sm:px-8 lg:px-16 py-12 sm:py-16"
+          className="relative bg-white/95 border-y border-slate-200/80 shadow-sm px-4 sm:px-8 lg:px-16 py-8 sm:py-12"
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
         >
@@ -138,7 +137,7 @@ const SeenInANR = () => {
           />
 
           {/* Section Header */}
-          <div className="relative text-center max-w-3xl mx-auto mb-12 sm:mb-14">
+          <div className="relative text-center max-w-3xl mx-auto mb-8 sm:mb-10">
             <ScrollReveal direction="pop" className="inline-block">
               <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-blue-100/70 text-[#1A175A] text-xs font-bold uppercase tracking-wider mb-3">
                 <ShieldCheck className="w-4 h-4 text-blue-700" />
@@ -234,20 +233,6 @@ const SeenInANR = () => {
                       <p className="text-slate-700 text-xs sm:text-sm leading-relaxed italic mb-5">
                         &ldquo;{review.body}&rdquo;
                       </p>
-
-                      {/* Product Tag */}
-                      {review.productName && (
-                        <div className="mb-5 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-600 font-medium group-hover:bg-blue-50/50 group-hover:border-blue-100 transition-colors">
-                          <span className="font-bold text-[#1A175A]">Product: </span>
-                          <Link
-                            to={review.productHref || '/products'}
-                            onClick={(e) => e.stopPropagation()}
-                            className="hover:underline text-blue-700"
-                          >
-                            {review.productName}
-                          </Link>
-                        </div>
-                      )}
                     </div>
 
                     {/* Reviewer Details */}

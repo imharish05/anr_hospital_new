@@ -828,6 +828,44 @@ const update = async (req, res) => {
           for (const dv of deletedVariants) {
             await dv.destroy();
           }
+        } else if (req.body.optionBackfill) {
+          // Backfill new product-level option keys (with admin-chosen defaults) onto existing sibling variants
+          let backfillMap = req.body.optionBackfill;
+          if (typeof backfillMap === 'string') {
+            try { backfillMap = JSON.parse(backfillMap); } catch (e) { backfillMap = null; }
+          }
+          if (backfillMap && typeof backfillMap === 'object' && !Array.isArray(backfillMap)) {
+            const backfillEntries = Object.entries(backfillMap)
+              .map(([k, val]) => [String(k || '').trim(), String(val ?? '').trim()])
+              .filter(([k, val]) => k !== '' && val !== '');
+
+            if (backfillEntries.length > 0) {
+              const siblingVariants = oldVariants.filter(ov => !activeVariantIds.has(ov.id));
+              for (const sv of siblingVariants) {
+                let svAttrs = sv.attributes || {};
+                if (typeof svAttrs === 'string') {
+                  try { svAttrs = JSON.parse(svAttrs) || {}; } catch (e) { svAttrs = {}; }
+                }
+                if (!svAttrs || typeof svAttrs !== 'object' || Array.isArray(svAttrs)) svAttrs = {};
+
+                let changed = false;
+                const nextAttrs = { ...svAttrs };
+                for (const [optKey, defaultVal] of backfillEntries) {
+                  const existingKey = Object.keys(nextAttrs).find(
+                    k => k.trim().toLowerCase() === optKey.toLowerCase()
+                  );
+                  const hasNonEmpty = existingKey && String(nextAttrs[existingKey] ?? '').trim() !== '';
+                  if (!hasNonEmpty) {
+                    nextAttrs[existingKey || optKey] = defaultVal;
+                    changed = true;
+                  }
+                }
+                if (changed) {
+                  await sv.update({ attributes: pickOptionAttributes(nextAttrs) });
+                }
+              }
+            }
+          }
         }
 
         // In single-variant mode the other variants are not in the request; they still take the product's GST

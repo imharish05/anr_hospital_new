@@ -97,8 +97,8 @@ const FloatingSocialBar = () => {
   return (
     <div
       aria-label="Social media links"
-      className={`fixed right-4 lg:right-8 z-30 flex flex-col gap-2.5 transition-all duration-300 ${
-        scrolled ? 'bottom-36 lg:bottom-24' : 'bottom-20 lg:bottom-8'
+      className={`fixed bottom-20 lg:bottom-8 right-4 lg:right-8 z-30 flex flex-col gap-2.5 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        scrolled ? '-translate-y-16' : 'translate-y-0'
       }`}
     >
       {links.map((item) => (
@@ -109,7 +109,7 @@ const FloatingSocialBar = () => {
           rel="noopener noreferrer"
           aria-label={item.label}
           title={item.label}
-          className="flex h-11 w-11 items-center justify-center rounded-full overflow-hidden shadow-lg shadow-black/20 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 transition-all duration-200 bg-white"
+          className="flex h-11 w-11 items-center justify-center rounded-full overflow-hidden shadow-lg shadow-black/20 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] bg-white"
         >
           {renderSocialIcon(item)}
         </a>

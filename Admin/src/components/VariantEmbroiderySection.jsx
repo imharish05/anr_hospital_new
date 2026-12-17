@@ -125,13 +125,12 @@ const PlacementGuidesOverlay = ({ isBottom }) => (
 
 const PositionCard = ({ label, subtitle, posState, onToggle, onFileSelect, onRemove }) => {
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const displaySrc = posState.preview || (posState.image ? getImageUrl(posState.image) : '');
   const isEnabled = Boolean(posState.enabled);
   const isBottom = label.toLowerCase() === 'bottom';
 
-  const handleFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const processSelectedFile = async (file) => {
     if (!file) return;
     const err = await validateEmbroideryImage(file);
     if (err) {
@@ -140,6 +139,32 @@ const PositionCard = ({ label, subtitle, posState, onToggle, onFileSelect, onRem
     }
     const preview = URL.createObjectURL(file);
     onFileSelect(file, preview);
+  };
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    await processSelectedFile(file);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    await processSelectedFile(file);
   };
 
   return (
@@ -174,7 +199,14 @@ const PositionCard = ({ label, subtitle, posState, onToggle, onFileSelect, onRem
 
       {isEnabled && (
         displaySrc ? (
-          <div className="relative w-full aspect-square border border-neutral-200 rounded-xl overflow-hidden bg-slate-100">
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`relative w-full aspect-square border rounded-xl overflow-hidden bg-slate-100 transition-all ${
+              isDragging ? 'border-[#1a175a] ring-2 ring-[#1a175a]/30' : 'border-neutral-200'
+            }`}
+          >
             <img src={displaySrc} alt={`${label} embroidery`} className="w-full h-full object-contain" />
             <PlacementGuidesOverlay isBottom={isBottom} />
             <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
@@ -199,10 +231,19 @@ const PositionCard = ({ label, subtitle, posState, onToggle, onFileSelect, onRem
             </div>
           </div>
         ) : (
-          <label className="border-2 border-dashed border-neutral-300 hover:border-[#1a175a] bg-neutral-50/60 hover:bg-blue-50/20 rounded-lg h-36 p-4 flex flex-col items-center justify-center cursor-pointer transition-all group text-center">
-            <Camera size={20} className="text-neutral-400 group-hover:text-[#1a175a] mb-1.5" />
-            <span className="text-xs font-semibold text-neutral-700 group-hover:text-[#1a175a]">
-              Upload {label} Image
+          <label
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`border-2 border-dashed rounded-lg h-36 p-4 flex flex-col items-center justify-center cursor-pointer transition-all group text-center ${
+              isDragging
+                ? 'border-[#1a175a] bg-blue-50/40 ring-2 ring-[#1a175a]/20'
+                : 'border-neutral-300 hover:border-[#1a175a] bg-neutral-50/60 hover:bg-blue-50/20'
+            }`}
+          >
+            <Camera size={20} className={`mb-1.5 ${isDragging ? 'text-[#1a175a]' : 'text-neutral-400 group-hover:text-[#1a175a]'}`} />
+            <span className={`text-xs font-semibold ${isDragging ? 'text-[#1a175a]' : 'text-neutral-700 group-hover:text-[#1a175a]'}`}>
+              {isDragging ? `Drop ${label} Image Here` : `Drag & Drop or Click to Upload ${label} Image`}
             </span>
             <span className="text-[10px] text-neutral-400 mt-0.5">1:1 Square (min 600×600) • JPG, PNG, WebP • Max 5MB</span>
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="hidden" />
