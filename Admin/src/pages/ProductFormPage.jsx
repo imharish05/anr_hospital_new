@@ -72,7 +72,6 @@ const EMPTY_FORM = {
   gstRate: '0',
   gstType: 'inclusive',
   weight: '', length: '', breadth: '', height: '',
-  isFeatured: false,
   isNewArrival: false, isBestSeller: false, isActive: true, isEmbroideryAvailable: true,
   defaultProductImage: null,
   filterGender: '', filterFabric: '', filterStyle: '', filterPockets: '', filterCollection: '',
@@ -276,7 +275,6 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     length: toFieldValue(product.length),
     breadth: toFieldValue(product.breadth),
     height: toFieldValue(product.height),
-    isFeatured: parseBool(product.isFeatured),
     isNewArrival: parseBool(product.isNewArrival),
     isBestSeller: parseBool(product.isBestSeller),
     isActive: parseBool(product.isActive, true),
@@ -982,7 +980,6 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     ));
     fd.append('completeLook', JSON.stringify(completeLookIds));
 
-    fd.append('isFeatured', String(Boolean(form.isFeatured)));
     fd.append('isNewArrival', String(form.isNewArrival));
     fd.append('isBestSeller', String(form.isBestSeller));
     fd.append('isActive', String(form.isActive));
@@ -2181,14 +2178,6 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
                 <span className="text-[11px] text-neutral-500">Shows a &quot;New&quot; tag across listings</span>
               </div>
               <Switch checked={form.isNewArrival} onChange={val => set('isNewArrival', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
-            </label>
-
-            <label className="flex items-center justify-between p-3 rounded-lg border border-neutral-200/80 hover:border-neutral-300 cursor-pointer">
-              <div>
-                <span className="text-xs font-semibold text-neutral-800 block">Featured</span>
-                <span className="text-[11px] text-neutral-500">Highlighted in featured collections</span>
-              </div>
-              <Switch checked={Boolean(form.isFeatured)} onChange={val => set('isFeatured', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
             </label>
           </section>
         </div>

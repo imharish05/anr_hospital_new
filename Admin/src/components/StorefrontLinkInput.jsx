@@ -10,7 +10,6 @@ const STATIC_LINK_GROUPS = [
       { label: 'All Products', value: '/products' },
       { label: 'New Arrivals', value: '/products?newArrival=true' },
       { label: 'Best Sellers', value: '/products?bestSeller=true' },
-      { label: 'Featured Products', value: '/products?featured=true' },
       { label: 'Bulk Orders', value: '/bulk-order' },
       { label: 'About Us', value: '/about' },
       { label: 'Contact Us', value: '/contact' },

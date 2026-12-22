@@ -206,7 +206,6 @@ const EMPTY_FORM = {
   name: '', slug: '', shortDescription: '', description: '', price: '', comparePrice: '',
   stock: '', sku: '', categoryId: '', subCategoryId: '',
   gstRate: '0%',
-  isFeatured: false,
   isNewArrival: false, isBestSeller: false, isActive: true, isEmbroideryAvailable: true,
   embroideryMockupImage: '',
   defaultProductImage: null,
@@ -414,7 +413,6 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
     subCategoryId: product.subCategoryId || '',
     gstRate: product.gstRate || '0%',
 
-    isFeatured: parseBool(product.isFeatured),
     isNewArrival: parseBool(product.isNewArrival),
     isBestSeller: parseBool(product.isBestSeller),
         isActive: parseBool(product.isActive, true),
@@ -1153,7 +1151,6 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
     if (collectionList.length) shopFilters.collection = collectionList;
     fd.append('filters', JSON.stringify(shopFilters));
 
-    fd.append('isFeatured', String(Boolean(form.isFeatured)));
     fd.append('isNewArrival', String(form.isNewArrival));
     fd.append('isBestSeller', String(form.isBestSeller));
     fd.append('isActive', String(form.isActive));
@@ -2029,11 +2026,6 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
               <label className="flex items-center justify-between bg-white p-3 border border-brand-light rounded-sm cursor-pointer">
                 <span className="text-xs font-semibold text-neutral-700">Best Seller</span>
                 <Switch checked={form.isBestSeller} onChange={val => set('isBestSeller', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
-              </label>
-
-              <label className="flex items-center justify-between bg-white p-3 border border-brand-light rounded-sm cursor-pointer">
-                <span className="text-xs font-semibold text-neutral-700">Featured</span>
-                <Switch checked={Boolean(form.isFeatured)} onChange={val => set('isFeatured', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
               </label>
 
 
