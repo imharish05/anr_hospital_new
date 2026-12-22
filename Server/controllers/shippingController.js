@@ -195,6 +195,16 @@ const createShipment = async (req, res) => {
       order = await loadOrderForShipping(order.id);
     }
 
+    if (req.body?.orderOnly === true || req.body?.orderOnly === 'true') {
+      const fresh = await Order.findByPk(order.id);
+      return res.json({
+        success: true,
+        message: 'Order created in Shiprocket. Click Ship & Assign to assign courier & AWB.',
+        shipment: shipmentView(fresh),
+        order: fresh,
+      });
+    }
+
     // Step 2: courier + AWB. Use explicit courierId if given, otherwise match customer's chosen courierName if available.
     let targetCourierId = req.body?.courierId;
     if (!targetCourierId && !order.awbCode && order.courierName) {

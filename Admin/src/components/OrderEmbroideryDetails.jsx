@@ -122,9 +122,9 @@ const OrderEmbroideryDetails = ({ embroidery, fallback = null }) => {
               info.threadName,
               info.threadHex ? (
                 <span
-                  className="h-3 w-3 shrink-0 rounded-full border border-neutral-300"
+                  className="h-4 w-4 shrink-0 rounded-full border border-neutral-400 shadow-2xs ring-1 ring-inset ring-black/10"
                   style={{ backgroundColor: info.threadHex }}
-                  title={info.threadHex}
+                  title={`${info.threadName} (${info.threadHex})`}
                 />
               ) : null
             )}

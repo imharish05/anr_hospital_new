@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 import { checkPermission } from '../utils/rbac';
 import { getImageUrl } from '../utils/imageUrl';
 import { safeBackdropProps } from '../utils/modalBackdrop';
-import ClinicianReviewsManager from '../components/ClinicianReviewsManager';
+import ClinicianReviewsManager, { DEFAULT_REVIEWS, DEFAULT_HEADER } from '../components/ClinicianReviewsManager';
 
 const ReviewsAdminPage = () => {
   const [activeTab, setActiveTab] = useState('product'); // 'product' | 'clinician'
@@ -28,6 +28,28 @@ const ReviewsAdminPage = () => {
   const [limit, setLimit] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [clinicianHeader, setClinicianHeader] = useState(DEFAULT_HEADER);
+  const [clinicianReviews, setClinicianReviews] = useState(DEFAULT_REVIEWS);
+  const [pushingAnrId, setPushingAnrId] = useState(null);
+
+  const fetchClinicianReviews = async () => {
+    try {
+      const res = await api.get('/site-settings/clinician_reviews');
+      const d = res.data?.data || {};
+      setClinicianHeader({
+        badge: d.badge || DEFAULT_HEADER.badge,
+        title: d.title || DEFAULT_HEADER.title,
+        subtitle: d.subtitle || DEFAULT_HEADER.subtitle,
+      });
+      if (Array.isArray(d.reviews) && d.reviews.length > 0) {
+        setClinicianReviews(d.reviews);
+      } else {
+        setClinicianReviews(DEFAULT_REVIEWS);
+      }
+    } catch {
+      // keep existing fallback state
+    }
+  };
 
   const fetchReviews = async () => {
     setLoading(true);
@@ -68,6 +90,60 @@ const ReviewsAdminPage = () => {
   useEffect(() => {
     fetchReviews();
   }, [statusFilter, debouncedSearch, page, limit]);
+
+  useEffect(() => {
+    if (activeTab === 'product') {
+      fetchClinicianReviews();
+    }
+  }, [activeTab]);
+
+  const seenInAnrIds = new Set(clinicianReviews.map((item) => item.id));
+
+  const handleToggleSeenInAnr = async (review, shouldPush) => {
+    const itemId = `product-review-${review.id}`;
+    setPushingAnrId(review.id);
+
+    let nextReviews;
+    if (shouldPush) {
+      const mapped = {
+        id: itemId,
+        sourceReviewId: review.id,
+        rating: Math.min(5, Math.max(1, Number(review.rating) || 5)),
+        title: (review.title && review.title.trim()) || `${review.productName || 'Product'} Review`,
+        body: review.body || '',
+        productName: review.productName || 'ANR Product',
+        productHref: review.productSlug ? `/product/${review.productSlug}` : '/products',
+        reviewerName: review.reviewerName || 'Verified Customer',
+        role: review.isVerifiedPurchase ? 'Verified Buyer · ANR Customer' : 'ANR Customer',
+        isVerifiedPurchase: Boolean(review.isVerifiedPurchase),
+      };
+      nextReviews = [mapped, ...clinicianReviews.filter((item) => item.id !== itemId)];
+    } else {
+      nextReviews = clinicianReviews.filter((item) => item.id !== itemId);
+      if (nextReviews.length === 0) {
+        toast.error('Keep at least 1 review in Seen in ANR.');
+        setPushingAnrId(null);
+        return;
+      }
+    }
+
+    try {
+      await api.put('/site-settings/clinician_reviews', {
+        ...clinicianHeader,
+        reviews: nextReviews,
+      });
+      setClinicianReviews(nextReviews);
+      toast.success(
+        shouldPush
+          ? 'Review pushed to "Seen in ANR" on homepage!'
+          : 'Review removed from "Seen in ANR".'
+      );
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update Seen in ANR.');
+    } finally {
+      setPushingAnrId(null);
+    }
+  };
 
   const changeStatusFilter = (key) => {
     setStatusFilter(key);
@@ -330,6 +406,7 @@ const ReviewsAdminPage = () => {
                     <th className="py-3 px-4">Review Content</th>
                     <th className="py-3 px-4">Date</th>
                     <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-center">Seen in ANR</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -389,6 +466,25 @@ const ReviewsAdminPage = () => {
                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase border ${r.isApproved ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-orange-50 text-orange-700 border-orange-200'}`}>
                           {r.isApproved ? 'Approved' : 'Pending / Rejected'}
                         </span>
+                      </td>
+
+                      {/* Push to Seen in ANR */}
+                      <td className="py-4 px-4 text-center whitespace-nowrap">
+                        <label
+                          className="inline-flex items-center justify-center gap-1.5 cursor-pointer select-none"
+                          title={seenInAnrIds.has(`product-review-${r.id}`) ? 'Shown in Seen in ANR (click to remove)' : 'Push to Seen in ANR on homepage'}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={seenInAnrIds.has(`product-review-${r.id}`)}
+                            disabled={pushingAnrId === r.id}
+                            onChange={(e) => handleToggleSeenInAnr(r, e.target.checked)}
+                            className="w-4 h-4 rounded border-neutral-300 text-[#1a175a] focus:ring-[#1a175a] cursor-pointer disabled:opacity-50"
+                          />
+                          <span className="text-[11px] font-medium text-neutral-600">
+                            {pushingAnrId === r.id ? 'Saving...' : seenInAnrIds.has(`product-review-${r.id}`) ? 'Pushed' : 'Push'}
+                          </span>
+                        </label>
                       </td>
 
                       {/* Actions */}

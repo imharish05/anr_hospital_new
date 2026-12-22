@@ -35,6 +35,10 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const fieldCls =
   'w-full min-h-12 rounded-xl border bg-white px-3.5 pr-16 text-base text-slate-900 placeholder-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-[#1A175A]/20';
 
+/* Capitalizes the first letter and any letter right after a space, dot, or separator */
+const capitalizeWordStarts = (str) =>
+  String(str || '').replace(/(^|[^a-zA-Z0-9])([a-z])/g, (_, sep, ch) => `${sep}${ch.toUpperCase()}`);
+
 /* A labelled text line with a live character counter */
 const TextLine = ({ id, label, hint, value, onChange, max, placeholder, error, inputRef }) => (
   <div>
@@ -115,9 +119,16 @@ const EmbroideryStudio = ({
   const pantOffered = Boolean(allowPant) || (!topOffered && startedWithPant);
   const startLogoPath = initial.customLogoPath || initial.customLogoUrl || '';
 
-  const [topOn, setTopOn] = useState(() => (topOffered ? (!startedOnPantOnly || !pantOffered) : false));
-  const [pantOn, setPantOn] = useState(() => (pantOffered ? (startedWithPant || !topOffered) : false));
+  const [topOn, setTopOn] = useState(() => {
+    if (!isEditing) return false;
+    return topOffered ? (!startedOnPantOnly || !pantOffered) : false;
+  });
+  const [pantOn, setPantOn] = useState(() => {
+    if (!isEditing) return false;
+    return pantOffered ? (startedWithPant || !topOffered) : false;
+  });
   const [selectedPkg, setSelectedPkg] = useState(() => {
+    if (!isEditing) return '';
     if (initial.packageType === 'full_bundle' || initial.isFullBundle) return 'full_bundle';
     if (startedOnPantOnly && pantOffered) return 'bottom';
     if (startedWithPant && (initial.enableIcon || initial.selectedIconId) && topOffered && pantOffered) return 'full_bundle';
@@ -345,8 +356,9 @@ const EmbroideryStudio = ({
   };
 
   const handleReset = () => {
-    setTopOn(topOffered);
-    setPantOn(!topOffered && pantOffered);
+    setSelectedPkg('');
+    setTopOn(false);
+    setPantOn(false);
     setLine1('');
     setLine2('');
     setPantText('');
@@ -481,7 +493,7 @@ const EmbroideryStudio = ({
               threadName={thread.name}
               icon={previewIcon}
               showNameZone={topOn}
-              showIconZone={topOn && iconStepShown && effectiveIconMode !== 'none'}
+              showIconZone={topOn && iconStepShown}
               title={`Preview of your embroidery on ${garmentName || 'the garment'}`}
             />
           </div>
@@ -614,16 +626,17 @@ const EmbroideryStudio = ({
                   <TextLine
                     id="emb-line1"
                     inputRef={line1Ref}
-                    label="Line 1"
+                    label="Text Line 1"
                     hint={topOn && pantOffered && pantOn ? <span className="font-medium text-emerald-700">*on both top and bottom</span> : 'Your name'}
                     value={line1}
                     max={settings.maxNameLength}
                     placeholder="Dr. Rajesh Kumar"
                     error={errors.line1}
                     onChange={(v) => {
-                      setLine1(v);
+                      const next = capitalizeWordStarts(v);
+                      setLine1(next);
                       if (pantOn && syncPantWithLine1) {
-                        setPantText(v.slice(0, MAX_PANT_TEXT));
+                        setPantText(next.slice(0, MAX_PANT_TEXT));
                         clearError('pant');
                       }
                       setView('top');
@@ -632,13 +645,13 @@ const EmbroideryStudio = ({
                   />
                   <TextLine
                     id="emb-line2"
-                    label="Line 2"
+                    label="Text Line 2"
                     hint={topOn && pantOffered && pantOn ? '*on top only' : 'Optional: department or degree'}
                     value={line2}
                     max={settings.maxDeptLength}
                     placeholder="Dept. of Cardiology"
                     onChange={(v) => {
-                      setLine2(v);
+                      setLine2(capitalizeWordStarts(v));
                       setView('top');
                       clearError('line1');
                     }}
@@ -804,7 +817,7 @@ const EmbroideryStudio = ({
                   placeholder="Dr. Rajesh Kumar"
                   error={errors.pant}
                   onChange={(v) => {
-                    setPantText(v);
+                    setPantText(capitalizeWordStarts(v));
                     setSyncPantWithLine1(false);
                     setView('bottom');
                     clearError('pant');
@@ -813,47 +826,51 @@ const EmbroideryStudio = ({
               </Step>
             )}
 
-            <Step number={nextStep()} title="Lettering style">
-              <div role="radiogroup" aria-label="Lettering style" className="flex gap-2">
-                {FONT_OPTIONS.map((f) => (
-                  <button key={f.id} type="button" role="radio" aria-checked={fontId === f.id} onClick={() => setFontId(f.id)} className={`${choice(fontId === f.id)} flex-col !gap-0 py-2`}>
-                    <span style={{ fontFamily: f.family, fontStyle: f.italic ? 'italic' : 'normal', fontWeight: f.weight }} className="text-base leading-tight">
-                      {f.sample}
-                    </span>
-                    <span className="text-[11px] font-medium opacity-80">{f.name}</span>
-                  </button>
-                ))}
-              </div>
-            </Step>
+            {(topOn || pantOn) && (
+              <>
+                <Step number={nextStep()} title="Lettering style">
+                  <div role="radiogroup" aria-label="Lettering style" className="flex gap-2">
+                    {FONT_OPTIONS.map((f) => (
+                      <button key={f.id} type="button" role="radio" aria-checked={fontId === f.id} onClick={() => setFontId(f.id)} className={`${choice(fontId === f.id)} flex-col !gap-0 py-2`}>
+                        <span style={{ fontFamily: f.family, fontStyle: f.italic ? 'italic' : 'normal', fontWeight: f.weight }} className="text-base leading-tight">
+                          {f.sample}
+                        </span>
+                        <span className="text-[11px] font-medium opacity-80">{f.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </Step>
 
-            <Step number={nextStep()} title="Thread colour" aside={thread.name}>
-              <div role="radiogroup" aria-label="Thread colour" className="flex flex-wrap gap-x-1 gap-y-2">
-                {THREAD_COLORS.map((c) => {
-                  const active = threadId === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      aria-label={c.name}
-                      title={c.name}
-                      onClick={() => setThreadId(c.id)}
-                      className="flex h-12 w-12 items-center justify-center rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A175A]"
-                    >
-                      <span
-                        className={`flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-slate-300 transition-shadow ${
-                          active ? 'shadow-[0_0_0_2px_#fff,0_0_0_4px_#1A175A]' : ''
-                        }`}
-                        style={{ backgroundColor: c.hex }}
-                      >
-                        {active && <Check className={`h-4 w-4 ${isLightHex(c.hex) ? 'text-slate-900' : 'text-white'}`} strokeWidth={3} aria-hidden="true" />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Step>
+                <Step number={nextStep()} title="Thread colour" aside={thread.name}>
+                  <div role="radiogroup" aria-label="Thread colour" className="flex flex-wrap gap-x-1 gap-y-2">
+                    {THREAD_COLORS.map((c) => {
+                      const active = threadId === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          aria-label={c.name}
+                          title={c.name}
+                          onClick={() => setThreadId(c.id)}
+                          className="flex h-12 w-12 items-center justify-center rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A175A]"
+                        >
+                          <span
+                            className={`flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-slate-300 transition-shadow ${
+                              active ? 'shadow-[0_0_0_2px_#fff,0_0_0_4px_#1A175A]' : ''
+                            }`}
+                            style={{ backgroundColor: c.hex }}
+                          >
+                            {active && <Check className={`h-4 w-4 ${isLightHex(c.hex) ? 'text-slate-900' : 'text-white'}`} strokeWidth={3} aria-hidden="true" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Step>
+              </>
+            )}
 
             <p className="flex items-start gap-2 pt-4 text-xs leading-relaxed text-slate-500">
               <Shirt className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />

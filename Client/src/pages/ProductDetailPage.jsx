@@ -166,7 +166,7 @@ const ProductDetailPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { addToCart, addToWishlist, isInWishlist, removeFromWishlist, currentUser, setIsCartOpen } = useCart();
+  const { cartItems, addToCart, addToWishlist, isInWishlist, removeFromWishlist, currentUser, setIsCartOpen } = useCart();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -176,7 +176,6 @@ const ProductDetailPage = () => {
   // Dynamic variant & attribute selection state
   const [selectedAttributes, setSelectedAttributes] = useState({});
   const [selectedVariantId, setSelectedVariantId] = useState(null);
-  const [variantSwitchNotice, setVariantSwitchNotice] = useState('');
 
   // Derived convenience states (kept synced with selectedAttributes for embroidery, cart, etc.)
   const [selectedColor, setSelectedColor] = useState(searchParams.get('color') || '#1A175A');
@@ -319,7 +318,6 @@ const ProductDetailPage = () => {
 
       if (p) {
         setProduct(p);
-        setVariantSwitchNotice('');
 
         const variantList = Array.isArray(p.variants) ? p.variants : [];
         const defs = parseProductVariants(variantList);
@@ -606,18 +604,24 @@ const ProductDetailPage = () => {
     return list[0];
   }, [product?.variants, selectedVariantId]);
 
-  // Synchronize active variant ID to URL (?variant=...) without losing other params
+  // Synchronize active variant ID & color hex to URL (?color=...&variant=...)
   useEffect(() => {
     if (!activeVariant?.id) return;
     const currentVariantParam = searchParams.get('variant');
+    const currentColorParam = searchParams.get('color');
     const nextId = String(activeVariant.id);
-    if (currentVariantParam === nextId && !searchParams.get('variantId')) return;
+    const nextColor = activeVariant.colorHex || '';
+
+    const variantMatches = currentVariantParam === nextId && !searchParams.get('variantId');
+    const colorMatches = !nextColor || currentColorParam === nextColor;
+    if (variantMatches && colorMatches) return;
 
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set('variant', nextId);
+    if (nextColor) nextParams.set('color', nextColor);
     nextParams.delete('variantId');
     setSearchParams(nextParams, { replace: true });
-  }, [activeVariant?.id, searchParams, setSearchParams]);
+  }, [activeVariant?.id, activeVariant?.colorHex, searchParams, setSearchParams]);
 
   const syncConvenienceStates = (selection, prod) => {
     if (!prod) return;
@@ -671,7 +675,7 @@ const ProductDetailPage = () => {
       return;
     }
 
-    const { variant, selection, switchedAttributes } = resolveAttributeSelection(
+    const { variant, selection } = resolveAttributeSelection(
       list,
       selectedAttributes,
       keyLower,
@@ -683,15 +687,6 @@ const ProductDetailPage = () => {
     setSelectedVariantId(variant?.id ?? null);
     syncConvenienceStates(selection, product);
     setActiveImageIndex(0);
-
-    if (switchedAttributes.length > 0) {
-      const summary = switchedAttributes
-        .map((sw) => `${sw.label} automatically changed to ${sw.to}`)
-        .join(', ');
-      setVariantSwitchNotice(`${summary} for ${attrValue}.`);
-    } else {
-      setVariantSwitchNotice('');
-    }
   };
 
   const calculateEmbroideryTotal = () => {
@@ -713,6 +708,25 @@ const ProductDetailPage = () => {
   const checkedLookItems = completeLookProducts.filter(item => Boolean(selectedLookItems[item.id]));
   const checkedLookTotal = checkedLookItems.reduce((sum, item) => sum + Number(item.price || 0), 0);
   const combinedTotal = totalPayable + checkedLookTotal;
+
+  const isCurrentVariantInCart = React.useMemo(() => {
+    if (!product || !Array.isArray(cartItems)) return false;
+    const currentColor = String(selectedColor || selectedAttributes.color || selectedAttributes.colour || 'Default');
+    const currentSize = product?.hasTopBottomSizes
+      ? `Top: ${selectedTopSize} | Bottom: ${selectedBottomSize}`
+      : (selectedSize || selectedAttributes.size || 'Standard');
+    const currentVariantId = activeVariant?.id ?? null;
+
+    return cartItems.some((item) =>
+      String(item.id) === String(product.id) &&
+      (currentVariantId != null || item.variantId != null
+        ? String(item.variantId ?? '') === String(currentVariantId ?? '')
+        : true) &&
+      String(item.color || '') === currentColor &&
+      String(item.size || '') === String(currentSize)
+    );
+  }, [cartItems, product, activeVariant, selectedColor, selectedAttributes, selectedSize, selectedTopSize, selectedBottomSize]);
+  const isInCartDisplay = isAddedRecently || isCurrentVariantInCart;
 
   const buildPurchasePayload = () => {
     const embroideryData = configuredEmbroidery ? {
@@ -1280,8 +1294,11 @@ const ProductDetailPage = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const el = document.getElementById('customer-reviews');
-                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      setActiveTab('reviews');
+                      setTimeout(() => {
+                        const el = document.getElementById('product-deep-dive');
+                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 50);
                     }}
                     className="inline-flex items-center gap-2 bg-blue-50/80 hover:bg-blue-100/70 px-3 py-1 rounded-full border border-blue-200/80 text-xs font-bold text-[#1A175A] transition-colors cursor-pointer"
                   >
@@ -1471,20 +1488,6 @@ const ProductDetailPage = () => {
                       </div>
                     );
                   })}
-
-                  {variantSwitchNotice && (
-                    <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-blue-50/90 border border-blue-200 text-xs font-semibold text-[#1A175A]">
-                      <span>{variantSwitchNotice}</span>
-                      <button
-                        type="button"
-                        onClick={() => setVariantSwitchNotice('')}
-                        aria-label="Dismiss notice"
-                        className="text-[#1A175A]/60 hover:text-[#1A175A] cursor-pointer shrink-0"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
                 </div>
               ) : (
                 /* Graceful Fallback for Products Without Variants */
@@ -1789,16 +1792,16 @@ const ProductDetailPage = () => {
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className={`w-full py-4 px-6 rounded-2xl font-bold text-sm shadow-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                    isAddedRecently
-                      ? 'bg-emerald-700 text-white scale-[0.99]'
-                      : 'bg-[#1A175A] hover:bg-[#141247] text-white hover:scale-[1.01]'
+                  className={`w-full py-4 px-6 rounded-2xl font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    isInCartDisplay
+                      ? 'bg-blue-50 hover:bg-blue-100 text-[#1A175A] border-2 border-[#1A175A]'
+                      : 'bg-[#1A175A] hover:bg-[#141247] text-white shadow-xl hover:scale-[1.01]'
                   }`}
                 >
-                  {isAddedRecently ? (
+                  {isInCartDisplay ? (
                     <>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-                      <span>Added to Hospital Order Cart!</span>
+                      <CheckCircle2 className="w-4 h-4 text-[#1A175A]" />
+                      <span>Added to Cart</span>
                     </>
                   ) : (
                     <>
@@ -1813,7 +1816,7 @@ const ProductDetailPage = () => {
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="w-full py-4 px-6 rounded-2xl bg-white hover:bg-blue-50 text-[#1A175A] border-2 border-[#1A175A] font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="w-full py-4 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition-all hover:scale-[1.01] cursor-pointer"
                 >
                   <span>
                     {checkedLookItems.length > 0 ? `Buy Now • ₹${combinedTotal.toLocaleString()}` : 'Buy Now'}
@@ -1827,7 +1830,7 @@ const ProductDetailPage = () => {
                 <div className="flex flex-col items-center gap-1.5 px-2">
                   <Truck className="w-5 h-5 text-slate-600" strokeWidth={1.6} />
                   <span className="text-[11px] sm:text-xs font-medium text-slate-600 leading-snug">
-                    1-3 Day express shipping
+                    Express shipping
                   </span>
                 </div>
                 <div className="flex flex-col items-center gap-1.5 px-2">
@@ -2022,19 +2025,19 @@ const ProductDetailPage = () => {
           {/* PRODUCT DEEP DIVE: Description, Technicalities & Reviews     */}
           {/* Non-boxy editorial design with fluid horizontal tab bar      */}
           {/* ============================================================ */}
-          <section id="product-deep-dive" className="mt-10 pt-8 border-t border-slate-200">
+          <section id="product-deep-dive" className="mt-10 pt-8 border-t border-slate-200 scroll-mt-24">
             {/* Tab Bar (Clean underlines: Description, Reviews, Hospital Care) */}
-            <div className="flex items-center gap-6 sm:gap-10 border-b border-slate-200 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-5 sm:gap-10 border-b border-slate-200 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => setActiveTab('description')}
-                className={`flex items-center gap-2 pb-3.5 text-xs sm:text-sm font-bold transition-all relative shrink-0 cursor-pointer ${
+                className={`flex items-center gap-2 pb-3.5 text-xs sm:text-sm font-bold transition-all relative shrink-0 whitespace-nowrap cursor-pointer ${
                   activeTab === 'description'
                     ? 'text-[#1A175A]'
                     : 'text-slate-400 hover:text-slate-700'
                 }`}
               >
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4 shrink-0" />
                 <span>Description</span>
                 {activeTab === 'description' && (
                   <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#1A175A]" />
@@ -2043,26 +2046,30 @@ const ProductDetailPage = () => {
 
               <button
                 type="button"
-                onClick={() => {
-                  const el = document.getElementById('customer-reviews');
-                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="flex items-center gap-2 pb-3.5 text-xs sm:text-sm font-bold text-slate-400 hover:text-[#1A175A] transition-all relative shrink-0 cursor-pointer"
+                onClick={() => setActiveTab('reviews')}
+                className={`flex items-center gap-2 pb-3.5 text-xs sm:text-sm font-bold transition-all relative shrink-0 whitespace-nowrap cursor-pointer ${
+                  activeTab === 'reviews'
+                    ? 'text-[#1A175A]'
+                    : 'text-slate-400 hover:text-slate-700'
+                }`}
               >
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
                 <span>Customer Reviews ({displayReviewCount})</span>
+                {activeTab === 'reviews' && (
+                  <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#1A175A]" />
+                )}
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('care')}
-                className={`flex items-center gap-2 pb-3.5 text-xs sm:text-sm font-bold transition-all relative shrink-0 cursor-pointer ${
+                className={`flex items-center gap-2 pb-3.5 text-xs sm:text-sm font-bold transition-all relative shrink-0 whitespace-nowrap cursor-pointer ${
                   activeTab === 'care'
                     ? 'text-[#1A175A]'
                     : 'text-slate-400 hover:text-slate-700'
                 }`}
               >
-                <ShieldCheck className="w-4 h-4" />
+                <ShieldCheck className="w-4 h-4 shrink-0" />
                 <span>Hospital Care</span>
                 {activeTab === 'care' && (
                   <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#1A175A]" />
@@ -2269,7 +2276,298 @@ const ProductDetailPage = () => {
               </div>
             )}
 
-            {/* TAB 2: Hospital Care & Sanitization */}
+            {/* TAB 2: Customer Reviews & Ratings */}
+            {activeTab === 'reviews' && (
+              <div id="customer-reviews" className="pt-6 pb-4 sm:pt-8 sm:pb-6 space-y-6 animate-fade-in w-full">
+                {/* Header Row */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                      Customer Reviews
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowReviewModal(true)}
+                    className="h-10 rounded-full bg-[#1A175A] hover:bg-[#141247] px-5 text-xs font-semibold text-white shadow-sm inline-flex items-center gap-2 transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Write a Review</span>
+                  </button>
+                </div>
+
+                {/* Soft Rating Summary Card (No harsh lines) */}
+                <div className="rounded-2xl bg-slate-50/90 p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                  <div className="flex items-center gap-4 sm:gap-5">
+                    <div className="text-4xl sm:text-5xl font-bold text-[#1A175A] leading-none tabular-nums">
+                      {displayRating}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1 mb-1.5">
+                        {[1, 2, 3, 4, 5].map((st) => (
+                          <Star
+                            key={st}
+                            className={`w-4 h-4 ${
+                              st <= Math.round(Number(displayRating))
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'fill-slate-200 text-slate-200'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        Based on <span className="font-semibold text-slate-900">{displayReviewCount}</span> {displayReviewCount === 1 ? 'review' : 'reviews'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Interactive Rating Breakdown */}
+                  <div className="space-y-1.5 w-full sm:w-64 text-xs">
+                    {ratingBreakdown.map((bar) => (
+                      <button
+                        key={bar.stars}
+                        type="button"
+                        onClick={() => setReviewStarFilter(prev => prev === String(bar.stars) ? 'all' : String(bar.stars))}
+                        className="w-full flex items-center gap-2.5 group cursor-pointer"
+                      >
+                        <span className="w-7 text-left text-slate-600 group-hover:text-[#1A175A] font-semibold shrink-0">
+                          {bar.stars} ★
+                        </span>
+                        <div className="flex-1 h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              reviewStarFilter === String(bar.stars) ? 'bg-[#1A175A]' : 'bg-amber-400'
+                            }`}
+                            style={{ width: `${bar.pct}%` }}
+                          />
+                        </div>
+                        <span className="w-8 text-right text-slate-500 tabular-nums text-[11px] shrink-0">
+                          {bar.pct}%
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Filter Toolbar + Review List */}
+                <div className="space-y-4">
+                  <div ref={reviewToolbarRef} className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {/* Rating Filter Dropdown */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setOpenReviewDropdown(prev => prev === 'rating' ? null : 'rating')}
+                          className="h-10 rounded-full border border-slate-300 hover:border-slate-900 bg-white px-4 text-xs text-slate-900 inline-flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Star className="w-3.5 h-3.5 text-slate-600" />
+                          <span className="uppercase tracking-wider text-slate-400 font-semibold text-[11px] hidden sm:inline">
+                            Rating
+                          </span>
+                          <span className="font-semibold text-slate-900">
+                            {reviewStarFilter === 'all' ? 'All Ratings' : `${reviewStarFilter} ${reviewStarFilter === '1' ? 'Star' : 'Stars'}`}
+                          </span>
+                          <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openReviewDropdown === 'rating' ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        {openReviewDropdown === 'rating' && (
+                          <div className="absolute left-0 mt-2 w-56 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-30">
+                            {[
+                              { value: 'all', label: 'All Ratings' },
+                              { value: '5', label: '5 Stars ★★★★★' },
+                              { value: '4', label: '4 Stars ★★★★☆' },
+                              { value: '3', label: '3 Stars ★★★☆☆' },
+                              { value: '2', label: '2 Stars ★★☆☆☆' },
+                              { value: '1', label: '1 Star ★☆☆☆☆' },
+                            ].map((opt) => {
+                              const active = reviewStarFilter === opt.value;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setReviewStarFilter(opt.value);
+                                    setOpenReviewDropdown(null);
+                                  }}
+                                  className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[#1A175A] font-semibold text-white'
+                                      : 'text-slate-700 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  <span>{opt.label}</span>
+                                  {active && <Check className="w-3.5 h-3.5" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Sort Filter Dropdown */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setOpenReviewDropdown(prev => prev === 'sort' ? null : 'sort')}
+                          className="h-10 rounded-full border border-slate-300 hover:border-slate-900 bg-white px-4 text-xs text-slate-900 inline-flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <ArrowUpDown className="w-3.5 h-3.5 text-slate-600" />
+                          <span className="uppercase tracking-wider text-slate-400 font-semibold text-[11px] hidden sm:inline">
+                            Sort
+                          </span>
+                          <span className="font-semibold text-slate-900">
+                            {reviewSortBy === 'highest'
+                              ? 'Highest Rating'
+                              : reviewSortBy === 'lowest'
+                                ? 'Lowest Rating'
+                                : 'Newest First'}
+                          </span>
+                          <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openReviewDropdown === 'sort' ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        {openReviewDropdown === 'sort' && (
+                          <div className="absolute left-0 mt-2 w-48 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-30">
+                            {[
+                              { value: 'newest', label: 'Newest First' },
+                              { value: 'highest', label: 'Highest Rating' },
+                              { value: 'lowest', label: 'Lowest Rating' },
+                            ].map((opt) => {
+                              const active = reviewSortBy === opt.value;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setReviewSortBy(opt.value);
+                                    setOpenReviewDropdown(null);
+                                  }}
+                                  className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[#1A175A] font-semibold text-white'
+                                      : 'text-slate-700 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  <span>{opt.label}</span>
+                                  {active && <Check className="w-3.5 h-3.5" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Showing count */}
+                    <div className="text-xs text-slate-500">
+                      Showing <span className="font-semibold text-slate-900">{Math.min(visibleReviewCount, filteredReviews.length)}</span> of{' '}
+                      <span className="font-semibold text-slate-900">{filteredReviews.length}</span> reviews
+                    </div>
+                  </div>
+
+                  {/* Review List Container (Line-free soft cards) */}
+                  {filteredReviews.length === 0 ? (
+                    <div className="py-10 rounded-2xl bg-slate-50/70 text-center">
+                      <p className="text-base font-medium text-slate-800">No reviews found</p>
+                      <p className="text-xs text-slate-500 mt-1">No reviews match the selected rating filter.</p>
+                      <button
+                        type="button"
+                        onClick={() => setReviewStarFilter('all')}
+                        className="mt-4 px-4 py-2 rounded-full bg-white shadow-xs hover:shadow-sm text-xs font-semibold text-[#1A175A] transition-all cursor-pointer"
+                      >
+                        Clear Filter
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {filteredReviews.slice(0, visibleReviewCount).map((rev) => {
+                          const revScore = Math.max(1, Math.min(5, Number(rev.rating) || 5));
+                          return (
+                            <article
+                              key={rev.id}
+                              className="rounded-2xl bg-slate-50/80 hover:bg-white hover:shadow-md p-5 sm:p-6 transition-all duration-200 flex flex-col justify-between gap-3.5"
+                            >
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-0.5">
+                                    {[1, 2, 3, 4, 5].map((st) => (
+                                      <Star
+                                        key={st}
+                                        className={`w-3.5 h-3.5 ${
+                                          st <= revScore
+                                            ? 'fill-amber-400 text-amber-400'
+                                            : 'fill-slate-200 text-slate-200'
+                                        }`}
+                                      />
+                                    ))}
+                                  </div>
+                                  <span className="text-xs text-slate-400">{formatReviewDate(rev.createdAt)}</span>
+                                </div>
+
+                                <h5 className="font-semibold text-slate-900 text-sm sm:text-[15px] leading-snug">
+                                  {rev.title}
+                                </h5>
+                                <p className="text-sm text-slate-600 leading-relaxed">
+                                  {rev.comment}
+                                </p>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="text-xs font-semibold text-slate-800 truncate">
+                                    {rev.reviewerName}
+                                  </span>
+                                  {rev.isVerifiedPurchase !== false && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 shrink-0">
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      Verified
+                                    </span>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleHelpful(rev.id)}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer shrink-0 ${
+                                    helpfulClicked[rev.id]
+                                      ? 'bg-[#1A175A] text-white'
+                                      : 'bg-white text-slate-700 hover:bg-slate-100 shadow-2xs'
+                                  }`}
+                                >
+                                  <ThumbsUp className="w-3 h-3" />
+                                  <span>Helpful ({Number(rev.helpfulCount || 0) + (helpfulClicked[rev.id] ? 1 : 0)})</span>
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+
+                      {/* Subtle Bottom Fade Effect while more reviews remain */}
+                      {visibleReviewCount < filteredReviews.length && (
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white via-white/85 to-transparent" />
+                      )}
+                    </div>
+                  )}
+
+                  {/* Read More Button */}
+                  {visibleReviewCount < filteredReviews.length && (
+                    <div className="-mt-4 relative z-10 flex flex-col items-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleReviewCount((prev) => Math.min(filteredReviews.length, prev + REVIEWS_BATCH_SIZE))}
+                        className="px-6 py-2.5 rounded-tl-2xl rounded-br-2xl rounded-tr-sm rounded-bl-sm bg-[#1A175A] hover:bg-[#141247] text-white text-xs font-semibold tracking-wide shadow-md hover:shadow-lg transition-all inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <span>Read More ({filteredReviews.length - visibleReviewCount} remaining)</span>
+                        <ChevronDown className="w-3.5 h-3.5 opacity-85" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: Hospital Care & Sanitization */}
             {activeTab === 'care' && (
               <div className="pt-6 pb-4 sm:pt-8 sm:pb-6 space-y-6 animate-fade-in w-full">
                 <div className="space-y-2">
@@ -2301,304 +2599,11 @@ const ProductDetailPage = () => {
           </section>
 
           {/* ============================================================ */}
-          {/* CUSTOMER REVIEWS & RATINGS SECTION                           */}
-          {/* ============================================================ */}
-          <section id="customer-reviews" className="mt-6 sm:mt-8 pt-6 border-t border-slate-100 scroll-mt-24">
-            <div className="w-full space-y-6">
-              {/* Header Row */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                    Customer Reviews
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowReviewModal(true)}
-                  className="h-10 rounded-full bg-[#1A175A] hover:bg-[#141247] px-5 text-xs font-semibold text-white shadow-sm inline-flex items-center gap-2 transition-all hover:shadow-md cursor-pointer self-start sm:self-auto"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Write a Review</span>
-                </button>
-              </div>
-
-              {/* Soft Rating Summary Card (No harsh lines) */}
-              <div className="rounded-2xl bg-slate-50/90 p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                <div className="flex items-center gap-5">
-                  <div className="text-4xl sm:text-5xl font-bold text-[#1A175A] leading-none tabular-nums">
-                    {displayRating}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1 mb-1.5">
-                      {[1, 2, 3, 4, 5].map((st) => (
-                        <Star
-                          key={st}
-                          className={`w-4 h-4 ${
-                            st <= Math.round(Number(displayRating))
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'fill-slate-200 text-slate-200'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      Based on <span className="font-semibold text-slate-900">{displayReviewCount}</span> {displayReviewCount === 1 ? 'review' : 'reviews'}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Interactive Rating Breakdown */}
-                <div className="space-y-1.5 w-full sm:w-64 text-xs">
-                  {ratingBreakdown.map((bar) => (
-                    <button
-                      key={bar.stars}
-                      type="button"
-                      onClick={() => setReviewStarFilter(prev => prev === String(bar.stars) ? 'all' : String(bar.stars))}
-                      className="w-full flex items-center gap-2.5 group cursor-pointer"
-                    >
-                      <span className="w-7 text-left text-slate-600 group-hover:text-[#1A175A] font-semibold shrink-0">
-                        {bar.stars} ★
-                      </span>
-                      <div className="flex-1 h-2 bg-slate-200/80 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            reviewStarFilter === String(bar.stars) ? 'bg-[#1A175A]' : 'bg-amber-400'
-                          }`}
-                          style={{ width: `${bar.pct}%` }}
-                        />
-                      </div>
-                      <span className="w-8 text-right text-slate-500 tabular-nums text-[11px] shrink-0">
-                        {bar.pct}%
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Filter Toolbar + Review List */}
-              <div className="space-y-4">
-                <div ref={reviewToolbarRef} className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {/* Rating Filter Dropdown */}
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setOpenReviewDropdown(prev => prev === 'rating' ? null : 'rating')}
-                        className="h-10 rounded-full border border-slate-300 hover:border-slate-900 bg-white px-4 text-xs text-slate-900 inline-flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Star className="w-3.5 h-3.5 text-slate-600" />
-                        <span className="uppercase tracking-wider text-slate-400 font-semibold text-[11px] hidden sm:inline">
-                          Rating
-                        </span>
-                        <span className="font-semibold text-slate-900">
-                          {reviewStarFilter === 'all' ? 'All Ratings' : `${reviewStarFilter} ${reviewStarFilter === '1' ? 'Star' : 'Stars'}`}
-                        </span>
-                        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openReviewDropdown === 'rating' ? 'rotate-180' : ''}`} />
-                      </button>
-
-                      {openReviewDropdown === 'rating' && (
-                        <div className="absolute left-0 mt-2 w-56 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-30">
-                          {[
-                            { value: 'all', label: 'All Ratings' },
-                            { value: '5', label: '5 Stars ★★★★★' },
-                            { value: '4', label: '4 Stars ★★★★☆' },
-                            { value: '3', label: '3 Stars ★★★☆☆' },
-                            { value: '2', label: '2 Stars ★★☆☆☆' },
-                            { value: '1', label: '1 Star ★☆☆☆☆' },
-                          ].map((opt) => {
-                            const active = reviewStarFilter === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                onClick={() => {
-                                  setReviewStarFilter(opt.value);
-                                  setOpenReviewDropdown(null);
-                                }}
-                                className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs transition-colors cursor-pointer ${
-                                  active
-                                    ? 'bg-[#1A175A] font-semibold text-white'
-                                    : 'text-slate-700 hover:bg-slate-100'
-                                }`}
-                              >
-                                <span>{opt.label}</span>
-                                {active && <Check className="w-3.5 h-3.5" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Sort Filter Dropdown */}
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setOpenReviewDropdown(prev => prev === 'sort' ? null : 'sort')}
-                        className="h-10 rounded-full border border-slate-300 hover:border-slate-900 bg-white px-4 text-xs text-slate-900 inline-flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <ArrowUpDown className="w-3.5 h-3.5 text-slate-600" />
-                        <span className="uppercase tracking-wider text-slate-400 font-semibold text-[11px] hidden sm:inline">
-                          Sort
-                        </span>
-                        <span className="font-semibold text-slate-900">
-                          {reviewSortBy === 'highest'
-                            ? 'Highest Rating'
-                            : reviewSortBy === 'lowest'
-                              ? 'Lowest Rating'
-                              : 'Newest First'}
-                        </span>
-                        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openReviewDropdown === 'sort' ? 'rotate-180' : ''}`} />
-                      </button>
-
-                      {openReviewDropdown === 'sort' && (
-                        <div className="absolute left-0 mt-2 w-48 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-30">
-                          {[
-                            { value: 'newest', label: 'Newest First' },
-                            { value: 'highest', label: 'Highest Rating' },
-                            { value: 'lowest', label: 'Lowest Rating' },
-                          ].map((opt) => {
-                            const active = reviewSortBy === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                onClick={() => {
-                                  setReviewSortBy(opt.value);
-                                  setOpenReviewDropdown(null);
-                                }}
-                                className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs transition-colors cursor-pointer ${
-                                  active
-                                    ? 'bg-[#1A175A] font-semibold text-white'
-                                    : 'text-slate-700 hover:bg-slate-100'
-                                }`}
-                              >
-                                <span>{opt.label}</span>
-                                {active && <Check className="w-3.5 h-3.5" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Showing count */}
-                  <div className="text-xs text-slate-500">
-                    Showing <span className="font-semibold text-slate-900">{Math.min(visibleReviewCount, filteredReviews.length)}</span> of{' '}
-                    <span className="font-semibold text-slate-900">{filteredReviews.length}</span> reviews
-                  </div>
-                </div>
-
-                {/* Review List Container (Line-free soft cards) */}
-                {filteredReviews.length === 0 ? (
-                  <div className="py-10 rounded-2xl bg-slate-50/70 text-center">
-                    <p className="text-base font-medium text-slate-800">No reviews found</p>
-                    <p className="text-xs text-slate-500 mt-1">No reviews match the selected rating filter.</p>
-                    <button
-                      type="button"
-                      onClick={() => setReviewStarFilter('all')}
-                      className="mt-4 px-4 py-2 rounded-full bg-white shadow-xs hover:shadow-sm text-xs font-semibold text-[#1A175A] transition-all cursor-pointer"
-                    >
-                      Clear Filter
-                    </button>
-                  </div>
-                ) : (
-                  <div className="relative">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {filteredReviews.slice(0, visibleReviewCount).map((rev) => {
-                        const revScore = Math.max(1, Math.min(5, Number(rev.rating) || 5));
-                        return (
-                          <article
-                            key={rev.id}
-                            className="rounded-2xl bg-slate-50/80 hover:bg-white hover:shadow-md p-5 sm:p-6 transition-all duration-200 flex flex-col justify-between gap-3.5"
-                          >
-                            <div className="space-y-2">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-0.5">
-                                  {[1, 2, 3, 4, 5].map((st) => (
-                                    <Star
-                                      key={st}
-                                      className={`w-3.5 h-3.5 ${
-                                        st <= revScore
-                                          ? 'fill-amber-400 text-amber-400'
-                                          : 'fill-slate-200 text-slate-200'
-                                      }`}
-                                    />
-                                  ))}
-                                </div>
-                                <span className="text-xs text-slate-400">{formatReviewDate(rev.createdAt)}</span>
-                              </div>
-
-                              <h5 className="font-semibold text-slate-900 text-sm sm:text-[15px] leading-snug">
-                                {rev.title}
-                              </h5>
-                              <p className="text-sm text-slate-600 leading-relaxed">
-                                {rev.comment}
-                              </p>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-3 pt-1">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-xs font-semibold text-slate-800 truncate">
-                                  {rev.reviewerName}
-                                </span>
-                                {rev.isVerifiedPurchase !== false && (
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 shrink-0">
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    Verified
-                                  </span>
-                                )}
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => handleHelpful(rev.id)}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer shrink-0 ${
-                                  helpfulClicked[rev.id]
-                                    ? 'bg-[#1A175A] text-white'
-                                    : 'bg-white text-slate-700 hover:bg-slate-100 shadow-2xs'
-                                }`}
-                              >
-                                <ThumbsUp className="w-3 h-3" />
-                                <span>Helpful ({Number(rev.helpfulCount || 0) + (helpfulClicked[rev.id] ? 1 : 0)})</span>
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-
-                    {/* Subtle Bottom Fade Effect while more reviews remain */}
-                    {visibleReviewCount < filteredReviews.length && (
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white via-white/85 to-transparent" />
-                    )}
-                  </div>
-                )}
-
-                {/* Read More Button */}
-                {visibleReviewCount < filteredReviews.length && (
-                  <div className="-mt-4 relative z-10 flex flex-col items-center gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setVisibleReviewCount((prev) => Math.min(filteredReviews.length, prev + REVIEWS_BATCH_SIZE))}
-                      className="px-6 py-2.5 rounded-tl-2xl rounded-br-2xl rounded-tr-sm rounded-bl-sm bg-[#1A175A] hover:bg-[#141247] text-white text-xs font-semibold tracking-wide shadow-md hover:shadow-lg transition-all inline-flex items-center gap-2 cursor-pointer"
-                    >
-                      <span>Read More ({filteredReviews.length - visibleReviewCount} remaining)</span>
-                      <ChevronDown className="w-3.5 h-3.5 opacity-85" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* ============================================================ */}
           {/* MATCHING PRODUCTS SECTION                                    */}
           {/* Properly aligned 4-column grid powered by ProductCard        */}
           {/* ============================================================ */}
           {relatedProducts.length > 0 && (
-            <section className="mt-16 pt-14 border-t border-slate-200">
+            <section className="mt-6 sm:mt-8 pt-8 sm:pt-10 border-t border-slate-200">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-widest text-[#1A175A] flex items-center gap-1.5">
@@ -2816,12 +2821,25 @@ const ProductDetailPage = () => {
         <button
           type="button"
           onClick={handleAddToCart}
-          className="flex-1 py-3 px-4 rounded-xl bg-[#1A175A] text-white font-bold text-xs flex items-center justify-center gap-2"
+          className={`flex-1 py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-colors ${
+            isInCartDisplay
+              ? 'bg-blue-50 hover:bg-blue-100 text-[#1A175A] border border-[#1A175A]'
+              : 'bg-[#1A175A] hover:bg-[#141247] text-white'
+          }`}
         >
-          <ShoppingBag className="w-4 h-4 text-blue-200" />
-          <span>
-            Add to Cart{product?.hasTopBottomSizes ? ` • Top: ${selectedTopSize} / Bottom: ${selectedBottomSize}` : selectedSize ? ` • Size ${selectedSize}` : ''}
-          </span>
+          {isInCartDisplay ? (
+            <>
+              <CheckCircle2 className="w-4 h-4 text-[#1A175A]" />
+              <span>Added to Cart</span>
+            </>
+          ) : (
+            <>
+              <ShoppingBag className="w-4 h-4 text-blue-200" />
+              <span>
+                Add to Cart{product?.hasTopBottomSizes ? ` • Top: ${selectedTopSize} / Bottom: ${selectedBottomSize}` : selectedSize ? ` • Size ${selectedSize}` : ''}
+              </span>
+            </>
+          )}
         </button>
       </div>
 

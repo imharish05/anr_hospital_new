@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Logo from './Logo';
+import dashboardAbstractBg from '../assets/dashboard-abstract-bg.jpg';
 import { logout } from '../redux/slices/authSlice';
 import api from '../services/api';
 import { checkPermission, canAccessNav } from '../utils/rbac';
@@ -128,6 +129,7 @@ const ADMIN_SEARCH_ITEMS = [
   { title: 'Bulk & Institutions', group: 'Site Settings', to: '/site-settings?tab=bulk', keywords: 'bulk institutions hospitals colleges labs clinics', path: '/site-settings' },
   { title: 'Contact & Office Details', group: 'Site Settings', to: '/site-settings?tab=contact', keywords: 'contact office address phone email google maps', path: '/site-settings' },
   { title: 'FAQs & Shipping Perks', group: 'Site Settings', to: '/site-settings?tab=faqs', keywords: 'faq frequently asked questions shipping perks home page', path: '/site-settings' },
+  { title: 'Seen in ANR (Clinician Reviews)', group: 'Site Settings', to: '/site-settings?tab=clinician', keywords: 'seen in anr clinician reviews homepage testimonials', path: '/site-settings' },
   // Core Admin Pages
   { title: 'Dashboard', group: 'Overview', to: '/dashboard', keywords: 'dashboard analytics sales overview home', path: '/dashboard' },
   { title: 'All Orders', group: 'Orders', to: '/orders', keywords: 'orders shiprocket tracking invoice shipment', path: '/orders' },
@@ -767,9 +769,15 @@ const AdminLayout = ({ children, title = '' }) => {
       </AnimatePresence>
 
       {/* Main content area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+      <div className="relative flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+        {/* Subtle abstract background behind dashboard content */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-85"
+          style={{ backgroundImage: `url(${dashboardAbstractBg})` }}
+        />
         {/* Glass surface: Admin top navbar */}
-        <header className="glass-nav flex-shrink-0 flex items-center justify-between gap-3 px-4 md:px-6 h-14 z-30">
+        <header className="glass-nav relative flex-shrink-0 flex items-center justify-between gap-3 px-4 md:px-6 h-14 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -966,7 +974,7 @@ const AdminLayout = ({ children, title = '' }) => {
         </header>
 
         {/* Page content — scrollable */}
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6">
+        <main className="relative flex-1 min-h-0 overflow-y-auto p-4 md:p-6">
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}

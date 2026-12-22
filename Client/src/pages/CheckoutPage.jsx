@@ -3,6 +3,7 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Breadcrumbs from '../components/Breadcrumbs';
 import SearchableSelect from '../components/SearchableSelect';
+import abstractBg from '../assets/abstract-bg.jpg';
 import { useCart, formatColorLabel } from '../context/CartContext';
 import { fetchSetting, fetchAvailableCoupons, validateCouponApi, createCheckoutOrder, checkPincodeServiceability, fetchShiprocketPostcodeDetails, fetchProductBySlug, INDIAN_STATES } from '../services/api';
 import { getDistrictsForState } from '../utils/indiaLocations';
@@ -50,7 +51,7 @@ const CheckoutPage = () => {
     }
   }, [isBuyNow]);
 
-  const usingBuyNow = isBuyNow && buyNowItems.length > 0;
+  const usingBuyNow = isBuyNow;
   const cartItems = usingBuyNow ? buyNowItems : contextCartItems;
   const subtotal = usingBuyNow
     ? buyNowItems.reduce((sum, it) => sum + ((Number(it.price) || 0) + (Number(it.embroidery?.price) || 0)) * (Number(it.quantity) || 1), 0)
@@ -683,6 +684,7 @@ const CheckoutPage = () => {
         rememberPendingOrder(null);
         clearCart();
         navigate(`/order-success/${orderId}`, {
+          replace: true,
           state: { order: orderSnapshot },
         });
         return;
@@ -700,6 +702,7 @@ const CheckoutPage = () => {
         rememberPendingOrder(null);
         clearCart();
         navigate(`/order-success/${orderId}`, {
+          replace: true,
           state: { order: { ...orderSnapshot, paymentStatus: 'PAID', status: 'PAID' } },
         });
         return;
@@ -751,7 +754,15 @@ const CheckoutPage = () => {
     <Layout>
       <Breadcrumbs items={[{ label: 'Cart', href: '/cart' }, { label: 'Checkout' }]} />
 
-      <section className="py-6 sm:py-10 bg-[#F8FAFC] min-h-screen font-sans">
+      <section
+        className="py-6 sm:py-10 bg-[#F8FAFC] min-h-screen font-sans"
+        style={{
+          backgroundImage: `linear-gradient(rgba(248, 250, 252, 0.25), rgba(248, 250, 252, 0.25)), url(${abstractBg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
         <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
           {/* Top 2-Step Checkout Header Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-slate-200/80">
@@ -830,7 +841,7 @@ const CheckoutPage = () => {
                           <MapPin className="w-4 h-4 text-[#1A175A]" />
                           <span>Select Delivery Address</span>
                         </p>
-                        <Link to="/account" className="text-xs font-semibold text-[#1A175A] hover:underline">
+                        <Link to="/account?tab=addresses" className="text-xs font-semibold text-[#1A175A] hover:underline">
                           Manage Address Book
                         </Link>
                       </div>

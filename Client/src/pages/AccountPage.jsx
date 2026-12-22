@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Breadcrumbs from '../components/Breadcrumbs';
+import abstractBg from '../assets/abstract-bg.jpg';
 import { useCart } from '../context/CartContext';
 import {
   payForOrder,
@@ -206,7 +207,15 @@ const AccountPage = () => {
     <Layout>
       <Breadcrumbs items={[{ label: 'My Account' }]} />
 
-      <section className="flex-1 py-5 sm:py-6 bg-[#FAF9F6] font-sans">
+      <section
+        className="flex-1 py-5 sm:py-6 bg-[#FAF9F6] font-sans"
+        style={{
+          backgroundImage: `linear-gradient(rgba(250, 249, 246, 0.25), rgba(250, 249, 246, 0.25)), url(${abstractBg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
         <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col lg:flex-row gap-5 items-start">
 

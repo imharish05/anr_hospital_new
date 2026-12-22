@@ -250,6 +250,8 @@ const AdminUsersAdminPage = () => {
   const canManageAdminUsers = checkPermission(loggedAdmin, 'manage_admin_users');
   // The signed-in account: its own status, role and deletion are locked (the API refuses them too)
   const isOwnAccount = (u) => Boolean(u && loggedAdmin && Number(u.id) === Number(loggedAdmin.id));
+  const isProtectedAdmin = (u) =>
+    isOwnAccount(u) || String(u?.email || '').trim().toLowerCase() === 'admin@anrgarments.com';
 
   if (loggedAdmin && !canViewAdminUsers) {
     return (
@@ -276,7 +278,7 @@ const AdminUsersAdminPage = () => {
             }}
             className="bg-[#1a175a] hover:bg-[#120f40] text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow flex items-center gap-2 transition-colors self-start sm:self-auto"
           >
-            <Plus size={16} /> Add Admin User
+            <Plus size={16} />Add User
           </button>
         )}
       </div>
@@ -327,7 +329,7 @@ const AdminUsersAdminPage = () => {
           <table className="w-full text-left text-xs text-neutral-700">
             <thead className="bg-neutral-50 text-[11px] font-bold uppercase text-neutral-500 tracking-wider border-b border-neutral-200">
               <tr>
-                <th className="py-3.5 px-4">Admin User</th>
+                <th className="py-3.5 px-4">Add User</th>
                 <th className="py-3.5 px-4">Email</th>
                 <th className="py-3.5 px-4">Role</th>
                 <th className="py-3.5 px-4 text-center">Status</th>
@@ -399,14 +401,15 @@ const AdminUsersAdminPage = () => {
                           >
                             <Edit3 size={15} />
                           </button>
-                          <button
-                            onClick={() => { setSelectedUser(u); setShowDeleteModal(true); }}
-                            disabled={isOwnAccount(u)}
-                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-red-500"
-                            title={isOwnAccount(u) ? 'You cannot delete your own account' : 'Delete User'}
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {!isProtectedAdmin(u) && (
+                            <button
+                              onClick={() => { setSelectedUser(u); setShowDeleteModal(true); }}
+                              className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                              title="Delete User"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     )}
@@ -437,7 +440,7 @@ const AdminUsersAdminPage = () => {
               className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-neutral-100"
             >
               <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-                <h3 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900">Add Admin User</h3>
+                <h3 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900">Add User</h3>
                 <button onClick={() => setShowAddModal(false)} className="text-neutral-400 hover:text-neutral-600">
                   <X size={18} />
                 </button>
@@ -552,7 +555,7 @@ const AdminUsersAdminPage = () => {
                     {saving ? (
                       <><RefreshCw size={14} className="animate-spin" /> Saving...</>
                     ) : (
-                      'Create Admin User'
+                      'Create User'
                     )}
                   </button>
                 </div>

@@ -1,4 +1,4 @@
-import React, { Component, Suspense, lazy, useEffect } from 'react';
+import React, { Component, Suspense, lazy, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { CartProvider } from './context/CartContext';
@@ -31,8 +31,12 @@ const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 
 const ScrollManager = () => {
   const { pathname, search, hash } = useLocation();
+  const prevPathnameRef = useRef(pathname);
 
   useEffect(() => {
+    const pathnameChanged = prevPathnameRef.current !== pathname;
+    prevPathnameRef.current = pathname;
+
     if (hash) {
       const targetId = hash.slice(1);
       const timer = setTimeout(() => {
@@ -42,6 +46,11 @@ const ScrollManager = () => {
         }
       }, 60);
       return () => clearTimeout(timer);
+    }
+
+    // Do not scroll to top when switching variants/colors (?variant= / ?color=) on a product detail page
+    if (!pathnameChanged && pathname.startsWith('/product/')) {
+      return;
     }
 
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });

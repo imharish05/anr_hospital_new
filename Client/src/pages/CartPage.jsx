@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { sizedImage } from '../services/api';
 import { AnimatedText, ScrollReveal } from '../components/MotionPrimitives';
+import abstractBg from '../assets/abstract-bg.jpg';
 /**
  * R4 Safety: Guards against React 19 "Objects are not valid as a React child"
  * if color is an object with {name, hex, image} or an un-sanitized legacy item.
@@ -75,7 +76,15 @@ const CartPage = () => {
       {/* 1. Breadcrumbs Navigation */}
       <Breadcrumbs items={[{ label: 'Shopping Cart' }]} />
 
-      <section className="relative overflow-hidden py-8 sm:py-12 bg-gradient-to-br from-[#F7F9FF] via-[#F2F6FC] to-[#E8F0FC] min-h-[78vh]">
+      <section
+        className="relative overflow-x-clip py-8 sm:py-12 min-h-[78vh] bg-[#F2F6FC]"
+        style={{
+          backgroundImage: `linear-gradient(rgba(247, 249, 255, 0.30), rgba(232, 240, 252, 0.30)), url(${abstractBg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
         {/* Abstract Background Waves & Radial Glows (zero blur cost) */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div
@@ -308,7 +317,7 @@ const CartPage = () => {
                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#1A175A]/20 bg-white hover:border-[#1A175A] hover:bg-[#1A175A]/5 text-xs font-bold text-[#1A175A] shadow-2xs transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
-                      <span>Add More Garments</span>
+                      <span>Add More</span>
                     </Link>
                     <button
                       type="button"
@@ -322,8 +331,8 @@ const CartPage = () => {
                 </div>
 
                 {/* Right Column (4 cols): Order Summary Card */}
-                <ScrollReveal direction="zoom-in" immediate className="lg:col-span-4 space-y-6">
-                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm sticky top-24 space-y-5">
+                <aside className="lg:col-span-4 lg:sticky lg:top-28 self-start space-y-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
                     {/* Header */}
                     <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                       <h3 className="text-base font-black text-slate-900">
@@ -347,7 +356,7 @@ const CartPage = () => {
                       </div>
 
                       <div className="flex justify-between">
-                        <span>GST (Input Tax Credit Eligible)</span>
+                        <span>GST </span>
                         <span className="font-semibold text-slate-500">Included</span>
                       </div>
 
@@ -404,7 +413,7 @@ const CartPage = () => {
                       </div>
                     </div>
                   </div>
-                </ScrollReveal>
+                </aside>
 
               </div>
             </div>

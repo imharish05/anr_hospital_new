@@ -436,11 +436,17 @@ const getAll = async (req, res) => {
     }
     if (category) {
       if (isNaN(category)) {
-        let found = await Category.findOne({ where: { slug: category, isActive: true } });
+        const normalizedSlug = String(category)
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        const slugCandidates = [...new Set([String(category).trim(), normalizedSlug].filter(Boolean))];
+        let found = await Category.findOne({ where: { slug: { [Op.in]: slugCandidates }, isActive: true } });
         if (found) {
           where.categoryId = found.id;
         } else {
-          found = await SubCategory.findOne({ where: { slug: category, isActive: true } });
+          found = await SubCategory.findOne({ where: { slug: { [Op.in]: slugCandidates }, isActive: true } });
           if (found) {
             where.subCategoryId = found.id;
           } else {
@@ -828,41 +834,72 @@ const update = async (req, res) => {
           for (const dv of deletedVariants) {
             await dv.destroy();
           }
-        } else if (req.body.optionBackfill) {
-          // Backfill new product-level option keys (with admin-chosen defaults) onto existing sibling variants
-          let backfillMap = req.body.optionBackfill;
-          if (typeof backfillMap === 'string') {
-            try { backfillMap = JSON.parse(backfillMap); } catch (e) { backfillMap = null; }
+        } else {
+          // Sync sibling variants with the product's active option schema:
+          // 1) Prune option keys removed/renamed from variantOptions
+          // 2) Backfill any newly added option keys from optionBackfill
+          let allowedOptionKeys = null;
+          if (req.body.variantOptions) {
+            let parsedOpts = req.body.variantOptions;
+            if (typeof parsedOpts === 'string') {
+              try { parsedOpts = JSON.parse(parsedOpts); } catch (e) { parsedOpts = null; }
+            }
+            if (Array.isArray(parsedOpts) && parsedOpts.length > 0) {
+              allowedOptionKeys = new Set(
+                parsedOpts
+                  .map(o => String(o?.name || o?.optionName || '').trim().toLowerCase())
+                  .filter(Boolean)
+              );
+            }
           }
-          if (backfillMap && typeof backfillMap === 'object' && !Array.isArray(backfillMap)) {
-            const backfillEntries = Object.entries(backfillMap)
-              .map(([k, val]) => [String(k || '').trim(), String(val ?? '').trim()])
-              .filter(([k, val]) => k !== '' && val !== '');
 
-            if (backfillEntries.length > 0) {
-              const siblingVariants = oldVariants.filter(ov => !activeVariantIds.has(ov.id));
-              for (const sv of siblingVariants) {
-                let svAttrs = sv.attributes || {};
-                if (typeof svAttrs === 'string') {
-                  try { svAttrs = JSON.parse(svAttrs) || {}; } catch (e) { svAttrs = {}; }
-                }
-                if (!svAttrs || typeof svAttrs !== 'object' || Array.isArray(svAttrs)) svAttrs = {};
+          let backfillEntries = [];
+          if (req.body.optionBackfill) {
+            let backfillMap = req.body.optionBackfill;
+            if (typeof backfillMap === 'string') {
+              try { backfillMap = JSON.parse(backfillMap); } catch (e) { backfillMap = null; }
+            }
+            if (backfillMap && typeof backfillMap === 'object' && !Array.isArray(backfillMap)) {
+              backfillEntries = Object.entries(backfillMap)
+                .map(([k, val]) => [String(k || '').trim(), String(val ?? '').trim()])
+                .filter(([k, val]) => k !== '' && val !== '');
+            }
+          }
 
-                let changed = false;
-                const nextAttrs = { ...svAttrs };
-                for (const [optKey, defaultVal] of backfillEntries) {
-                  const existingKey = Object.keys(nextAttrs).find(
-                    k => k.trim().toLowerCase() === optKey.toLowerCase()
-                  );
-                  const hasNonEmpty = existingKey && String(nextAttrs[existingKey] ?? '').trim() !== '';
-                  if (!hasNonEmpty) {
-                    nextAttrs[existingKey || optKey] = defaultVal;
+          if ((allowedOptionKeys && allowedOptionKeys.size > 0) || backfillEntries.length > 0) {
+            const siblingVariants = oldVariants.filter(ov => !activeVariantIds.has(ov.id));
+            for (const sv of siblingVariants) {
+              let svAttrs = sv.attributes || {};
+              if (typeof svAttrs === 'string') {
+                try { svAttrs = JSON.parse(svAttrs) || {}; } catch (e) { svAttrs = {}; }
+              }
+              if (!svAttrs || typeof svAttrs !== 'object' || Array.isArray(svAttrs)) svAttrs = {};
+
+              let changed = false;
+              const nextAttrs = { ...svAttrs };
+
+              if (allowedOptionKeys && allowedOptionKeys.size > 0) {
+                for (const key of Object.keys(nextAttrs)) {
+                  if (!allowedOptionKeys.has(key.trim().toLowerCase())) {
+                    delete nextAttrs[key];
                     changed = true;
                   }
                 }
-                if (changed) {
-                  await sv.update({ attributes: pickOptionAttributes(nextAttrs) });
+              }
+
+              for (const [optKey, defaultVal] of backfillEntries) {
+                const existingKey = Object.keys(nextAttrs).find(
+                  k => k.trim().toLowerCase() === optKey.toLowerCase()
+                );
+                const hasNonEmpty = existingKey && String(nextAttrs[existingKey] ?? '').trim() !== '';
+                if (!hasNonEmpty) {
+                  nextAttrs[existingKey || optKey] = defaultVal;
+                  changed = true;
                 }
+              }
+
+              if (changed) {
+                await sv.update({ attributes: pickOptionAttributes(nextAttrs) });
               }
             }
           }

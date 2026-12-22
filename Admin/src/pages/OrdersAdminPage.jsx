@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Eye, Printer } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
@@ -58,17 +58,33 @@ const STATUS_LABELS = {
   PAYMENT_RECEIVED_STOCK_FAILED: 'Paid · Stock Failed',
   EXPIRED: 'Expired',
 };
+const STATUS_TEXT_LABELS = {
+  PENDING: 'New Order',
+  PENDING_PAYMENT: 'Pending Payment',
+  PAID: 'New Order',
+  CONFIRMED: 'Confirmed',
+  PROCESSING: 'Packing',
+  SHIPPED: 'Dispatched',
+  OUT_FOR_DELIVERY: 'Out for Delivery',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+  REFUNDED: 'Refunded',
+  PAYMENT_RECEIVED_STOCK_FAILED: 'Stock Failed',
+  EXPIRED: 'Expired',
+};
 const STATUS_COLORS = {
-  PENDING: 'bg-orange-50 text-orange-800 font-medium',
-  PENDING_PAYMENT: 'bg-orange-50 text-orange-800 font-medium border border-orange-200',
-  PAID: 'bg-emerald-50 text-emerald-800 font-medium border border-emerald-200',
-  CONFIRMED: 'bg-blue-50 text-blue-800 font-medium border border-blue-200',
-  PROCESSING: 'bg-orange-50 text-orange-800 font-medium',
-  SHIPPED: 'bg-purple-50 text-purple-800 font-medium',
-  OUT_FOR_DELIVERY: 'bg-sky-50 text-sky-800 font-medium',
-  DELIVERED: 'bg-emerald-50 text-emerald-800 font-medium',
-  CANCELLED: 'bg-red-50 text-red-700 font-medium border border-red-200',
-  REFUNDED: 'bg-gray-100 text-gray-600 font-medium border border-gray-200',
+  PENDING: 'bg-orange-50 text-orange-700 font-semibold border border-orange-200',
+  PENDING_PAYMENT: 'bg-orange-50 text-orange-700 font-semibold border border-orange-200',
+  PAID: 'bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200',
+  CONFIRMED: 'bg-blue-50 text-blue-700 font-semibold border border-blue-200',
+  PROCESSING: 'bg-amber-50 text-amber-700 font-semibold border border-amber-200',
+  SHIPPED: 'bg-purple-50 text-purple-700 font-semibold border border-purple-200',
+  OUT_FOR_DELIVERY: 'bg-sky-50 text-sky-700 font-semibold border border-sky-200',
+  DELIVERED: 'bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200',
+  CANCELLED: 'bg-red-50 text-red-700 font-semibold border border-red-200',
+  REFUNDED: 'bg-gray-100 text-gray-600 font-semibold border border-gray-200',
+  PAYMENT_RECEIVED_STOCK_FAILED: 'bg-red-50 text-red-700 font-semibold border border-red-200',
+  EXPIRED: 'bg-neutral-100 text-neutral-600 font-semibold border border-neutral-200',
 };
 const PAY_COLORS = { PAID: 'bg-green-50 text-green-700', UNPAID: 'bg-orange-50 text-orange-700', REFUNDED: 'bg-gray-100 text-gray-500' };
 
@@ -173,9 +189,7 @@ const OrdersAdminPage = () => {
         ? orders.filter(o => o.status === 'PENDING' || o.status === 'PENDING_PAYMENT' || o.status === 'PAID' || o.status === 'PAYMENT_RECEIVED_STOCK_FAILED') 
         : orders.filter(o => o.status === activeStatus));
 
-  const orderHeaders = ['Order', 'Customer', 'Items', 'Amount', 'Payment'];
-  if (canUpdateOrder) orderHeaders.push('Status');
-  orderHeaders.push('Date', 'Actions');
+  const orderHeaders = ['Order', 'Customer', 'Items', 'Amount', 'Payment', 'Status', 'Date', 'Actions'];
 
   return (
     <AdminLayout title="Orders">
@@ -254,7 +268,13 @@ const OrdersAdminPage = () => {
                 return (
                 <tr key={order.id} className="border-b border-brand-light hover:bg-brand-light/20 transition-colors">
                   <td className="px-4 py-3">
-                    <span className="font-mono text-xs font-semibold text-[#1a175a]">{order.orderNumber}</span>
+                    <Link
+                      to={`/order/${order.id}`}
+                      className="font-mono text-xs font-semibold text-[#1a175a] hover:underline hover:text-blue-700 transition-colors"
+                      title={`View Order ${order.orderNumber}`}
+                    >
+                      {order.orderNumber}
+                    </Link>
                     {order.isFraudFlagged && <AlertTriangle size={12} className="inline ml-1 text-red-500" title="Fraud flagged" />}
                     {isRefundPending(order) && (
                       <span className="block mt-1 text-[10px] bg-red-50 text-red-700 font-bold px-1.5 py-0.5 rounded border border-red-200 w-fit whitespace-nowrap">
@@ -284,27 +304,14 @@ const OrdersAdminPage = () => {
                   </td>
                   <td className="px-4 py-3 font-semibold">{fmt(order.totalAmount)}</td>
                   <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full ${PAY_COLORS[order.paymentStatus] || 'bg-gray-100'}`}>{order.paymentStatus}</span></td>
-                  {canUpdateOrder && (
-                    <td className="px-4 py-3">
-                      <select
-                        value={order.status || ''}
-                        onChange={e => handleStatusUpdate(order.id, e.target.value)}
-                        disabled={statusOptionsFor(order).length === 0}
-                        title={statusOptionsFor(order).length === 0 ? 'This order is closed and its status can no longer change' : undefined}
-                        className={`text-xs px-2 py-1 rounded-full border-0 cursor-pointer focus:outline-none disabled:cursor-not-allowed ${STATUS_COLORS[order.status] || 'bg-gray-100'}`}
-                        id={`status-${order.id}`}
-                        aria-label="Order status"
-                      >
-                        {/* Show the real current status even when it is not one an admin can pick (Paid, Refunded, ...) */}
-                        {!statusOptionsFor(order).includes(order.status) && (
-                          <option value={order.status || ''} disabled>{STATUS_LABELS[order.status] || order.status || 'Unknown'}</option>
-                        )}
-                        {statusOptionsFor(order).map(s => (
-                          <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
-                        ))}
-                      </select>
-                    </td>
-                  )}
+                  <td className="px-4 py-3">
+                    {(() => {
+                      const normalizedStatus = order.status === 'PAID' ? 'PENDING' : order.status;
+                      const label = STATUS_TEXT_LABELS[order.status] || STATUS_LABELS[order.status] || order.status || 'Unknown';
+                      const badgeCls = STATUS_COLORS[normalizedStatus] || 'bg-neutral-100 text-neutral-700 font-semibold border border-neutral-200';
+                      return <span className={`inline-block text-xs px-2.5 py-0.5 rounded-full whitespace-nowrap ${badgeCls}`}>{label}</span>;
+                    })()}
+                  </td>
                   <td className="px-4 py-3 text-brand-grey text-xs">{new Date(order.createdAt).toLocaleDateString('en-IN')}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">

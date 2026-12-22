@@ -157,7 +157,7 @@ export const THREAD_COLORS = [
 ];
 
 export const FONT_OPTIONS = [
-  { id: 'block', name: 'Block', sample: 'DR. NAME', family: '"Inter", "Segoe UI", Arial, sans-serif', weight: 800, uppercase: true, italic: false },
+  { id: 'block', name: 'Block', sample: 'Dr. Name', family: '"Inter", "Segoe UI", Arial, sans-serif', weight: 800, uppercase: false, italic: false },
   { id: 'script', name: 'Script', sample: 'Dr. Name', family: '"Segoe Script", "Brush Script MT", "Snell Roundhand", cursive', weight: 600, uppercase: false, italic: true },
 ];
 
@@ -270,7 +270,11 @@ export const calcEmbroideryPrice = (rawEmbroidery, settings) => {
 };
 
 export const findBuiltInIcon = (id) => BUILT_IN_ICONS.find((icon) => icon.id === id) || null;
-export const findThread = (id) => THREAD_COLORS.find((c) => c.id === id) || null;
+export const findThread = (idOrName) => {
+  if (!idOrName) return null;
+  const key = String(idOrName).trim().toLowerCase();
+  return THREAD_COLORS.find((c) => c.id.toLowerCase() === key || c.name.toLowerCase() === key) || null;
+};
 export const findFont = (id) => FONT_OPTIONS.find((f) => f.id === id) || FONT_OPTIONS[0];
 
 const PLACEMENT_LABELS = {
@@ -297,7 +301,7 @@ export const describeEmbroidery = (rawEmbroidery) => {
   const line1 = String(emb.line1 || emb.doctorName || '').trim();
   const line2 = String(emb.line2 || emb.designation || '').trim();
   const pantText = String(emb.bottomText || '').trim();
-  const thread = findThread(emb.threadColorId);
+  const thread = findThread(emb.threadColorId) || findThread(emb.threadColorName) || findThread(emb.threadColor);
   const threadName = emb.threadColorName || thread?.name || emb.threadColor || '';
   const threadHex = emb.threadColorHex || thread?.hex || '';
   const font = emb.fontName || (emb.fontId ? findFont(emb.fontId).name : '');

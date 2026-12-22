@@ -18,9 +18,11 @@ import {
   Image as ImageIcon,
   Building2,
   HelpCircle,
+  Star,
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import ScrollableTabs from '../components/ScrollableTabs';
+import ClinicianReviewsManager from '../components/ClinicianReviewsManager';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { validateImageFile } from '../utils/fileValidation';
@@ -45,6 +47,7 @@ const TABS = [
   { id: 'bulk', label: 'Bulk & Institutions', icon: Building2 },
   { id: 'contact', label: 'Contact & Office', icon: MapPin },
   { id: 'faqs', label: 'FAQs & Perks', icon: HelpCircle },
+  { id: 'clinician', label: 'Seen in ANR (Reviews)', icon: Star },
 ];
 
 const DEFAULT_SETTINGS = {
@@ -737,7 +740,10 @@ const SiteSettingsAdminPage = () => {
         {/* Navigation Tabs */}
         <ScrollableTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} />
 
-        {/* Content Form */}
+        {activeTab === 'clinician' ? (
+          <ClinicianReviewsManager />
+        ) : (
+        /* Content Form */
         <form onSubmit={handleSave} className="space-y-6">
           <AnimatePresence mode="wait">
             {/* ── TAB 1: HERO & HANG TAGS ────────────────────────────────── */}
@@ -2875,6 +2881,7 @@ const SiteSettingsAdminPage = () => {
             </button>
           </div>
         </form>
+        )}
       </div>
     </AdminLayout>
   );

@@ -413,65 +413,23 @@ const gendersFromText = (text) => {
   return [];
 };
 
-// Most specific source wins: attribute → product name → subcategory → category.
-// A product that names no gender anywhere is worn by everyone.
-const deriveGenders = (attrs, p) => {
-  const sources = [
-    toCleanList(readAttr(attrs, ['gender', 'genders'])).join(' '),
-    p.name,
-    p.subcategory?.name || p.subCategoryName,
-    p.category?.name || p.categoryName,
-  ];
-  for (const source of sources) {
-    const found = gendersFromText(source);
-    if (found.length) return found;
-  }
-  return ['Unisex', 'Women', 'Men'];
+// Strict option-driven filter extraction (no title/category regex guessing)
+const deriveGenders = (attrs) => {
+  const raw = toCleanList(readAttr(attrs, ['gender', 'genders'])).join(' ');
+  return raw ? gendersFromText(raw) : [];
 };
 
-const STYLE_KEYWORDS = [
-  [/\bv[\s-]?neck\b/i, 'V-Neck'],
-  [/\bmandarin\b/i, 'Mandarin Collar'],
-  [/\bcrew\b/i, 'Crew Neck'],
-  [/\bjoggers?\b/i, 'Joggers'],
-  [/\bcargo\b/i, 'Cargo'],
-  [/\blong[\s-]?sleeves?\b/i, 'Long Sleeves'],
-  [/\b(half|short)[\s-]?sleeves?\b/i, 'Short Sleeves'],
-  [/\bfull[\s-]?length\b/i, 'Full Length'],
-  [/\btie[\s-]?back\b/i, 'Tie-Back'],
-  [/\bstrip(e|ed|es)\b/i, 'Striped'],
-  [/\bprint(ed|s)?\b/i, 'Printed'],
-  [/\b(tailored|fitted|slim[\s-]?cut|contoured)\b/i, 'Tailored Fit'],
-  [/\b(two[\s-]?piece|pant\s*(&|and)\s*shirt)\b/i, 'Two-Piece Set'],
-];
+const deriveStyles = (attrs) =>
+  toCleanList(readAttr(attrs, ['style', 'styles', 'fit', 'neck', 'necktype']));
 
-const deriveStyles = (attrs, name) => {
-  const explicit = toCleanList(readAttr(attrs, ['style', 'styles', 'fit', 'neck', 'necktype']));
-  if (explicit.length) return explicit;
-  return STYLE_KEYWORDS.filter(([re]) => re.test(String(name || ''))).map(([, label]) => label);
-};
-
-const deriveFabric = (attrs, p) => {
+const deriveFabric = (attrs) => {
   const explicit = toCleanList(
     readAttr(attrs, ['fabrictechnology', 'fabrictech', 'fabricline', 'fabric', 'material'])
   );
-  if (explicit.length) return explicit[0];
-  const text = [p.name, p.subcategory?.name, p.category?.name].filter(Boolean).join(' ');
-  if (/\becoflex\s*lite\b/i.test(text)) return 'Ecoflex Lite';
-  if (/\becoflex\b/i.test(text)) return 'Ecoflex';
-  if (/\bfleece\b/i.test(text)) return 'Fleece';
-  if (/\bclassic\b/i.test(text)) return 'Classic';
-  return '';
+  return explicit.length ? explicit[0] : '';
 };
 
-const derivePockets = (existing, name) => {
-  if (existing.length) return existing;
-  const str = String(name || '');
-  const numbered = str.match(/\b(\d{1,2})[\s-]?pockets?\b/i);
-  if (numbered) return [`${Number(numbered[1])} Pockets`];
-  if (/\bmulti[\s-]?pockets?\b/i.test(str)) return ['Multi-Pocket'];
-  return [];
-};
+const derivePockets = (existing) => (Array.isArray(existing) ? existing : []);
 
 const normalizeProduct = (p) => {
   if (!p) return null;
@@ -775,12 +733,11 @@ const normalizeProduct = (p) => {
     pockets: extractedPockets,
     // Filter-only label; `pockets` above stays the selectable option list on the product page
     pocketTags: derivePockets(
-      explicitPocketTags.length ? explicitPocketTags : extractedPockets,
-      p.name
+      explicitPocketTags.length ? explicitPocketTags : extractedPockets
     ),
-    genders: deriveGenders(facetAttrs, p),
-    fabric: deriveFabric(facetAttrs, p),
-    styles: deriveStyles(facetAttrs, p.name),
+    genders: deriveGenders(facetAttrs),
+    fabric: deriveFabric(facetAttrs),
+    styles: deriveStyles(facetAttrs),
     collections: toCleanList(readAttr(facetAttrs, ['collection', 'collections'])),
     inStock:
       variants.length > 0

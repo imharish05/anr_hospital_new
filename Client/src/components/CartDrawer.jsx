@@ -82,7 +82,7 @@ const CartDrawer = () => {
     >
       {/* Backdrop with smooth fade */}
       <div
-        className={`fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300 ease-out ${
+        className={`fixed inset-0 bg-black/60 transition-opacity duration-300 ease-out ${
           isCartOpen ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={() => setIsCartOpen(false)}
@@ -115,8 +115,8 @@ const CartDrawer = () => {
             </button>
           </div>
 
-          {/* Items List (Clean Editorial Divider Layout) */}
-          <div className="flex-1 overflow-y-auto px-6 divide-y divide-slate-100">
+          {/* Items List (Separated Cards for Clear Differentiation) */}
+          <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3 bg-slate-50/60">
             {cartItems.length === 0 ? (
               <div className="py-20 text-center space-y-3">
                 <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
@@ -149,11 +149,18 @@ const CartDrawer = () => {
                   ? (item.color.name || item.color.hex)
                   : item.color;
                 const metaParts = [colorText, item.size, item.pocket].filter(Boolean);
+                const hasEmbroidery = Boolean(item.embroidery);
+                const embPricePerUnit = hasEmbroidery ? Number(item.embroidery?.price) || 0 : 0;
+                const lineTotal = (Number(item.price) + embPricePerUnit) * item.quantity;
 
                 return (
                   <div
                     key={`${item.id}-${formatColorLabel(item.color)}-${item.size}-${item.pocket || ''}-${index}`}
-                    className="py-4 space-y-3"
+                    className={`rounded-2xl border p-3.5 space-y-3 transition-all ${
+                      hasEmbroidery
+                        ? 'border-[#1A175A]/30 bg-white shadow-sm ring-1 ring-[#1A175A]/5'
+                        : 'border-slate-200/80 bg-white shadow-2xs'
+                    }`}
                   >
                     <div className="flex gap-3.5">
                       <img
@@ -185,6 +192,11 @@ const CartDrawer = () => {
                               {metaParts.join('  •  ')}
                             </p>
                           )}
+                          {hasEmbroidery && (
+                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#1A175A]/8 px-2 py-0.5 text-[10px] font-bold text-[#1A175A]">
+                              With Custom Embroidery
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between pt-2">
@@ -209,9 +221,16 @@ const CartDrawer = () => {
                             </button>
                           </div>
 
-                          <span className="text-sm font-black text-[#1A175A] tabular-nums">
-                            ₹{(item.price * item.quantity).toLocaleString()}
-                          </span>
+                          <div className="text-right">
+                            <span className="text-sm font-black text-[#1A175A] tabular-nums">
+                              ₹{lineTotal.toLocaleString()}
+                            </span>
+                            {embPricePerUnit > 0 && (
+                              <p className="text-[10px] font-medium text-slate-400 tabular-nums">
+                                incl. ₹{(embPricePerUnit * item.quantity).toLocaleString()} emb.
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

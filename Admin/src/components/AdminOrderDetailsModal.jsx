@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { getImageUrl } from '../utils/imageUrl';
 import OrderEmbroideryDetails from './OrderEmbroideryDetails';
 import OrderShipmentPanel from './OrderShipmentPanel';
+import { describeEmbroidery } from '../utils/embroideryCatalog';
 import { getPlaceholderSvg } from '../utils/placeholder';
 import { printInvoice } from '../utils/invoiceGenerator';
 import { safeBackdropProps } from '../utils/modalBackdrop';
@@ -220,67 +221,79 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
               <Package size={16} className="text-[#1a175a]" />
               Purchased Items ({order.items?.length || 0})
             </h3>
-            <div className="border border-neutral-200 rounded-lg overflow-hidden">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-neutral-50 border-b border-neutral-200 text-[10px] uppercase tracking-wider font-semibold text-neutral-500">
-                    <th className="py-2.5 px-4">Item & Variant Details</th>
-                    <th className="py-2.5 px-4 text-center">Qty</th>
-                    <th className="py-2.5 px-4 text-right">Unit Price</th>
-                    <th className="py-2.5 px-4 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100 text-xs">
-                  {(order.items || []).map((item, idx) => {
-                    const variantObj = parseJsonObj(item.selectedVariant);
-                    // Exclude internal keys that are not human-readable variant attributes
-                    const EXCLUDE_KEYS = new Set(['id', 'sku', 'variantId', 'productId', 'stock', 'price', 'mrp', 'customEmbroidery', 'embroidery']);
-                    const variantEntries = variantObj
-                      ? Object.entries(variantObj).filter(([k, v]) =>
-                          !EXCLUDE_KEYS.has(k) && v !== undefined && v !== null && v !== ''
-                        )
-                      : [];
+            <div className="p-3 sm:p-4 space-y-3 bg-slate-50/60 border border-neutral-200 rounded-xl">
+              {(order.items || []).map((item, idx) => {
+                const variantObj = parseJsonObj(item.selectedVariant);
+                const EXCLUDE_KEYS = new Set(['id', 'sku', 'variantId', 'productId', 'stock', 'price', 'mrp', 'customEmbroidery', 'embroidery']);
+                const variantEntries = variantObj
+                  ? Object.entries(variantObj).filter(([k, v]) =>
+                      !EXCLUDE_KEYS.has(k) && v !== undefined && v !== null && v !== ''
+                    )
+                  : [];
+                const embInfo = describeEmbroidery(item.embroidery || variantObj?.customEmbroidery || variantObj?.embroidery);
+                const hasEmbroidery = Boolean(embInfo);
+                const embTotal = hasEmbroidery && embInfo.price > 0 ? embInfo.price * (Number(item.quantity) || 1) : 0;
 
-                    return (
-                      <tr key={item.id || idx} className="hover:bg-neutral-50/50">
-                        <td className="py-3.5 px-4 align-top">
-                          <div className="flex items-start gap-3.5">
-                            <img
-                              src={getImageUrl(item.productImage || item.image) || getPlaceholderSvg(item.productName || item.name || 'Product')}
-                              alt={item.productName || item.name}
-                              className="w-12 h-14 object-cover rounded border border-neutral-200 flex-shrink-0 mt-0.5"
-                              onError={(e) => { e.target.onerror = null; e.target.src = getPlaceholderSvg(item.productName || item.name || 'Product'); }}
-                            />
-                            <div className="flex-1 min-w-0">
-                              <p className="font-bold text-neutral-900 text-xs">{item.productName || item.name || 'Product'}</p>
-                              {item.sku && <p className="text-[10px] text-neutral-400 font-mono">SKU: {item.sku}</p>}
-                              
-                              {/* Variant Attributes Badges */}
-                              {variantEntries.length > 0 ? (
-                                <div className="flex flex-wrap gap-1.5 mt-1">
-                                  {variantEntries.map(([k, v]) => (
-                                    <span key={k} className="text-[10px] bg-neutral-100 text-neutral-700 px-2 py-0.5 rounded font-medium border border-neutral-200">
-                                      <span className="capitalize text-neutral-400">{k}:</span> {v}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-[10px] text-neutral-400 italic block mt-0.5">Standard Variant</span>
-                              )}
-
-                              {/* Embroidery: text, thread, placement and the icon or logo as a picture */}
-                              <OrderEmbroideryDetails embroidery={item.embroidery} fallback={variantObj} />
+                return (
+                  <div
+                    key={item.id || idx}
+                    className={`rounded-2xl border p-3.5 sm:p-4 space-y-3 transition-all ${
+                      hasEmbroidery
+                        ? 'border-[#1a175a]/30 bg-white shadow-sm ring-1 ring-[#1a175a]/5'
+                        : 'border-neutral-200/80 bg-white shadow-2xs'
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                        <img
+                          src={getImageUrl(item.productImage || item.image) || getPlaceholderSvg(item.productName || item.name || 'Product')}
+                          alt={item.productName || item.name}
+                          className="w-12 h-14 object-cover rounded-xl border border-neutral-200 flex-shrink-0"
+                          onError={(e) => { e.target.onerror = null; e.target.src = getPlaceholderSvg(item.productName || item.name || 'Product'); }}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-neutral-900 text-xs sm:text-sm leading-snug">{item.productName || item.name || 'Product'}</p>
+                          {item.sku && <p className="text-[10px] text-neutral-400 font-mono mt-0.5">SKU: {item.sku}</p>}
+                          {variantEntries.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5 mt-1.5">
+                              {variantEntries.map(([k, v]) => (
+                                <span key={k} className="text-[10px] bg-neutral-100 text-neutral-700 px-2 py-0.5 rounded font-medium border border-neutral-200">
+                                  <span className="capitalize text-neutral-400">{k}:</span> {v}
+                                </span>
+                              ))}
                             </div>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 text-center font-medium text-neutral-700 align-top">× {item.quantity}</td>
-                        <td className="py-3.5 px-4 text-right text-neutral-600 align-top">{fmt(item.unitPrice || item.price, currency)}</td>
-                        <td className="py-3.5 px-4 text-right font-bold text-[#1a175a] align-top">{fmt(item.totalPrice || (item.quantity * (item.unitPrice || item.price)), currency)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          ) : (
+                            <span className="text-[10px] text-neutral-400 italic block mt-0.5">Standard Variant</span>
+                          )}
+                          {hasEmbroidery && (
+                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#1a175a]/8 px-2 py-0.5 text-[10px] font-bold text-[#1a175a]">
+                              With Custom Embroidery
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-neutral-100">
+                        <div className="flex items-center gap-3 whitespace-nowrap">
+                          <span className="text-xs font-medium text-neutral-500 tabular-nums">
+                            Qty <strong className="text-neutral-800">{item.quantity}</strong> × {fmt(item.unitPrice || item.price, currency)}
+                          </span>
+                          <span className="text-base font-black text-[#1a175a] tabular-nums">
+                            {fmt(item.totalPrice || (item.quantity * (item.unitPrice || item.price)), currency)}
+                          </span>
+                        </div>
+                        {embTotal > 0 && (
+                          <p className="text-[11px] font-medium text-neutral-400 tabular-nums">
+                            incl. {fmt(embTotal, currency)} embroidery
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <OrderEmbroideryDetails embroidery={item.embroidery} fallback={variantObj} />
+                  </div>
+                );
+              })}
             </div>
           </div>
 

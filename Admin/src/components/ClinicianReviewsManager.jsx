@@ -4,7 +4,7 @@ import api from '../services/api';
 import toast from 'react-hot-toast';
 import StorefrontLinkInput from './StorefrontLinkInput';
 
-const DEFAULT_REVIEWS = [
+export const DEFAULT_REVIEWS = [
   {
     id: 'anr-static-1',
     rating: 5,
@@ -62,7 +62,7 @@ const DEFAULT_REVIEWS = [
   },
 ];
 
-const DEFAULT_HEADER = {
+export const DEFAULT_HEADER = {
   badge: 'Verified Clinician Feedback',
   title: 'Seen in ANR Hospital Garments',
   subtitle: 'Real feedback from doctors, surgeons, nurses, and healthcare teams wearing ANR clinical uniforms.',

@@ -348,7 +348,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     if (product && Array.isArray(product.variants) && product.variants.length > 0) {
       const defaultVar = product.variants[0];
       const aggregated = new Map();
-      const firstColorHex = defaultVar.colorHex || '#8B0000';
+      const firstColorHex = defaultVar.colorHex || null;
       const rawAttrs = typeof defaultVar.attributes === 'string'
         ? (() => { try { return JSON.parse(defaultVar.attributes) || {}; } catch { return {}; } })()
         : (defaultVar.attributes || {});
@@ -1611,7 +1611,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
                               }`}
                           >
                             {isColor && (
-                              <span className="w-3.5 h-3.5 rounded-full border border-neutral-300 shrink-0 inline-block" style={{ background: (isSelected && row.savedColorHex) || resolveColor(val) }} />
+                              <span className="w-3.5 h-3.5 rounded-full border border-neutral-300 shrink-0 inline-block" style={{ background: resolveColor(val) }} />
                             )}
                             <span>{val}</span>
                           </button>

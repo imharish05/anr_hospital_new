@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, MapPin, CreditCard, Package, Phone, Mail, Copy, Printer, Check, AlertTriangle, RefreshCw
+  ArrowLeft, MapPin, CreditCard, Package, Phone, Mail, Copy, Printer, Check, AlertTriangle, RefreshCw, XCircle, ChevronRight, Truck
 } from 'lucide-react';
 import currencyJs from 'currency.js';
 import toast from 'react-hot-toast';
@@ -10,6 +10,7 @@ import AdminLayout from '../components/AdminLayout';
 import Loader from '../components/Loader';
 import OrderEmbroideryDetails from '../components/OrderEmbroideryDetails';
 import OrderShipmentPanel from '../components/OrderShipmentPanel';
+import { describeEmbroidery } from '../utils/embroideryCatalog';
 import { updateOrderStatus } from '../redux/slices/ordersSlice';
 import { getImageUrl } from '../utils/imageUrl';
 import { getPlaceholderSvg } from '../utils/placeholder';
@@ -55,12 +56,51 @@ const STATUS_COLORS = {
 };
 
 const STEPPER_STAGES = [
-  { key: 'CONFIRMED', label: 'Confirmed', match: ['PAID', 'CONFIRMED'] },
+  { key: 'CONFIRMED', label: 'Confirmed', match: ['CONFIRMED'] },
   { key: 'PROCESSING', label: 'Packing', match: ['PROCESSING'] },
   { key: 'SHIPPED', label: 'Dispatched', match: ['SHIPPED'] },
   { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', match: ['OUT_FOR_DELIVERY'] },
   { key: 'DELIVERED', label: 'Delivered', match: ['DELIVERED'] },
 ];
+
+const getNextStageAction = (status) => {
+  switch (status) {
+    case 'PENDING':
+    case 'PENDING_PAYMENT':
+    case 'PAID':
+      return {
+        nextStatus: 'CONFIRMED',
+        label: 'Confirm Order',
+        cls: 'bg-[#1a175a] hover:bg-[#141247] text-white',
+      };
+    case 'CONFIRMED':
+      return {
+        nextStatus: 'PROCESSING',
+        label: 'Pack Order',
+        cls: 'bg-purple-700 hover:bg-purple-800 text-white',
+      };
+    case 'PROCESSING':
+      return {
+        nextStatus: 'SHIPPED',
+        label: 'Mark Dispatched',
+        cls: 'bg-emerald-700 hover:bg-emerald-800 text-white',
+      };
+    case 'SHIPPED':
+      return {
+        nextStatus: 'OUT_FOR_DELIVERY',
+        label: 'Out for Delivery',
+        cls: 'bg-sky-700 hover:bg-sky-800 text-white',
+      };
+    case 'OUT_FOR_DELIVERY':
+      return {
+        nextStatus: 'DELIVERED',
+        label: 'Delivered',
+        cls: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+      };
+    default:
+      return null;
+  }
+};
 
 const statusOptionsFor = (order) => {
   if (!order) return [];
@@ -242,6 +282,11 @@ const OrderDetailPage = () => {
   const totalUnits = (order.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
   const currentStageIdx = STEPPER_STAGES.findIndex((s) => s.match.includes(order.status));
   const isClosedNegative = ['CANCELLED', 'REFUNDED', 'EXPIRED', 'PAYMENT_RECEIVED_STOCK_FAILED'].includes(order.status);
+  const nextAction = canUpdateOrder && !isClosedNegative ? getNextStageAction(order.status) : null;
+  const canCancelOrder = canUpdateOrder && ['PENDING', 'PENDING_PAYMENT', 'PAID', 'CONFIRMED', 'PROCESSING'].includes(order.status);
+  const showShiprocketPanel =
+    ['PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(order.status) ||
+    Boolean(order.awbCode || order.trackingNumber || order.shiprocketOrderId);
 
   const handlePrintInvoice = () => {
     toast.success(`Opening Tax Invoice for Order ${order.orderNumber}...`);
@@ -278,32 +323,23 @@ const OrderDetailPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {canUpdateOrder && statusOptionsFor(order).length > 0 && (
-              <div className="flex items-center gap-2">
-                <select
-                  value={order.status || ''}
-                  onChange={(e) => handleStatusUpdate(e.target.value)}
-                  disabled={updatingStatus}
-                  aria-label="Update order status"
-                  className="text-xs font-semibold px-3 py-2 rounded-lg border border-neutral-300 bg-white text-brand-text focus:outline-none focus:border-[#1a175a] cursor-pointer disabled:opacity-50"
-                >
-                  {!statusOptionsFor(order).includes(order.status) && (
-                    <option value={order.status || ''} disabled>{STATUS_LABELS[order.status] || order.status || 'Unknown'}</option>
-                  )}
-                  {statusOptionsFor(order).map((s) => (
-                    <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
-                  ))}
-                </select>
-                {updatingStatus && <RefreshCw size={14} className="animate-spin text-[#1a175a]" />}
-              </div>
+            {canCancelOrder && (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => handleStatusUpdate('CANCELLED')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                <XCircle size={14} /> Cancel Order
+              </button>
             )}
-            <button
+            {/* <button
               type="button"
               onClick={handlePrintInvoice}
               className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a175a] hover:bg-[#141247] text-white rounded-lg text-xs font-bold transition-colors shadow-2xs"
             >
               <Printer size={14} /> Print GST Invoice
-            </button>
+            </button> */}
             <button
               type="button"
               onClick={() => navigate('/orders')}
@@ -316,19 +352,31 @@ const OrderDetailPage = () => {
 
         {/* Fulfillment Status Stepper */}
         <section className="bg-white rounded-xl border border-brand-light p-5 shadow-2xs">
-          <div className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div className="flex items-center gap-2.5">
               <Package size={16} className="text-[#1a175a]" />
               <h3 className="text-sm font-semibold text-brand-text">Fulfillment Status</h3>
+              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${STATUS_COLORS[order.status] || 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
+                {STATUS_LABELS[order.status] || order.status}
+              </span>
             </div>
-            <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${STATUS_COLORS[order.status] || 'bg-neutral-100 text-neutral-700 border-neutral-200'}`}>
-              {STATUS_LABELS[order.status] || order.status}
-            </span>
+            {nextAction && (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => handleStatusUpdate(nextAction.nextStatus)}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-colors shadow-2xs cursor-pointer disabled:opacity-50 ${nextAction.cls}`}
+              >
+                {updatingStatus ? <RefreshCw size={13} className="animate-spin" /> : null}
+                <span>{nextAction.label}</span>
+                <ChevronRight size={14} />
+              </button>
+            )}
           </div>
 
           {isClosedNegative ? (
             <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
-              This order is marked as <strong>{STATUS_LABELS[order.status] || order.status}</strong>.
+              This order is marked as <strong>{STATUS_LABELS[order.status] || order.status}</strong>. Fulfillment is closed.
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 relative">
@@ -338,9 +386,9 @@ const OrderDetailPage = () => {
                 className="hidden sm:block absolute top-4 left-[10%] right-[10%] h-[2px] bg-neutral-200 z-0"
               >
                 <div
-                  className="h-full bg-[#1a175a] transition-all duration-300"
+                  className="h-full bg-emerald-600 transition-all duration-300"
                   style={{
-                    width: `${Math.max(0, Math.min(100, (currentStageIdx / Math.max(1, STEPPER_STAGES.length - 1)) * 100))}%`,
+                    width: `${currentStageIdx >= 0 ? Math.max(0, Math.min(100, (currentStageIdx / Math.max(1, STEPPER_STAGES.length - 1)) * 100)) : 0}%`,
                   }}
                 />
               </div>
@@ -348,26 +396,36 @@ const OrderDetailPage = () => {
                 const isDone = currentStageIdx >= idx;
                 const isCurrent = currentStageIdx === idx;
                 const ts = timeline[stage.key] || timeline[stage.key.toLowerCase()];
+                const NodeTag = canUpdateOrder ? 'button' : 'div';
                 return (
-                  <div key={stage.key} className="flex flex-col items-center text-center relative z-10">
+                  <NodeTag
+                    key={stage.key}
+                    {...(canUpdateOrder ? {
+                      type: 'button',
+                      disabled: updatingStatus,
+                      onClick: () => handleStatusUpdate(stage.key),
+                      title: `Click to set status to ${stage.label}`,
+                    } : {})}
+                    className={`flex flex-col items-center text-center relative z-10 ${canUpdateOrder ? 'cursor-pointer group disabled:opacity-60' : ''}`}
+                  >
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-colors ${
                         isDone
-                          ? 'bg-[#1a175a] border-[#1a175a] text-white'
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
                           : isCurrent
                           ? 'bg-white border-[#1a175a] text-[#1a175a]'
-                          : 'bg-white border-neutral-200 text-neutral-400'
+                          : 'bg-white border-neutral-200 text-neutral-400 group-hover:border-[#1a175a]/50'
                       }`}
                     >
                       {isDone ? <Check size={14} /> : idx + 1}
                     </div>
-                    <p className={`mt-2 text-xs font-semibold ${isDone ? 'text-brand-text' : 'text-neutral-400'}`}>
+                    <p className={`mt-2 text-xs font-semibold ${isDone ? 'text-brand-text' : 'text-neutral-400 group-hover:text-neutral-700'}`}>
                       {stage.label}
                     </p>
                     <p className="text-[10px] text-neutral-400 mt-0.5">
                       {ts ? new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (isDone ? 'Completed' : 'Upcoming')}
                     </p>
-                  </div>
+                  </NodeTag>
                 );
               })}
             </div>
@@ -387,60 +445,77 @@ const OrderDetailPage = () => {
                 </h3>
                 <span className="text-xs font-semibold text-brand-grey">{totalUnits} Total Units</span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-neutral-50 border-b border-neutral-200 text-[10px] uppercase tracking-wider font-semibold text-neutral-500">
-                      <th className="py-2.5 px-4">Item &amp; Variant Details</th>
-                      <th className="py-2.5 px-4 text-center">Qty</th>
-                      <th className="py-2.5 px-4 text-right">Unit Price</th>
-                      <th className="py-2.5 px-4 text-right">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-100 text-xs">
-                    {(order.items || []).map((item, idx) => {
-                      const variantObj = parseJsonObj(item.selectedVariant);
-                      const EXCLUDE_KEYS = new Set(['id', 'sku', 'variantId', 'productId', 'stock', 'price', 'mrp', 'customEmbroidery', 'embroidery']);
-                      const variantEntries = variantObj
-                        ? Object.entries(variantObj).filter(([k, v]) => !EXCLUDE_KEYS.has(k) && v !== undefined && v !== null && v !== '')
-                        : [];
+              <div className="p-4 space-y-3 bg-slate-50/60">
+                {(order.items || []).map((item, idx) => {
+                  const variantObj = parseJsonObj(item.selectedVariant);
+                  const EXCLUDE_KEYS = new Set(['id', 'sku', 'variantId', 'productId', 'stock', 'price', 'mrp', 'customEmbroidery', 'embroidery']);
+                  const variantEntries = variantObj
+                    ? Object.entries(variantObj).filter(([k, v]) => !EXCLUDE_KEYS.has(k) && v !== undefined && v !== null && v !== '')
+                    : [];
+                  const embInfo = describeEmbroidery(item.embroidery || variantObj?.customEmbroidery || variantObj?.embroidery);
+                  const hasEmbroidery = Boolean(embInfo);
+                  const embTotal = hasEmbroidery && embInfo.price > 0 ? embInfo.price * (Number(item.quantity) || 1) : 0;
 
-                      return (
-                        <tr key={item.id || idx} className="hover:bg-neutral-50/50">
-                          <td className="py-3.5 px-4 align-top">
-                            <div className="flex items-start gap-3.5">
-                              <img
-                                src={getImageUrl(item.productImage || item.image) || getPlaceholderSvg(item.productName || item.name || 'Product')}
-                                alt={item.productName || item.name}
-                                className="w-12 h-14 object-cover rounded border border-neutral-200 shrink-0 mt-0.5"
-                                onError={(e) => { e.target.onerror = null; e.target.src = getPlaceholderSvg(item.productName || item.name || 'Product'); }}
-                              />
-                              <div className="flex-1 min-w-0">
-                                <p className="font-bold text-neutral-900 text-xs">{item.productName || item.name || 'Product'}</p>
-                                {item.sku && <p className="text-[10px] text-neutral-400 font-mono">SKU: {item.sku}</p>}
-                                {variantEntries.length > 0 ? (
-                                  <div className="flex flex-wrap gap-1.5 mt-1">
-                                    {variantEntries.map(([k, v]) => (
-                                      <span key={k} className="text-[10px] bg-neutral-100 text-neutral-700 px-2 py-0.5 rounded font-medium border border-neutral-200">
-                                        <span className="capitalize text-neutral-400">{k}:</span> {v}
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <span className="text-[10px] text-neutral-400 italic block mt-0.5">Standard Variant</span>
-                                )}
-                                <OrderEmbroideryDetails embroidery={item.embroidery} fallback={variantObj} />
+                  return (
+                    <div
+                      key={item.id || idx}
+                      className={`rounded-2xl border p-4 space-y-3 transition-all ${
+                        hasEmbroidery
+                          ? 'border-[#1a175a]/30 bg-white shadow-sm ring-1 ring-[#1a175a]/5'
+                          : 'border-neutral-200/80 bg-white shadow-2xs'
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5">
+                        <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                          <img
+                            src={getImageUrl(item.productImage || item.image) || getPlaceholderSvg(item.productName || item.name || 'Product')}
+                            alt={item.productName || item.name}
+                            className="w-14 h-16 object-cover rounded-xl border border-neutral-200 shrink-0"
+                            onError={(e) => { e.target.onerror = null; e.target.src = getPlaceholderSvg(item.productName || item.name || 'Product'); }}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-neutral-900 text-sm leading-snug">{item.productName || item.name || 'Product'}</p>
+                            {item.sku && <p className="text-[11px] text-neutral-400 font-mono mt-0.5">SKU: {item.sku}</p>}
+                            {variantEntries.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                {variantEntries.map(([k, v]) => (
+                                  <span key={k} className="text-[11px] bg-neutral-100 text-neutral-700 px-2 py-0.5 rounded font-medium border border-neutral-200">
+                                    <span className="capitalize text-neutral-400">{k}:</span> {v}
+                                  </span>
+                                ))}
                               </div>
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-center font-medium text-neutral-700 align-top">× {item.quantity}</td>
-                          <td className="py-3.5 px-4 text-right text-neutral-600 align-top">{fmt(item.unitPrice || item.price, currency)}</td>
-                          <td className="py-3.5 px-4 text-right font-bold text-[#1a175a] align-top">{fmt(item.totalPrice || (item.quantity * (item.unitPrice || item.price)), currency)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            ) : (
+                              <span className="text-[11px] text-neutral-400 italic block mt-1">Standard Variant</span>
+                            )}
+                            {hasEmbroidery && (
+                              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#1a175a]/8 px-2.5 py-0.5 text-[10px] font-bold text-[#1a175a]">
+                                With Custom Embroidery
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-neutral-100">
+                          <div className="flex items-center gap-3 whitespace-nowrap">
+                            <span className="text-xs font-medium text-neutral-500 tabular-nums">
+                              Qty <strong className="text-neutral-800">{item.quantity}</strong> × {fmt(item.unitPrice || item.price, currency)}
+                            </span>
+                            <span className="text-base font-black text-[#1a175a] tabular-nums">
+                              {fmt(item.totalPrice || (item.quantity * (item.unitPrice || item.price)), currency)}
+                            </span>
+                          </div>
+                          {embTotal > 0 && (
+                            <p className="text-[11px] font-medium text-neutral-400 tabular-nums">
+                              incl. {fmt(embTotal, currency)} embroidery
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <OrderEmbroideryDetails embroidery={item.embroidery} fallback={variantObj} />
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
@@ -465,8 +540,10 @@ const OrderDetailPage = () => {
               </div>
             </section>
 
-            {/* Logistics / Shipment Panel */}
-            <OrderShipmentPanel order={order} onOrderChange={(updated) => setOrder((prev) => ({ ...prev, ...updated }))} />
+            {/* Logistics / Shipment Panel (shown once Packing is reached/completed or shipment exists) */}
+            {showShiprocketPanel && (
+              <OrderShipmentPanel order={order} onOrderChange={(updated) => setOrder((prev) => ({ ...prev, ...updated }))} />
+            )}
           </div>
 
           {/* RIGHT SIDEBAR COLUMN (4/12) */}
@@ -600,14 +677,26 @@ const OrderDetailPage = () => {
           >
             <ArrowLeft size={14} /> Back to Orders
           </button>
-          <div className="flex items-center gap-2.5">
-            <button
+          <div className="flex flex-wrap items-center gap-2.5">
+            {nextAction && (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => handleStatusUpdate(nextAction.nextStatus)}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-colors shadow-2xs cursor-pointer disabled:opacity-50 ${nextAction.cls}`}
+              >
+                {updatingStatus ? <RefreshCw size={13} className="animate-spin" /> : null}
+                <span>{nextAction.label}</span>
+                <ChevronRight size={14} />
+              </button>
+            )}
+            {/* <button
               type="button"
               onClick={handlePrintInvoice}
               className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a175a] hover:bg-[#141247] text-white rounded-lg text-xs font-bold transition-colors shadow-2xs"
             >
               <Printer size={14} /> Print GST Invoice
-            </button>
+            </button> */}
             <button
               type="button"
               onClick={() => navigate('/orders')}

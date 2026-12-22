@@ -421,22 +421,22 @@ const SocialLinksSettingsPanel = () => {
         </div>
       )}
 
-      <div className="flex items-center gap-3 pt-2">
+      <div className="bg-white rounded-2xl border border-brand-light p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 sticky bottom-4 z-10">
+        <div className="text-xs text-brand-grey flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <span>
+            {saved ? 'All changes saved' : 'All changes reflect immediately on the website upon saving.'}
+          </span>
+        </div>
         <button
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a175a] text-white text-xs font-semibold hover:bg-[#282479] disabled:opacity-60 transition-colors"
+          className="btn-primary flex items-center gap-2 px-6 py-2.5 font-semibold text-sm shadow-md disabled:opacity-50"
         >
-          {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+          {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
           {saving ? 'Saving...' : 'Save Social Links'}
         </button>
-        {saved && (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-            <Check size={14} />
-            All changes saved
-          </span>
-        )}
       </div>
 
       {/* Add Social Link Modal */}

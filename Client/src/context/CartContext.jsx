@@ -295,6 +295,7 @@ export const CartProvider = ({ children }) => {
     }
   };
 
+  const cartCount = cartItems.length;
   const totalItems = cartItems.reduce((acc, item) => acc + item.quantity, 0);
   const subtotal = cartItems.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   const wishlistCount = wishlistItems.length;
@@ -308,6 +309,7 @@ export const CartProvider = ({ children }) => {
       updateEmbroidery,
       repriceEmbroidery,
       clearCart,
+      cartCount,
       totalItems,
       subtotal,
       isCartOpen,

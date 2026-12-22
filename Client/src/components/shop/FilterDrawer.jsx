@@ -88,14 +88,14 @@ const FilterDrawer = ({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] transition-opacity duration-300 ease-out motion-reduce:transition-none ${
+        className={`fixed inset-0 bg-slate-950/55 transition-opacity duration-300 ease-out motion-reduce:transition-none ${
           visible ? 'opacity-100' : 'opacity-0'
         }`}
       />
 
       <aside
         aria-label="Filters"
-        className={`fixed inset-y-0 left-0 w-full max-w-[400px] bg-white shadow-2xl border-r border-slate-200 flex flex-col transition-transform duration-300 ease-out will-change-transform motion-reduce:transition-none ${
+        className={`fixed inset-y-0 left-0 w-full max-w-[400px] bg-white shadow-xl border-r border-slate-200 flex flex-col transition-transform duration-300 ease-out motion-reduce:transition-none ${
           visible ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -141,12 +141,12 @@ const FilterDrawer = ({
         </div>
 
         {/* Scrollable Filters Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain scroll-smooth px-5 sm:px-6 py-5">
           {children}
         </div>
 
         {/* Sticky Action Footer */}
-        <div className="px-5 sm:px-6 py-4 border-t border-slate-200 bg-slate-50/95 backdrop-blur-xs flex items-center gap-3">
+        <div className="px-5 sm:px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center gap-3">
           <button
             type="button"
             onClick={onReset}

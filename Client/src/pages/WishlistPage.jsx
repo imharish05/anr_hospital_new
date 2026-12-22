@@ -5,6 +5,7 @@ import { useCart, formatColorLabel } from '../context/CartContext';
 import { Heart, ShoppingBag, Trash2, ArrowRight, Loader2, ChevronRight } from 'lucide-react';
 import ProductImage from '../components/ProductImage';
 import { AnimatedText, ScrollReveal } from '../components/MotionPrimitives';
+import abstractBg from '../assets/abstract-bg.jpg';
 
 const WISHLIST_BATCH_SIZE = 10;
 
@@ -82,7 +83,15 @@ const WishlistPage = () => {
         </div>
       </section>
 
-      <section className="bg-white py-6 sm:py-8 pb-14 sm:pb-20 min-h-[55vh]">
+      <section
+        className="bg-[#F8FAFC] py-6 sm:py-8 pb-14 sm:pb-20 min-h-[55vh]"
+        style={{
+          backgroundImage: `linear-gradient(rgba(248, 250, 252, 0.25), rgba(248, 250, 252, 0.25)), url(${abstractBg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
         <div className="w-full max-w-[1640px] mx-auto px-3 sm:px-6 xl:px-8">
 
           {wishlistItems.length === 0 ? (
@@ -92,7 +101,7 @@ const WishlistPage = () => {
               </div>
               <h3 className="text-lg font-black text-slate-900">Your Wishlist is Empty</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Save your favorite scrub suits, lab coats, and doctor aprons to compare colors and place bulk team orders later.
+               Save your favourite products to your wishlist and shop them later.
               </p>
               <Link
                 to="/products"

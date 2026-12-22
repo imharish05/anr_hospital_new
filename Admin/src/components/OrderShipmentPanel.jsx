@@ -199,6 +199,7 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
   };
 
   const executeCreate = () => {
+    const orderOnly = !shipment?.shiprocketOrderId;
     setConfirmAction(null);
     run('create', async () => {
       const body = {};
@@ -207,10 +208,14 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
       if (Number(pkg.breadth) > 0) body.breadth = Number(pkg.breadth);
       if (Number(pkg.height) > 0) body.height = Number(pkg.height);
       if (selectedCourierId) body.courierId = Number(selectedCourierId) || selectedCourierId;
+      if (orderOnly) body.orderOnly = true;
       const res = await api.post(`/shipping/orders/${orderId}/create`, body);
       applyResult(res.data);
       setWarnings(Array.isArray(res.data?.warnings) ? res.data.warnings : []);
-      toast.success(res.data?.message || 'Shipment created & AWB assigned');
+      toast.success(
+        res.data?.message ||
+          (orderOnly ? 'Order created in Shiprocket' : 'Shipment created & AWB assigned')
+      );
     });
   };
 
@@ -280,13 +285,13 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
 
   const steps = [
     { label: 'Order Created', done: Boolean(shipment?.shiprocketOrderId || hasShipment) },
-    { label: 'Courier & AWB Assigned', done: hasShipment },
+    { label: 'Courier & AWB', done: hasShipment },
     { label: 'Label Generated', done: Boolean(shipment?.labelUrl) },
     { label: 'Live Tracking', done: Boolean(hasShipment && (shipment?.trackingUrl || tracking?.found)) },
   ];
 
   return (
-    <section className="bg-white p-5 rounded-xl border border-neutral-200 shadow-sm space-y-4" aria-label="Shipment" id="order-shipment-panel">
+    <section className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200 shadow-sm space-y-5" aria-label="Shipment" id="order-shipment-panel">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -309,11 +314,11 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
 
       {/* 4-Step Shiprocket Progress */}
       {!loading && !closed && !waitingForPayment && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
           {steps.map((st, idx) => (
             <div
               key={st.label}
-              className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px] font-semibold ${
+              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-semibold ${
                 st.done
                   ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
                   : 'bg-neutral-50 border-neutral-200 text-neutral-500'
@@ -326,7 +331,7 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
               >
                 {st.done ? <Check size={11} /> : idx + 1}
               </span>
-              <span className="truncate">{st.label}</span>
+              <span className="leading-tight">{st.label}</span>
             </div>
           ))}
         </div>
@@ -461,7 +466,7 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
 
               {awbPending && (
                 <p className="p-3 rounded-lg bg-orange-50 border border-orange-200 text-xs text-orange-900">
-                  This order is already in Shiprocket (ID {shipment.shiprocketOrderId}) but no courier AWB is assigned yet. Pick a courier below and click Assign &amp; Create Shipment.
+                  This order is already in Shiprocket (ID {shipment.shiprocketOrderId}) with no courier AWB assigned yet. Pick a courier below and click Ship &amp; Assign.
                 </p>
               )}
 
@@ -657,10 +662,10 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
                         <button type="button" onClick={handleCreate} disabled={Boolean(busy)} className={primaryBtn} id="btn-create-shipment">
                           {busy === 'create' ? <Loader2 size={14} className="animate-spin" /> : <PackageCheck size={14} />}
                           {busy === 'create'
-                            ? 'Booking & Generating Label…'
-                            : awbPending
-                              ? 'Assign Courier & Generate Label'
-                              : 'Create Shipment & Generate Label'}
+                            ? (!shipment?.shiprocketOrderId ? 'Creating Order…' : 'Shipping & Assigning…')
+                            : !shipment?.shiprocketOrderId
+                              ? 'Create Order'
+                              : 'Ship & Assign'}
                         </button>
                       </div>
                     </div>

@@ -28,10 +28,10 @@ const fitSize = (text, maxSize, maxWidth, factor) => {
   return Math.max(9, Math.min(maxSize, maxWidth / (len * factor)));
 };
 
-const StitchedText = ({ x, y, text, font, maxSize, maxWidth, colour, filterId }) => {
+const StitchedText = ({ x, y, text, font, maxSize, maxWidth, colour, filterId, fixedSize = false }) => {
   if (!text) return null;
   const shown = font.uppercase ? text.toUpperCase() : text;
-  const size = fitSize(shown, maxSize, maxWidth, font.uppercase ? 0.7 : 0.52);
+  const size = fixedSize ? maxSize : fitSize(shown, maxSize, maxWidth, font.uppercase ? 0.7 : 0.52);
   return (
     <text
       x={x}
@@ -59,14 +59,14 @@ export const DEFAULT_BOTTOM_MOCKUP_IMAGE = '/uploads/embroidery/scrub-pant-mocku
 // Calibrated 600x600 SVG coordinates for 1:1 close-up ANR chest & pant mockups
 export const EMBROIDERY_ZONES = {
   topIcon: { x: 84, y: 246, w: 108, h: 86, imgX: 96, imgY: 247, imgSize: 84, svgScale: 1.75 },
-  topText: { x: 466, boxX: 376, boxY: 258, boxW: 180, boxH: 62, line1Y: 282, line2Y: 308, singleY: 296, line1Max: 24, line2Max: 15, maxWidth: 172 },
-  pantText: { x: 440, y: 369, boxX: 350, boxY: 330, boxW: 180, boxH: 62, maxSize: 32, maxWidth: 172 },
+  topText: { x: 450, boxX: 360, boxY: 272, boxW: 180, boxH: 62, line1Y: 292, line2Y: 319, singleY: 307, line1Max: 19, line2Max: 19, maxWidth: 172 },
+  pantText: { x: 440, y: 369, boxX: 350, boxY: 330, boxW: 180, boxH: 62, maxSize: 26, maxWidth: 172 },
 };
 
 const Guide = ({ x, y, w, h, label, stroke }) => (
   <g opacity="0.85">
     <rect x={x} y={y} width={w} height={h} rx="8" fill="none" stroke={stroke} strokeWidth="1.5" strokeDasharray="5 5" />
-    <text x={x + w / 2} y={y + h / 2 + 4.5} textAnchor="middle" fontFamily='"Inter", Arial, sans-serif' fontSize="13" fontWeight="600" fill={stroke}>
+    <text x={x + w / 2} y={y + h / 2 + 4.5} textAnchor="middle" fontFamily='"Inter", Arial, sans-serif' fontSize="12" fontWeight="600" fill={stroke}>
       {label}
     </text>
   </g>
@@ -209,6 +209,7 @@ export const GarmentMockup = ({
               maxWidth={EMBROIDERY_ZONES.pantText.maxWidth}
               colour={threadHex}
               filterId={ids.sew}
+              fixedSize
             />
           ) : (
             showGuides && (
@@ -308,6 +309,7 @@ export const GarmentMockup = ({
                 maxWidth={EMBROIDERY_ZONES.topText.maxWidth}
                 colour={threadHex}
                 filterId={ids.sew}
+                fixedSize
               />
               <StitchedText
                 x={EMBROIDERY_ZONES.topText.x}
@@ -318,6 +320,7 @@ export const GarmentMockup = ({
                 maxWidth={EMBROIDERY_ZONES.topText.maxWidth}
                 colour={threadHex}
                 filterId={ids.sew}
+                fixedSize
               />
             </g>
           ) : (
@@ -327,7 +330,7 @@ export const GarmentMockup = ({
                 y={EMBROIDERY_ZONES.topText.boxY}
                 w={EMBROIDERY_ZONES.topText.boxW}
                 h={EMBROIDERY_ZONES.topText.boxH}
-                label="Your name"
+                label="Your text goes here"
                 stroke={guide}
               />
             )

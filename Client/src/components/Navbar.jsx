@@ -35,7 +35,7 @@ const Logo = ({ className = "h-10 sm:h-12 lg:h-14" }) => (
 );
 
 const Navbar = () => {
-  const { totalItems, setIsCartOpen, wishlistCount, currentUser, logoutUser } = useCart();
+  const { cartCount, setIsCartOpen, wishlistCount, currentUser, logoutUser } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
   const { data: storefront } = useStorefrontSetting('storefront');
@@ -598,9 +598,9 @@ const Navbar = () => {
                 >
                   <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
                 </NavbarCircularItem>
-                {totalItems > 0 && (
-                  <span className="pointer-events-none absolute -top-0.5 -right-0.5 z-20 bg-rose-600 text-white text-[9px] sm:text-[10px] font-bold w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center shadow">
-                    {totalItems}
+                {cartCount > 0 && (
+                  <span className="pointer-events-none absolute -top-0.5 -right-0.5 z-20 bg-rose-600 text-white text-[9px] sm:text-[10px] font-bold min-w-3.5 h-3.5 sm:min-w-4 sm:h-4 px-1 rounded-full flex items-center justify-center shadow">
+                    {cartCount}
                   </span>
                 )}
               </div>
@@ -927,9 +927,9 @@ const Navbar = () => {
                   <ShoppingBag className="w-4 h-4 text-emerald-400" />
                   <span>Shopping Cart</span>
                 </div>
-                {totalItems > 0 && (
+                {cartCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
-                    {totalItems}
+                    {cartCount}
                   </span>
                 )}
               </Link>

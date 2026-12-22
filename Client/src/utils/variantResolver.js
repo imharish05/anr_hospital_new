@@ -213,12 +213,33 @@ export const resolveAttributeSelection = (
     };
   }
 
-  // 2. Automatic fallback: first variant in original order matching the newly selected attribute
-  const fallbackMatch = list.find((v) => {
+  // 2. Automatic fallback: pick the variant matching the newly selected attribute
+  //    that preserves the most existing attributes (prioritizing color).
+  const candidates = list.filter((v) => {
     const vMap = getVariantAttributesMap(v);
     const found = vMap.get(keyLower);
     return found && normText(found.value) === normText(changedValue);
   });
+
+  let fallbackMatch = null;
+  if (candidates.length > 0) {
+    let bestScore = -1;
+    for (const v of candidates) {
+      const vMap = getVariantAttributesMap(v);
+      let score = 0;
+      Object.entries(currentSelection).forEach(([k, prevVal]) => {
+        if (k === keyLower || !prevVal) return;
+        const found = vMap.get(k);
+        if (found && normText(found.value) === normText(prevVal)) {
+          score += (k === 'color' || k === 'colour') ? 2 : 1;
+        }
+      });
+      if (score > bestScore) {
+        bestScore = score;
+        fallbackMatch = v;
+      }
+    }
+  }
 
   if (fallbackMatch) {
     const resolvedSelection = selectionFromVariant(fallbackMatch, defs);

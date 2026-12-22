@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Check, ImagePlus, Loader2, RefreshCw, Save, Scissors, Trash2, Upload, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
@@ -332,13 +333,17 @@ const EmbroiderySettingsPanel = () => {
     }
   };
 
-  const deleteIcon = async (icon) => {
-    if (!window.confirm(`Delete the icon "${icon.name}"? Customers will no longer be able to pick it. Orders already placed keep it.`)) return;
+  const [iconPendingDelete, setIconPendingDelete] = useState(null);
+
+  const confirmDeleteIcon = async () => {
+    const icon = iconPendingDelete;
+    if (!icon) return;
     setBusyIcon(icon.id);
     try {
       const res = await api.delete(`/settings/embroidery-icons/${icon.id}`);
       setIcons(res.data.icons || []);
       toast.success(`"${icon.name}" deleted`);
+      setIconPendingDelete(null);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not delete the icon');
     } finally {
@@ -464,23 +469,24 @@ const EmbroiderySettingsPanel = () => {
           </div>
         </fieldset>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-4">
-          <button type="submit" disabled={saving || !dirty} className="btn-primary flex items-center gap-2 px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50">
+        <div className="bg-white rounded-2xl border border-brand-light p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 sticky bottom-4 z-10">
+          <div className="text-xs text-brand-grey flex items-center gap-2">
+            <span className={`h-1.5 w-1.5 rounded-full ${dirty ? 'bg-orange-500' : 'bg-emerald-500'}`} />
+            {dirty ? (
+              <>
+                <span className="font-medium text-orange-700">You have unsaved changes</span>
+                <button type="button" onClick={() => { setForm(savedForm); setTouched(false); }} className="font-semibold text-neutral-600 underline-offset-2 hover:underline">
+                  Discard
+                </button>
+              </>
+            ) : (
+              <span>All changes reflect immediately on the website upon saving.</span>
+            )}
+          </div>
+          <button type="submit" disabled={saving || !dirty} className="btn-primary flex items-center gap-2 px-6 py-2.5 font-semibold text-sm shadow-md disabled:cursor-not-allowed disabled:opacity-50">
             {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
-            {saving ? 'Saving…' : 'Save embroidery settings'}
+            {saving ? 'Saving…' : 'Save Embroidery Settings'}
           </button>
-          {dirty ? (
-            <>
-              <span className="text-sm font-medium text-orange-700">You have unsaved changes</span>
-              <button type="button" onClick={() => { setForm(savedForm); setTouched(false); }} className="text-sm font-semibold text-neutral-600 underline-offset-2 hover:underline">
-                Discard
-              </button>
-            </>
-          ) : (
-            <span className="flex items-center gap-1 text-sm font-medium text-green-700">
-              <Check size={14} /> All changes saved
-            </span>
-          )}
         </div>
       </form>
 
@@ -573,7 +579,7 @@ const EmbroiderySettingsPanel = () => {
                   <button
                     type="button"
                     disabled={busyIcon === icon.id}
-                    onClick={() => deleteIcon(icon)}
+                    onClick={() => setIconPendingDelete(icon)}
                     title="Delete icon"
                     aria-label={`Delete ${icon.name}`}
                     className="absolute top-1.5 right-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-500 shadow-2xs transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 cursor-pointer"
@@ -648,6 +654,47 @@ const EmbroiderySettingsPanel = () => {
           )}
         </div>
       </section>
+
+      {/* DELETE ICON CONFIRMATION MODAL */}
+      <AnimatePresence>
+        {iconPendingDelete && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-neutral-100"
+            >
+              <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <Trash2 size={24} />
+              </div>
+              <h3 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900">Delete Icon?</h3>
+              <p className="text-xs text-neutral-500 mt-2">
+                Delete the icon <strong>"{iconPendingDelete.name}"</strong>? Customers will no longer be able to pick it. Orders already placed keep it.
+              </p>
+
+              <div className="mt-6 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  disabled={busyIcon === iconPendingDelete.id}
+                  onClick={() => setIconPendingDelete(null)}
+                  className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 rounded-xl disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busyIcon === iconPendingDelete.id}
+                  onClick={confirmDeleteIcon}
+                  className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow disabled:opacity-50"
+                >
+                  {busyIcon === iconPendingDelete.id ? 'Deleting...' : 'Confirm Delete'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

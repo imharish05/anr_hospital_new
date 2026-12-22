@@ -45,8 +45,18 @@ const highlightsOf = (p, embroideryGloballyEnabled = true) => {
   if (Number(p.discountPercent) > 0) out.push('On Sale');
   if (p.inStock) out.push('In Stock');
   if (embroideryGloballyEnabled) {
-    const emb = p.raw?.isEmbroideryAvailable;
-    if (emb === true || emb === 1 || emb === 'true') out.push('Embroidery Available');
+    const emb = p.raw?.isEmbroideryAvailable ?? p.isEmbroideryAvailable;
+    const productAllowed = emb === true || emb === 1 || emb === 'true';
+    if (productAllowed) {
+      const variants = Array.isArray(p.variants) ? p.variants : [];
+      const hasVariantEmbroidery = variants.length > 0
+        ? variants.some((v) => {
+            const cfg = v?.customEmbroidery;
+            return Boolean(cfg?.enabled && (cfg?.top?.enabled || cfg?.bottom?.enabled));
+          })
+        : true;
+      if (hasVariantEmbroidery) out.push('Embroidery Available');
+    }
   }
   return out;
 };
@@ -63,7 +73,7 @@ const FACETS = [
   { key: 'fabric', label: 'Fabric Technology', get: (p) => [p.fabric] },
   { key: 'style', label: 'Style', get: (p) => p.styles },
   { key: 'color', label: 'Colour', get: (p) => (p.colors || []).map((c) => normalizeColorOption(c)?.name) },
-  { key: 'size', label: 'Size', order: SIZE_ORDER, get: (p) => p.sizes },
+  { key: 'size', label: 'Size', order: SIZE_ORDER, get: (p) => [...(p.sizes || []), ...(p.topSizes || []), ...(p.bottomSizes || [])] },
   { key: 'pockets', label: 'Pockets', numeric: true, get: (p) => p.pocketTags },
   { key: 'collection', label: 'Collection', get: (p) => p.collections },
   { key: 'highlight', label: 'Offers & Availability', order: HIGHLIGHTS, get: (p) => highlightsOf(p) },
@@ -483,28 +493,34 @@ const ProductsPage = () => {
         }
       }
 
-      // If "In Stock" is active alongside color/size filters, verify at least one matching variant has stock > 0
+      // Variant-level cross-filtering: when any variant-specific filter is active,
+      // ensure at least one variant satisfies all active variant criteria together.
       const activeHighlights = skipKey === 'highlight' ? [] : selected.highlight || [];
       const wantsInStock = activeHighlights.some((h) => lower(h) === 'in stock');
+      const wantsEmbroidery = activeHighlights.some((h) => lower(h) === 'embroidery available');
       const activeColors = skipKey === 'color' ? [] : selected.color || [];
       const activeSizes = skipKey === 'size' ? [] : selected.size || [];
-      if (wantsInStock && (activeColors.length > 0 || activeSizes.length > 0) && Array.isArray(item.p.variants) && item.p.variants.length > 0) {
-        const hasMatchingInStockVariant = item.p.variants.some((v) => {
-          if (Number(v?.stock) <= 0) return false;
+      const hasVariantCriteria = wantsInStock || wantsEmbroidery || activeColors.length > 0 || activeSizes.length > 0;
+      if (hasVariantCriteria && Array.isArray(item.p.variants) && item.p.variants.length > 0) {
+        const hasMatchingVariant = item.p.variants.some((v) => {
+          if (wantsInStock && Number(v?.stock) <= 0) return false;
+          if (wantsEmbroidery) {
+            const cfg = v?.customEmbroidery;
+            if (!cfg?.enabled || (!cfg?.top?.enabled && !cfg?.bottom?.enabled)) return false;
+          }
           const attrs = v?.attributes && typeof v.attributes === 'object' ? v.attributes : {};
           if (activeColors.length > 0) {
             const rawColor = attrs.Color || attrs.color || v?.color;
             const normColor = normalizeColorOption(rawColor);
-            if (normColor) {
-              const vName = lower(normColor.name);
-              const vHex = lower(normColor.hex);
-              const colorHit = activeColors.some((raw) => {
-                const w = lower(raw);
-                if (knownColors.has(w)) return vName === w;
-                return vName.includes(w) || vHex === w;
-              });
-              if (!colorHit) return false;
-            }
+            if (!normColor) return false;
+            const vName = lower(normColor.name);
+            const vHex = lower(normColor.hex);
+            const colorHit = activeColors.some((raw) => {
+              const w = lower(raw);
+              if (knownColors.has(w)) return vName === w;
+              return vName.includes(w) || vHex === w;
+            });
+            if (!colorHit) return false;
           }
           if (activeSizes.length > 0) {
             const vSizes = [
@@ -516,13 +532,13 @@ const ProductsPage = () => {
             ]
               .filter(Boolean)
               .map(lower);
-            if (vSizes.length > 0 && !activeSizes.some((s) => vSizes.includes(lower(s)))) {
+            if (!activeSizes.some((s) => vSizes.includes(lower(s)))) {
               return false;
             }
           }
           return true;
         });
-        if (!hasMatchingInStockVariant) return false;
+        if (!hasMatchingVariant) return false;
       }
 
       return true;
@@ -582,9 +598,9 @@ const ProductsPage = () => {
     return out;
   }, [indexed, enabledFacets, passes, categoriesTree, activeCategoryObj]);
 
-  // A group with a single option cannot narrow anything, so it stays hidden
+  // Show every filter group that has at least 1 option (or an active selection)
   const visibleFacets = enabledFacets.filter(
-    (f) => (facetOptions[f.key] || []).length >= 2 || selected[f.key].length > 0
+    (f) => (facetOptions[f.key] || []).length >= 1 || selected[f.key].length > 0
   );
 
   const filteredProducts = useMemo(() => {
@@ -1057,7 +1073,7 @@ const ProductsPage = () => {
                   staggerChildren
                   staggerMs={32}
                   immediate
-                  triggerKey={`${categorySlug || 'all'}-${subCategorySlug || ''}-${selected.gender || ''}-${selectedSort}-${visibleProducts.length}`}
+                  triggerKey={`${categorySlug || 'all'}-${subCategorySlug || ''}-${paramsKey}-${visibleProducts.length}`}
                   className={`grid ${gridCols} ${gridGap}`}
                 >
                   {visibleProducts.map((product) => (

@@ -15,6 +15,13 @@
   }
 }
 
+@layer utilities {
+  .overflow-y-auto,
+  .overflow-auto {
+    scroll-behavior: smooth;
+  }
+}
+
 /* Custom marquee animations */
 @keyframes marquee {
   0% { transform: translateX(0%); }
@@ -267,6 +274,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html,
+  .overflow-y-auto,
+  .overflow-auto {
+    scroll-behavior: auto !important;
+  }
   .brisko-reveal-pending,
   .brisko-text-pending .brisko-ch {
     opacity: 1 !important;

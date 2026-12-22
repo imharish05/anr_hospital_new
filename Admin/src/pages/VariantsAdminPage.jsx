@@ -54,11 +54,24 @@ const VARIANT_PRESET_VALUES = {
  * - Preset chips with visual color swatches
  * - Custom typed value chip with color swatch dot
  */
-const VariantAttributeChips = ({ label, value, onChange, colorHex, suggestions = [] }) => {
+const VariantAttributeChips = ({
+  label,
+  value,
+  onChange,
+  colorHex,
+  suggestions = [],
+  existingValues = [],
+  existingColorHexMap = {},
+}) => {
   const [showInput, setShowInput] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [colorPickerHex, setColorPickerHex] = useState(colorHex || '#e53e3e');
   const isColor = label.toLowerCase() === 'color';
+
+  const existingSet = useMemo(
+    () => new Set((existingValues || []).map(v => String(v).trim().toLowerCase()).filter(Boolean)),
+    [existingValues]
+  );
 
   // Resolve presets — case-insensitive + handle plural labels & partial matches
   const presets = useMemo(() => {
@@ -80,12 +93,22 @@ const VariantAttributeChips = ({ label, value, onChange, colorHex, suggestions =
     }
 
     const slicedGlobal = globalPresets.slice(0, 8);
-    return [...new Set([...slicedGlobal, ...suggestions.filter(s => !slicedGlobal.includes(s))])];
-  }, [label, suggestions]);
+    // Put already-used values for this product first (or merged cleanly without duplicates)
+    const merged = [...existingValues, ...suggestions, ...slicedGlobal];
+    const seen = new Set();
+    return merged.filter(item => {
+      const norm = String(item || '').trim().toLowerCase();
+      if (!norm || seen.has(norm)) return false;
+      seen.add(norm);
+      return true;
+    });
+  }, [label, suggestions, existingValues]);
 
   const toggleValue = (v) => {
     // clicking the same value deselects it; clicking another selects it
-    onChange(value === v ? '' : v);
+    const nextVal = value === v ? '' : v;
+    const savedHex = isColor ? (existingColorHexMap[String(v).trim().toLowerCase()] || null) : null;
+    onChange(nextVal, nextVal ? savedHex : null);
     setShowInput(false);
     setCustomInput('');
   };
@@ -162,24 +185,32 @@ const VariantAttributeChips = ({ label, value, onChange, colorHex, suggestions =
         {/* Preset chips */}
         {presets.map(chip => {
           const isSelected = value === chip;
+          const isAlreadyAdded = existingSet.has(String(chip).trim().toLowerCase());
+          const savedHex = isColor ? existingColorHexMap[String(chip).trim().toLowerCase()] : null;
           return (
             <button
               key={chip}
               type="button"
               onClick={() => toggleValue(chip)}
+              title={isAlreadyAdded ? `Already used in this product's variants` : undefined}
               className={`text-xs font-medium px-3.5 py-1.5 rounded-full border transition-all cursor-pointer flex items-center gap-1.5 ${
                 isSelected
                   ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-950 font-bold shadow-sm'
-                  : 'border-neutral-200 bg-white hover:bg-neutral-100 text-neutral-700'
+                  : isAlreadyAdded
+                    ? 'border-[#1a175a]/35 bg-[#1a175a]/[0.05] hover:bg-[#1a175a]/[0.1] text-[#1a175a] font-semibold'
+                    : 'border-neutral-200 bg-white hover:bg-neutral-100 text-neutral-700'
               }`}
             >
               {isColor && (
                 <span
                   className="w-3.5 h-3.5 rounded-full border border-neutral-300 shadow-sm flex-shrink-0 inline-block"
-                  style={{ background: (isSelected && colorHex) || resolveColor(chip) }}
+                  style={{ background: (isSelected && colorHex) || savedHex || resolveColor(chip) }}
                 />
               )}
               <span>{chip}</span>
+              {isAlreadyAdded && !isSelected && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#1a175a]/60 shrink-0" />
+              )}
             </button>
           );
         })}
@@ -248,6 +279,18 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
   const [mainImagePreview, setMainImagePreview] = useState(variant?.image || '');
   const [customEmbroidery, setCustomEmbroidery] = useState(() => createInitialEmbroideryState(variant?.customEmbroidery || null));
   const [isDraggingMain, setIsDraggingMain] = useState(false);
+  const [productDropdownOpen, setProductDropdownOpen] = useState(false);
+  const productDropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (productDropdownRef.current && !productDropdownRef.current.contains(e.target)) {
+        setProductDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
 
 
@@ -268,9 +311,40 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
     return rawImgs.filter(img => img && img !== mainImg).slice(0, 5);
   });
   const [newImageFiles, setNewImageFiles] = useState([]);
+  const [draggedGalleryItem, setDraggedGalleryItem] = useState(null);
+  const [dragOverGalleryItem, setDragOverGalleryItem] = useState(null);
+
+  const reorderGalleryList = (list, fromIdx, toIdx) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= list.length || toIdx >= list.length) {
+      return list;
+    }
+    const next = [...list];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    return next;
+  };
 
   // Selected Product details
   const selectedProduct = products.find(p => Number(p.id) === Number(selectedProductId));
+
+  // Always use the latest variants list for the selected product (falls back to selectedProduct.variants)
+  const productVariants = useMemo(() => {
+    const fromAll = (variants || []).filter(v => Number(v.productId) === Number(selectedProductId));
+    return fromAll.length > 0 ? fromAll : (selectedProduct?.variants || []);
+  }, [variants, selectedProduct, selectedProductId]);
+
+  const existingColorHexMap = useMemo(() => {
+    const map = {};
+    productVariants.forEach(v => {
+      const attrs = readAttributes(v.attributes);
+      const colorEntry = Object.entries(attrs).find(([k]) => k.toLowerCase() === 'color');
+      const colName = colorEntry?.[1] ? String(colorEntry[1]).trim().toLowerCase() : '';
+      if (colName && v.colorHex && !map[colName]) {
+        map[colName] = v.colorHex;
+      }
+    });
+    return map;
+  }, [productVariants]);
 
   // Option keys = every option the product's existing variants use (Size, Color...).
   // Only a product with no variants yet falls back to its own attributes, and there
@@ -279,7 +353,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
     if (!selectedProduct) return [];
 
     const fromVariants = [];
-    (selectedProduct.variants || []).forEach(v => {
+    productVariants.forEach(v => {
       Object.entries(readAttributes(v.attributes)).forEach(([k, val]) => {
         const key = String(k).trim();
         if (isOptionKey(key, val) && !fromVariants.includes(key)) fromVariants.push(key);
@@ -293,7 +367,20 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
     return Object.entries(readAttributes(selectedProduct.attributes))
       .filter(([k, val]) => isOptionKey(k, val))
       .map(([k]) => k.trim());
-  }, [selectedProduct]);
+  }, [selectedProduct, productVariants]);
+
+  // Values already used in this product's existing variants for a given option key
+  const getVariantOnlyValues = (key) => {
+    const valuesSet = new Set();
+    productVariants.forEach(v => {
+      const attrs = readAttributes(v.attributes);
+      const matched = Object.entries(attrs).find(([k]) => k.toLowerCase() === key.toLowerCase());
+      if (matched && matched[1]) {
+        valuesSet.add(String(matched[1]).trim());
+      }
+    });
+    return Array.from(valuesSet);
+  };
 
   // Get existing / defined option values for each option key (from Section 4 or existing variants)
   const getExistingValues = (key) => {
@@ -318,13 +405,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
       }
     }
 
-    if (selectedProduct.variants) {
-      selectedProduct.variants.forEach(v => {
-        if (v.attributes && v.attributes[key]) {
-          valuesSet.add(v.attributes[key]);
-        }
-      });
-    }
+    getVariantOnlyValues(key).forEach(v => valuesSet.add(v));
     return Array.from(valuesSet);
   };
 
@@ -554,18 +635,54 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
                   {variant.product?.name}
                 </div>
               ) : (
-                <select
-                  id="var-product"
-                  value={selectedProductId}
-                  onChange={e => setSelectedProductId(e.target.value)}
-                  required
-                  className="w-full border border-brand-light bg-white px-3 py-2 text-sm focus:outline-none focus:border-[#1a175a] transition-colors rounded-md"
-                >
-                  <option value="">Select Product</option>
-                  {products.map(p => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
+                <div ref={productDropdownRef} className="relative">
+                  <button
+                    id="var-product"
+                    type="button"
+                    onClick={() => setProductDropdownOpen(prev => !prev)}
+                    className="w-full border border-brand-light bg-white px-3 py-2 text-sm text-left flex items-center justify-between gap-2 focus:outline-none focus:border-[#1a175a] transition-colors rounded-md cursor-pointer"
+                  >
+                    <span className={`truncate ${selectedProduct ? 'text-neutral-900 font-medium' : 'text-neutral-400'}`}>
+                      {selectedProduct ? selectedProduct.name : 'Select Product'}
+                    </span>
+                    <ChevronDown size={15} className={`text-neutral-400 shrink-0 transition-transform ${productDropdownOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {productDropdownOpen && (
+                    <div className="absolute left-0 right-0 mt-1 bg-white border border-neutral-200 rounded-lg shadow-xl z-40 max-h-56 overflow-y-auto py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedProductId('');
+                          setProductDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer ${
+                          !selectedProductId ? 'bg-[#1a175a] text-white font-semibold' : 'text-neutral-500 hover:bg-neutral-100'
+                        }`}
+                      >
+                        Select Product
+                      </button>
+                      {products.map(p => {
+                        const active = Number(selectedProductId) === Number(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedProductId(String(p.id));
+                              setProductDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${
+                              active ? 'bg-[#1a175a] text-white font-semibold' : 'text-neutral-800 hover:bg-neutral-100'
+                            }`}
+                          >
+                            {p.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
@@ -579,11 +696,11 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
                     <p className="text-[11px] text-neutral-500 mt-0.5">Select pre-determined options or type custom specs.</p>
                   </div>
                   {/* Copy icon — always visible if product has at least 1 existing variant */}
-                  {selectedProduct?.variants?.length > 0 && (() => {
+                  {productVariants.length > 0 && (() => {
                     // find the first existing variant (exclude current edit variant)
                     const sourceVariant = isEdit
-                      ? (selectedProduct.variants.find(v => Number(v.id) !== Number(variant?.id)) || selectedProduct.variants[0])
-                      : selectedProduct.variants[0];
+                      ? (productVariants.find(v => Number(v.id) !== Number(variant?.id)) || productVariants[0])
+                      : productVariants[0];
                     if (!sourceVariant?.attributes) return null;
                     return (
                       <button
@@ -613,7 +730,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
                     {optionKeys.map(key => {
                       return (
                         <VariantAttributeChips
-                          key={key}
+                          key={`${selectedProductId}-${key}`}
                           label={key}
                           value={attributes[key] || ''}
                           colorHex={key.toLowerCase() === 'color' ? colorHex : null}
@@ -622,6 +739,8 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
                             if (key.toLowerCase() === 'color') setColorHex(hex || '');
                           }}
                           suggestions={getExistingValues(key)}
+                          existingValues={getVariantOnlyValues(key)}
+                          existingColorHexMap={existingColorHexMap}
                         />
                       );
                     })}
@@ -810,35 +929,132 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
             {/* Variant Gallery (Up to 5 Images) */}
             <div className="pt-2 border-t border-neutral-200 space-y-2">
               <div className="flex justify-between items-center">
-                <label className="block text-xs font-bold text-neutral-800">Variant Gallery (Max 5 Images)</label>
+                <div className="flex items-center gap-2">
+                  <label className="block text-xs font-bold text-neutral-800">Variant Gallery (Max 5 Images)</label>
+                  <span className="text-[11px] text-neutral-400 font-normal">Drag to reorder</span>
+                </div>
                 <span className="text-xs font-mono font-semibold text-[#1a175a] bg-[#1a175a]/10 px-2 py-0.5 rounded">
                   {existingImages.length + newImageFiles.length} / 5
                 </span>
               </div>
 
               <div className="grid grid-cols-5 gap-3">
-                {existingImages.map((imgUrl, idx) => (
-                  <div key={`existing-${idx}`} className="relative aspect-square border border-neutral-300 rounded-md overflow-hidden bg-neutral-100 shadow-sm">
-                    <img src={getImageUrl(imgUrl)} alt={`Variant ${idx + 1}`} className="w-full h-full object-cover" />
-                    <span className="absolute top-1 left-1 bg-black/70 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
-                      #{idx + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeExistingImage(idx)}
-                      className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow"
+                {existingImages.map((imgUrl, idx) => {
+                  const isDragging = draggedGalleryItem && !draggedGalleryItem.isNew && draggedGalleryItem.index === idx;
+                  const isDragOver = dragOverGalleryItem && !dragOverGalleryItem.isNew && dragOverGalleryItem.index === idx && !isDragging;
+                  return (
+                    <div
+                      key={`existing-${imgUrl}-${idx}`}
+                      draggable
+                      onDragStart={(e) => {
+                        e.stopPropagation();
+                        e.dataTransfer.effectAllowed = 'move';
+                        setDraggedGalleryItem({ isNew: false, index: idx });
+                      }}
+                      onDragOver={(e) => {
+                        if (!draggedGalleryItem || draggedGalleryItem.isNew) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (!dragOverGalleryItem || dragOverGalleryItem.isNew || dragOverGalleryItem.index !== idx) {
+                          setDragOverGalleryItem({ isNew: false, index: idx });
+                        }
+                      }}
+                      onDragLeave={(e) => {
+                        e.stopPropagation();
+                        if (dragOverGalleryItem && !dragOverGalleryItem.isNew && dragOverGalleryItem.index === idx) {
+                          setDragOverGalleryItem(null);
+                        }
+                      }}
+                      onDrop={(e) => {
+                        if (!draggedGalleryItem || draggedGalleryItem.isNew) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const fromIdx = draggedGalleryItem.index;
+                        setExistingImages((prev) => reorderGalleryList(prev, fromIdx, idx));
+                        setDraggedGalleryItem(null);
+                        setDragOverGalleryItem(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedGalleryItem(null);
+                        setDragOverGalleryItem(null);
+                      }}
+                      title="Drag to reorder"
+                      className={`relative aspect-square border rounded-md overflow-hidden bg-neutral-100 shadow-sm cursor-grab active:cursor-grabbing transition-all ${
+                        isDragging
+                          ? 'opacity-40 scale-95 border-[#1a175a]'
+                          : isDragOver
+                          ? 'ring-2 ring-[#1a175a] border-[#1a175a] scale-[1.03]'
+                          : 'border-neutral-300'
+                      }`}
                     >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
+                      <img src={getImageUrl(imgUrl)} alt={`Variant ${idx + 1}`} className="w-full h-full object-cover pointer-events-none" />
+                      <span className="absolute top-1 left-1 bg-black/70 text-white text-[9px] font-bold px-1.5 py-0.5 rounded pointer-events-none">
+                        #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeExistingImage(idx)}
+                        className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  );
+                })}
 
                 {newImageFiles.map((file, idx) => {
                   const globalPos = existingImages.length + idx + 1;
+                  const isDragging = draggedGalleryItem && draggedGalleryItem.isNew && draggedGalleryItem.index === idx;
+                  const isDragOver = dragOverGalleryItem && dragOverGalleryItem.isNew && dragOverGalleryItem.index === idx && !isDragging;
                   return (
-                    <div key={`new-${idx}`} className="relative aspect-square border-2 border-[#1a175a]/60 rounded-md overflow-hidden bg-neutral-100 shadow-sm">
-                      <img src={file.preview} alt={`Upload ${globalPos}`} className="w-full h-full object-cover" />
-                      <span className="absolute top-1 left-1 bg-[#1a175a] text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                    <div
+                      key={`new-${idx}`}
+                      draggable
+                      onDragStart={(e) => {
+                        e.stopPropagation();
+                        e.dataTransfer.effectAllowed = 'move';
+                        setDraggedGalleryItem({ isNew: true, index: idx });
+                      }}
+                      onDragOver={(e) => {
+                        if (!draggedGalleryItem || !draggedGalleryItem.isNew) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (!dragOverGalleryItem || !dragOverGalleryItem.isNew || dragOverGalleryItem.index !== idx) {
+                          setDragOverGalleryItem({ isNew: true, index: idx });
+                        }
+                      }}
+                      onDragLeave={(e) => {
+                        e.stopPropagation();
+                        if (dragOverGalleryItem && dragOverGalleryItem.isNew && dragOverGalleryItem.index === idx) {
+                          setDragOverGalleryItem(null);
+                        }
+                      }}
+                      onDrop={(e) => {
+                        if (!draggedGalleryItem || !draggedGalleryItem.isNew) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const fromIdx = draggedGalleryItem.index;
+                        setNewImageFiles((prev) => reorderGalleryList(prev, fromIdx, idx));
+                        setDraggedGalleryItem(null);
+                        setDragOverGalleryItem(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedGalleryItem(null);
+                        setDragOverGalleryItem(null);
+                      }}
+                      title="Drag to reorder"
+                      className={`relative aspect-square border-2 rounded-md overflow-hidden bg-neutral-100 shadow-sm cursor-grab active:cursor-grabbing transition-all ${
+                        isDragging
+                          ? 'opacity-40 scale-95 border-[#1a175a]'
+                          : isDragOver
+                          ? 'ring-2 ring-[#1a175a] border-[#1a175a] scale-[1.03]'
+                          : 'border-[#1a175a]/60'
+                      }`}
+                    >
+                      <img src={file.preview} alt={`Upload ${globalPos}`} className="w-full h-full object-cover pointer-events-none" />
+                      <span className="absolute top-1 left-1 bg-[#1a175a] text-white text-[9px] font-bold px-1.5 py-0.5 rounded pointer-events-none">
                         #{globalPos}
                       </span>
                       <button
@@ -913,7 +1129,6 @@ const VariantsAdminPage = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [productFilter, setProductFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [defaultProductId, setDefaultProductId] = useState('');
@@ -1060,29 +1275,13 @@ const VariantsAdminPage = () => {
   const filteredVariants = useMemo(() => {
     const q = search.trim().toLowerCase();
     return variants.filter(v => {
-      const matchesSearch = !q ||
-        v.sku?.toLowerCase().includes(q) || 
-        v.product?.name?.toLowerCase().includes(q);
-      const matchesProduct = productFilter === '' || Number(v.productId) === Number(productFilter);
-      return matchesSearch && matchesProduct;
+      if (!q) return true;
+      return (
+        v.sku?.toLowerCase().includes(q) ||
+        v.product?.name?.toLowerCase().includes(q)
+      );
     });
-  }, [variants, search, productFilter]);
-
-  const productFilterOptions = useMemo(() => {
-    const map = new Map();
-    variants.forEach((v) => {
-      if (!v.productId) return;
-      const pid = String(v.productId);
-      if (!map.has(pid)) {
-        const prodObj = v.product || products.find((p) => String(p.id) === pid);
-        map.set(pid, {
-          id: pid,
-          name: prodObj?.name || 'Unnamed Product',
-        });
-      }
-    });
-    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [variants, products]);
+  }, [variants, search]);
 
   // Group filtered variants by parent product
   const groupedProducts = useMemo(() => {
@@ -1196,59 +1395,57 @@ const VariantsAdminPage = () => {
           totalItems={groupedProducts.length}
           limit={limit}
           onLimitChange={(l) => { setLimit(l); setPage(1); }}
-        >
-          <select
-            value={productFilter}
-            onChange={(e) => {
-              setProductFilter(e.target.value);
-              setPage(1);
-            }}
-            aria-label="Filter by product"
-            className="w-full sm:w-56 border border-neutral-300 rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-800 bg-neutral-50/50 focus:outline-none focus:border-[#1a175a] focus:ring-1 focus:ring-[#1a175a]/20 cursor-pointer"
-          >
-            <option value="">All Products</option>
-            {productFilterOptions.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </PaginationTop>
+        />
 
-        <div className="divide-y divide-brand-light">
+        <div className="p-3 sm:p-4 space-y-3 bg-slate-50/40">
           {loading ? (
-            <div className="p-4 space-y-3">
+            <div className="space-y-3">
               {[...Array(4)].map((_, i) => (
-                <div key={i} className="skeleton h-14 w-full rounded-lg" />
+                <div key={i} className="skeleton h-14 w-full rounded-xl" />
               ))}
             </div>
           ) : groupedProducts.length === 0 ? (
-            <div className="px-4 py-12 text-center text-brand-grey italic text-sm">
+            <div className="px-4 py-12 text-center text-brand-grey italic text-sm bg-white rounded-xl border border-neutral-200">
               No variants found matching criteria
             </div>
           ) : (
             paginatedGroups.map(group => {
-              const isExpanded = Boolean(expandedProducts[String(group.productId)] || search.trim() || productFilter !== '');
+              const isExpanded = Boolean(expandedProducts[String(group.productId)] || search.trim());
               return (
-                <div key={group.productId || group.productName} className="bg-white">
+                <div
+                  key={group.productId || group.productName}
+                  className={`rounded-xl border bg-white overflow-hidden transition-all ${
+                    isExpanded
+                      ? 'border-[#1a175a]/45 shadow-sm'
+                      : 'border-neutral-200/90 hover:border-[#1a175a]/30'
+                  }`}
+                >
                   {/* Parent Product Header Row */}
                   <div
                     onClick={() => toggleGroup(group.productId)}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 hover:bg-brand-light/20 cursor-pointer transition-colors"
+                    className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 cursor-pointer transition-colors ${
+                      isExpanded
+                        ? 'bg-[#1a175a]/[0.05] border-b border-[#1a175a]/15'
+                        : 'hover:bg-neutral-50/80'
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); toggleGroup(group.productId); }}
                         aria-expanded={isExpanded}
-                        className="p-1 text-brand-grey hover:text-[#1a175a] rounded transition-colors"
+                        className={`w-7 h-7 flex items-center justify-center rounded-full transition-colors ${
+                          isExpanded
+                            ? 'bg-[#1a175a]/12 text-[#1a175a]'
+                            : 'text-brand-grey hover:bg-neutral-100 hover:text-[#1a175a]'
+                        }`}
                       >
-                        {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                       </button>
                       <img
                         src={getImageUrl(group.productImage) || 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=80'}
                         alt={group.productName}
-                        className="w-10 h-10 object-cover rounded-lg border border-neutral-200 shrink-0"
+                        className="w-10 h-10 object-cover rounded-lg border border-neutral-200 shrink-0 bg-white"
                       />
                       <div className="min-w-0">
                         <p className="font-semibold text-sm text-brand-text truncate">{group.productName}</p>
@@ -1263,7 +1460,7 @@ const VariantsAdminPage = () => {
                         <button
                           type="button"
                           onClick={() => { setEditing(null); setDefaultProductId(group.productId); setModalOpen(true); }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-brand-text bg-white border border-neutral-300 hover:border-[#1a175a] hover:text-[#1a175a] rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-brand-text bg-white border border-neutral-200 hover:border-[#1a175a] hover:text-[#1a175a] rounded-lg transition-colors"
                         >
                           <Plus size={13} /> Add
                         </button>
@@ -1271,10 +1468,10 @@ const VariantsAdminPage = () => {
                       <button
                         type="button"
                         onClick={() => toggleGroup(group.productId)}
-                        className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border transition-colors ${
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${
                           isExpanded
-                            ? 'bg-[#1a175a] text-white border-[#1a175a]'
-                            : 'bg-[#1a175a]/8 text-[#1a175a] border-[#1a175a]/20 hover:bg-[#1a175a]/15'
+                            ? 'text-[#1a175a] bg-[#1a175a]/10'
+                            : 'text-neutral-600 hover:text-[#1a175a] hover:bg-neutral-100'
                         }`}
                       >
                         <span>{group.variants.length} {group.variants.length === 1 ? 'variant' : 'variants'}</span>
@@ -1285,19 +1482,19 @@ const VariantsAdminPage = () => {
 
                   {/* Expanded Variants Sub-Table */}
                   {isExpanded && (
-                    <div className="overflow-x-auto bg-[#1a175a]/[0.025] border-t border-[#1a175a]/15 border-l-4 border-l-[#1a175a]">
+                    <div className="overflow-x-auto bg-white">
                       <table className="w-full text-sm" aria-label={`Variants for ${group.productName}`}>
                         <thead>
-                          <tr className="bg-[#1a175a]/[0.05] text-left">
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-[#1a175a] uppercase tracking-wider w-10">#</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-[#1a175a] uppercase tracking-wider">Image</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-[#1a175a] uppercase tracking-wider">SKU</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-[#1a175a] uppercase tracking-wider">Variant Attributes</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-[#1a175a] uppercase tracking-wider">MRP</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-[#1a175a] uppercase tracking-wider">Selling Price</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-[#1a175a] uppercase tracking-wider">Stock</th>
+                          <tr className="bg-neutral-50/90 border-b border-neutral-200/80 text-left">
+                            <th className="px-4 py-2.5 text-[11px] font-bold text-neutral-500 uppercase tracking-wider w-10">#</th>
+                            <th className="px-4 py-2.5 text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Image</th>
+                            <th className="px-4 py-2.5 text-[11px] font-bold text-neutral-500 uppercase tracking-wider">SKU</th>
+                            <th className="px-4 py-2.5 text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Variant Attributes</th>
+                            <th className="px-4 py-2.5 text-[11px] font-bold text-neutral-500 uppercase tracking-wider">MRP</th>
+                            <th className="px-4 py-2.5 text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Selling Price</th>
+                            <th className="px-4 py-2.5 text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Stock</th>
                             {canShowActions && (
-                              <th className="px-4 py-2.5 text-[11px] font-bold text-[#1a175a] uppercase tracking-wider text-right">Actions</th>
+                              <th className="px-4 py-2.5 text-[11px] font-bold text-neutral-500 uppercase tracking-wider text-right">Actions</th>
                             )}
                           </tr>
                         </thead>

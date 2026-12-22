@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { OrderCardSkeleton } from '../SkeletonLoaders';
 import { formatColorLabel } from '../../context/CartContext';
+import { EmbroiderySummary } from '../embroidery/EmbroiderySummary';
 import {
   needsOnlinePayment,
   paymentLabel,
@@ -721,8 +722,8 @@ const OrdersTab = ({
               const thumb = it.displayImage || it.variantImage || it.image || it.productImage || '';
 
               return (
-                <div key={idx} className="py-3.5 first:pt-1 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5 min-w-0">
+                <div key={idx} className="py-3.5 first:pt-1 flex items-start justify-between gap-4">
+                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     <div className="w-14 h-14 rounded-xl border border-slate-200/80 bg-[#F7F9FE] overflow-hidden shrink-0 flex items-center justify-center">
                       {thumb ? (
                         <img src={thumb} alt={itemName} className="w-full h-full object-cover" />
@@ -730,7 +731,7 @@ const OrdersTab = ({
                         <Package className="w-5 h-5 text-slate-300" />
                       )}
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">{itemName}</div>
                       {variantMeta && (
                         <div className="text-[11px] text-slate-500 mt-0.5">{variantMeta}</div>
@@ -739,10 +740,11 @@ const OrdersTab = ({
                         Qty: {qty} × ₹{unitPrice.toLocaleString('en-IN')}
                       </div>
                       {it.embroidery && (
-                        <div className="text-[10px] text-[#1A175A] bg-[#EEF1FB] rounded px-2 py-0.5 mt-1 inline-flex items-center gap-1 font-semibold">
-                          <Sparkles className="w-2.5 h-2.5 text-blue-700" />
-                          <span>Custom Tajima Embroidery: {it.embroidery.doctorName || 'Included'}</span>
-                        </div>
+                        <EmbroiderySummary
+                          embroidery={it.embroidery}
+                          price={it.embroideryPrice}
+                          className="mt-2.5 max-w-md"
+                        />
                       )}
                     </div>
                   </div>

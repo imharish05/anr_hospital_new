@@ -511,6 +511,7 @@ const getAllReviewsAdmin = async (req, res) => {
         id: r.id,
         productId: r.productId,
         productName: r.product?.name || 'Product',
+        productSlug: r.product?.slug || '',
         productImage: r.product?.defaultProductImage || r.product?.images?.[0] || '',
         customerId: r.customerId,
         reviewerName: r.customer?.name || r.customer?.email || 'Customer',
