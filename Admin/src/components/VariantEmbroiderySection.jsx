@@ -110,12 +110,12 @@ const PlacementGuidesOverlay = ({ isBottom }) => (
       </g>
     ) : (
       <g opacity="0.9">
-        <rect x="84" y="246" width="108" height="86" rx="8" fill="rgba(15,23,42,0.28)" stroke="rgba(255,255,255,0.9)" strokeWidth="2" strokeDasharray="6 5" />
-        <text x="138" y="294" textAnchor="middle" fontFamily="Inter, Arial, sans-serif" fontSize="14" fontWeight="700" fill="#FFFFFF">
+        <rect x="396" y="174" width="108" height="86" rx="8" fill="rgba(15,23,42,0.28)" stroke="rgba(255,255,255,0.9)" strokeWidth="2" strokeDasharray="6 5" />
+        <text x="450" y="222" textAnchor="middle" fontFamily="Inter, Arial, sans-serif" fontSize="14" fontWeight="700" fill="#FFFFFF">
           Icon
         </text>
-        <rect x="376" y="258" width="180" height="62" rx="8" fill="rgba(15,23,42,0.28)" stroke="rgba(255,255,255,0.9)" strokeWidth="2" strokeDasharray="6 5" />
-        <text x="466" y="294" textAnchor="middle" fontFamily="Inter, Arial, sans-serif" fontSize="14" fontWeight="700" fill="#FFFFFF">
+        <rect x="360" y="272" width="180" height="62" rx="8" fill="rgba(15,23,42,0.28)" stroke="rgba(255,255,255,0.9)" strokeWidth="2" strokeDasharray="6 5" />
+        <text x="450" y="308" textAnchor="middle" fontFamily="Inter, Arial, sans-serif" fontSize="14" fontWeight="700" fill="#FFFFFF">
           Your name
         </text>
       </g>

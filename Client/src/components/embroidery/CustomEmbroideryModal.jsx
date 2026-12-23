@@ -259,7 +259,7 @@ const EmbroideryStudio = ({
       hasLogo: usingLogo,
       enableBottom: Boolean(pant),
       bottomText: pant,
-      placement: hasTop ? (hasIcon && name ? 'both_chests' : hasIcon ? 'right_chest' : 'left_chest') : 'bottom_pant',
+      placement: hasTop ? (hasIcon && name ? 'Icon above name on left chest' : hasIcon ? 'Icon on left chest' : 'left_chest') : 'bottom_pant',
       // Names used by older order screens
       doctorName: name,
       designation: second,

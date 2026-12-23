@@ -280,6 +280,8 @@ export const findFont = (id) => FONT_OPTIONS.find((f) => f.id === id) || FONT_OP
 const PLACEMENT_LABELS = {
   left_chest: 'Left chest, above the pocket',
   right_chest: 'Right chest',
+  icon_above_name_on_left_chest: 'Icon above name on left chest',
+  icon_on_left_chest: 'Icon on left chest',
   both_chests: 'Name on left chest, icon on right chest',
   bottom_pant: 'Pant, below the left pocket',
 };

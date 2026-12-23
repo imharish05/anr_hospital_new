@@ -2579,19 +2579,19 @@ const ProductDetailPage = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
                   <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
                     <h5 className="text-xs sm:text-sm font-bold text-[#1A175A]">Commercial Washing</h5>
-                    <p className="text-xs text-slate-600 leading-relaxed">Machine wash warm up to 60°C (140°F) with standard hospital-grade detergent.</p>
-                  </div>
-                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                    <h5 className="text-xs sm:text-sm font-bold text-[#1A175A]">Bleach Guidelines</h5>
-                    <p className="text-xs text-slate-600 leading-relaxed">Non-chlorine oxygen bleach recommended. Avoid straight chlorine bleach on colored scrubs.</p>
+                    <p className="text-xs text-slate-600 leading-relaxed">Wash the Cloth in Cold or Mild warm water with mild detergent.</p>
                   </div>
                   <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
                     <h5 className="text-xs sm:text-sm font-bold text-[#1A175A]">Drying &amp; Ironing</h5>
-                    <p className="text-xs text-slate-600 leading-relaxed">Tumble dry low or hang dry. Warm iron if needed; iron embroidery from the reverse side.</p>
+                    <p className="text-xs text-slate-600 leading-relaxed">Air-Dry the Cloth in shade to prevent shrink & Colour fade.</p>
                   </div>
                   <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                    <h5 className="text-xs sm:text-sm font-bold text-[#1A175A]">Autoclave Disinfection</h5>
-                    <p className="text-xs text-slate-600 leading-relaxed">Safe for standard OT steam autoclave cycles at 121°C for sterile surgical ward entry.</p>
+                    <h5 className="text-xs sm:text-sm font-bold text-[#1A175A]">Acid Wash</h5>
+                    <p className="text-xs text-slate-600 leading-relaxed">Don't do Acid wash.</p>
+                  </div>
+                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                    <h5 className="text-xs sm:text-sm font-bold text-[#1A175A]">Bleach Guidelines</h5>
+                    <p className="text-xs text-slate-600 leading-relaxed">Don't do Bleach wash.</p>
                   </div>
                 </div>
               </div>

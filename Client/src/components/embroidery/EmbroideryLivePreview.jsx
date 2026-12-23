@@ -58,7 +58,7 @@ export const DEFAULT_BOTTOM_MOCKUP_IMAGE = '/uploads/embroidery/scrub-pant-mocku
 
 // Calibrated 600x600 SVG coordinates for 1:1 close-up ANR chest & pant mockups
 export const EMBROIDERY_ZONES = {
-  topIcon: { x: 84, y: 246, w: 108, h: 86, imgX: 96, imgY: 247, imgSize: 84, svgScale: 1.75 },
+  topIcon: { x: 396, y: 174, w: 108, h: 86, imgX: 408, imgY: 175, imgSize: 84, svgScale: 1.75 },
   topText: { x: 450, boxX: 360, boxY: 272, boxW: 180, boxH: 62, line1Y: 292, line2Y: 319, singleY: 307, line1Max: 19, line2Max: 19, maxWidth: 172 },
   pantText: { x: 440, y: 369, boxX: 350, boxY: 330, boxW: 180, boxH: 62, maxSize: 26, maxWidth: 172 },
 };
@@ -266,7 +266,7 @@ export const GarmentMockup = ({
             </g>
           )}
 
-          {/* icon or logo, wearer's right chest (viewer's left) */}
+          {/* icon or logo centered above the name on the wearer's left chest */}
           {icon?.src && (
             <image
               href={icon.src}
