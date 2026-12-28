@@ -24,10 +24,6 @@ const parseVariantsPayload = (raw) => {
   return Array.isArray(parsed) ? parsed : [];
 };
 
-// SKUs the admin UI makes up when the field is left alone (SKU-P12-V3, SKU-ABC-V1).
-// Only these may be auto-suffixed on a clash; a SKU somebody typed must be unique.
-const isGeneratedSku = (sku) => /^SKU-.*V\d+(-\d+)?$/i.test(String(sku || '').trim()) || /^SKU-P\d+$/i.test(String(sku || '').trim());
-
 const cleanList = (val, maxItems = 12) => {
   const raw = Array.isArray(val) ? val : typeof val === 'string' ? val.split(',') : [];
   const seen = new Set();
@@ -185,23 +181,7 @@ const validateProductRequest = async (req, { product = null, variants = null } =
 
   const basePrice = body.price !== undefined ? toNullableNumber(body.price) : (product ? Number(product.price) : null);
 
-  // An explicitly entered product SKU must not belong to another product
-  const sku = typeof body.sku === 'string' ? body.sku.trim().toUpperCase() : '';
-  if (sku && !isGeneratedSku(sku)) {
-    const clash = await Product.findOne({
-      where: { sku, ...(product ? { id: { [Op.ne]: product.id } } : {}) },
-      attributes: ['id'],
-    });
-    if (clash) return `SKU "${sku}" is already in use by another product`;
-  }
-
   if (Array.isArray(variants)) {
-    const singleEdit = body.isSingleVariantEdit === 'true' || body.isSingleVariantEdit === true;
-    const ownVariants = product
-      ? await ProductVariant.findAll({ where: { productId: product.id }, attributes: ['id'], order: [['id', 'ASC']] })
-      : [];
-    const ownIds = new Set(ownVariants.map(v => v.id));
-    const seenSkus = new Set();
 
     for (let i = 0; i < variants.length; i++) {
       const v = variants[i] || {};
@@ -216,19 +196,6 @@ const validateProductRequest = async (req, { product = null, variants = null } =
       });
       if (error) return error;
 
-      const vSku = typeof v.sku === 'string' ? v.sku.trim().toUpperCase() : '';
-      if (vSku && !isGeneratedSku(vSku)) {
-        if (seenSkus.has(vSku)) return `SKU "${vSku}" is used by more than one variant`;
-        seenSkus.add(vSku);
-        // The row this entry will be written to
-        let targetId = v.id && ownIds.has(parseInt(v.id, 10)) ? parseInt(v.id, 10) : null;
-        if (!targetId && singleEdit && ownVariants.length > 0) targetId = ownVariants[0].id;
-        const clash = await ProductVariant.findOne({
-          where: { sku: vSku, ...(targetId ? { id: { [Op.ne]: targetId } } : {}) },
-          attributes: ['id'],
-        });
-        if (clash) return `SKU "${vSku}" is already in use by another variant`;
-      }
     }
   }
 
@@ -243,9 +210,7 @@ const processProductData = async (req) => {
     data.name = data.productName.trim();
   }
 
-  if (data.sku !== undefined) {
-    data.sku = (typeof data.sku === 'string' && data.sku.trim() !== '') ? data.sku.trim() : null;
-  }
+  delete data.sku;
 
   // Helper to safely parse JSON strings
   const parseJsonField = (field) => {
@@ -587,7 +552,7 @@ const create = async (req, res) => {
       const [defaultVar, created] = await ProductVariant.findOrCreate({
         where: { productId: product.id },
         defaults: {
-          sku: product.sku ? `${product.sku}-V1` : `SKU-P${product.id}-V1`,
+
           price: product.price,
           mrp: product.comparePrice,
           stock: product.stock,
@@ -600,7 +565,7 @@ const create = async (req, res) => {
       });
       if (!created) {
         await defaultVar.update({
-          sku: product.sku || defaultVar.sku,
+
           price: product.price,
           mrp: product.comparePrice,
           stock: product.stock,
@@ -644,13 +609,13 @@ const create = async (req, res) => {
           const newGalleryPaths = vGalleryFiles.map(buildImagePath).filter(Boolean);
 
           const mainVarImg = vMainPath || toRelativeUrl(v.image || v.mainImage) || newGalleryPaths[0] || product.defaultProductImage || product.images?.[0] || null;
-          const fallbackSku = `SKU-P${product.id}-V${i + 1}`;
+
           const createPrice = toNullableNumber(v.price);
           const givenGallery = Array.isArray(v.images) ? v.images.map(toRelativeUrl) : [];
 
           await ProductVariant.create({
             productId: product.id,
-            sku: (v.sku && v.sku.trim() !== '') ? v.sku.trim() : fallbackSku,
+
             price: Number.isFinite(createPrice) ? createPrice : parseFloat(product.price || 0),
             // An MRP left empty means "no MRP"; only a missing field inherits the product's
             mrp: v.mrp === undefined ? (product.comparePrice ? parseFloat(product.comparePrice) : null) : toNullableNumber(v.mrp),
@@ -793,11 +758,10 @@ const update = async (req, res) => {
           const varLowStock = v.lowStockThreshold ? parseInt(v.lowStockThreshold, 10) : (product.lowStockThreshold || 10);
           // GST is set once on the product and copied to every variant
           const varGst = product.gstRate || '0%';
-          const fallbackSku = `SKU-P${product.id}-V${i + 1}`;
 
           if (existingVariant) {
             await existingVariant.update({
-              sku: (v.sku && v.sku.trim() !== '') ? v.sku.trim() : (existingVariant.sku || fallbackSku),
+
               price: varPrice,
               mrp: varMrp,
               stock: varStock,
@@ -813,7 +777,7 @@ const update = async (req, res) => {
           } else {
             const newVar = await ProductVariant.create({
               productId: product.id,
-              sku: (v.sku && v.sku.trim() !== '') ? v.sku.trim() : fallbackSku,
+
               price: varPrice,
               mrp: varMrp,
               stock: varStock,

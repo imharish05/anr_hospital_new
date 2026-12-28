@@ -1,3 +1,4 @@
+import CodAction from '../components/CodAction';
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -105,6 +106,9 @@ const getNextStageAction = (status) => {
 const statusOptionsFor = (order) => {
   if (!order) return [];
   if (order.status === 'REFUNDED') return [];
+  if (order.status === 'DELIVERED' && /cod|cash on delivery/i.test(order.paymentMethod || '')) {
+    return order.paymentStatus === 'PAID' ? ['REFUNDED'] : [];
+  }
   if (order.status === 'CANCELLED') return order.paymentStatus === 'PAID' ? ['REFUNDED'] : [];
   return SETTABLE_STATUSES.filter((s) => s !== 'REFUNDED' || order.paymentStatus === 'PAID');
 };
@@ -597,6 +601,7 @@ const OrderDetailPage = () => {
                     {order.paymentStatus || 'UNPAID'}
                   </span>
                 </div>
+                <CodAction order={order} onSaved={() => setOrder(prev => ({ ...prev, paymentStatus: 'PAID' }))} />
                 <div className="flex items-center justify-between">
                   <span className="text-neutral-500 font-medium">Payment Method</span>
                   <span className="font-semibold text-neutral-900">{order.paymentMethod || 'Online Payment'}</span>

@@ -27,16 +27,12 @@ export const SHIPPING_POLICY_DEFAULTS = {
 
 export const REFUND_POLICY_DEFAULTS = {
   title: 'Cancellation & Refund Policy',
-  effectiveLine: 'Strict Hospital Sanitary Compliance • Non-Returnable Healthcare Apparel',
-  content: `<h2>Hospital Sanitary Exclusion: No Returns &amp; No Exchanges</h2>
-<p>In strict adherence to medical safety, clinical infection control, and biomedical sterilization guidelines, all medical apparel products (scrub suits, doctor lab coats, patient wear, and OT linens) are <strong>non-returnable and non-exchangeable</strong> once dispatched and delivered. We do not restock or resell apparel that has left our sterile Bangalore fulfillment center.</p>
+  effectiveLine: 'Returns within 3 days of delivery for items without custom embroidery',
+  content: `<h2>Returns</h2>
+<p>Items without custom embroidery can be returned within <strong>3 days of delivery</strong>. To request a return, contact us with your order number and the items you want to return. Custom-embroidered items cannot be returned.</p>
 
-<h2>Order Cancellation (Pre-Shipment Only)</h2>
-<p>Customers and healthcare institutions may cancel an order strictly before the consignment has been dispatched or handed over to our logistics partners:</p>
-<ul>
-  <li><strong>Plain / Off-the-Shelf Apparel:</strong> Cancellations are eligible anytime prior to the order status transitioning to <em>SHIPPED</em> in the customer tracking portal.</li>
-  <li><strong>Personalized Embroidery Orders:</strong> Once computerized Tajima embroidery digitization and custom name tag stitching has commenced on a garment, that specific garment becomes non-cancellable.</li>
-</ul>
+<h2>Order cancellation and payment</h2>
+<p>You can cancel an order without custom embroidery within <strong>24 hours of placing it</strong> and only before dispatch. Orders containing custom embroidery cannot be cancelled and are not eligible for cash on delivery (COD).</p>
 
 <h2>How to Request a Pre-Shipment Cancellation</h2>
 <ul>
@@ -48,11 +44,11 @@ export const REFUND_POLICY_DEFAULTS = {
 <h2>Refund Calculation &amp; Settlement Timeline</h2>
 <ul>
   <li><strong>Prepaid (Razorpay / UPI / Cards) — 5 to 7 Business Days:</strong> 100% of the eligible order amount is credited back to the original source account per standard RBI payment gateway settlement norms.</li>
-  <li><strong>Cash on Delivery (COD) — Zero Outstanding Dues:</strong> Because no advance transaction was collected, the order is simply marked as cancelled in the system with zero balance owed.</li>
+  <li><strong>Cash on Delivery (COD) — Zero Outstanding Dues:</strong> If you cancel before dispatch, no payment is due.</li>
 </ul>
 
 <h2>Transit Damage &amp; Manufacturing Defect Guarantee</h2>
-<p>While returns and exchanges are excluded, ANR Hospital Garments maintains a 100% factory guarantee against transit damage or stitching flaws. If an item arrives damaged or with incorrect customization from our side, please notify us <strong>within 48 hours of delivery</strong> with unboxing photos or videos at <a href="mailto:contact@anrhospitalgarments.com">contact@anrhospitalgarments.com</a>. Upon verification, a fresh replacement garment will be produced and dispatched express at zero additional cost.</p>`,
+<p>ANR Hospital Garments maintains a 100% factory guarantee against transit damage or stitching flaws. If an item arrives damaged or with incorrect customization from our side, please notify us <strong>within 48 hours of delivery</strong> with unboxing photos or videos at <a href="mailto:contact@anrhospitalgarments.com">contact@anrhospitalgarments.com</a>. Upon verification, a fresh replacement garment will be produced and dispatched express at zero additional cost.</p>`,
 };
 
 export const TERMS_POLICY_DEFAULTS = {
@@ -67,8 +63,8 @@ export const TERMS_POLICY_DEFAULTS = {
 <h2>Pricing, Commercial Invoicing &amp; Taxes</h2>
 <p>All retail consumer prices listed are in Indian National Rupees (INR) and include applicable Goods and Services Tax (GST). For institutional hospital orders, official GST commercial tax invoices indicating HSN/SAC codes and eligible Input Tax Credit (ITC) will be issued upon provision of a verified 15-digit GSTIN.</p>
 
-<h2>Sanitary Exclusion of Returns</h2>
-<p>In compliance with medical sanitary regulations, all hospital garments are non-returnable and non-exchangeable once dispatched from our Bangalore manufacturing facility. Cancellations are permitted strictly prior to courier dispatch.</p>
+<h2>Returns, cancellations and payment</h2>
+<p>You can return items without custom embroidery within <strong>3 days of delivery</strong>. You can cancel an order within <strong>24 hours of placing it</strong> and only before dispatch. <strong>Custom-embroidered items cannot be returned.</strong> Orders containing these items cannot be cancelled and are not eligible for cash on delivery (COD).</p>
 
 <h2>Governing Law &amp; Jurisdiction</h2>
 <p>These terms shall be governed by and construed in accordance with the laws of the Republic of India. Any disputes arising out of or in connection with transactions on this platform shall be subject to the exclusive jurisdiction of the competent courts in Bangalore, Karnataka.</p>`,

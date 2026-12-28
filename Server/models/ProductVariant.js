@@ -10,7 +10,7 @@ const ProductVariant = sequelize.define('ProductVariant', {
     references: { model: 'Products', key: 'id' },
     onDelete: 'CASCADE'
   },
-  sku: { type: DataTypes.STRING(80), unique: true, allowNull: false },
+  sku: { type: DataTypes.STRING(80), unique: true, allowNull: false, defaultValue: 'pending' },
   price: { type: DataTypes.DECIMAL(10, 2), allowNull: true }, // Sale price
   mrp: { type: DataTypes.DECIMAL(10, 2), allowNull: true }, // Maximum Retail Price (compare price)
   stock: { type: DataTypes.INTEGER, defaultValue: 0, allowNull: false },
@@ -60,35 +60,12 @@ const ProductVariant = sequelize.define('ProductVariant', {
   ]
 });
 
-ProductVariant.beforeValidate(async (variant) => {
-  const { Op } = require('sequelize');
+ProductVariant.beforeCreate(async (row, options) => {
+  row.sku = await require('../services/catalogSku').allocate(row.productId, options.transaction);
+});
 
-  if (!variant.sku || variant.sku.trim() === '') {
-    const pId = variant.productId || 'V';
-    let nextNum = 1;
-    if (variant.productId) {
-      const count = await ProductVariant.count({ where: { productId: variant.productId } });
-      nextNum = count + 1;
-    }
-    variant.sku = `SKU-P${pId}-V${nextNum}`;
-  }
-
-  if (variant.sku) {
-    let finalSku = variant.sku.trim().toUpperCase();
-    let count = 1;
-    const baseSku = finalSku;
-    while (true) {
-      const whereClause = { sku: finalSku };
-      if (variant.id) {
-        whereClause.id = { [Op.ne]: variant.id };
-      }
-      const existing = await ProductVariant.findOne({ where: whereClause });
-      if (!existing) break;
-      finalSku = `${baseSku}-${count}`;
-      count++;
-    }
-    variant.sku = finalSku;
-  }
+ProductVariant.beforeUpdate(row => {
+  if (row.changed('sku')) row.sku = row.previous('sku');
 });
 
 module.exports = ProductVariant;

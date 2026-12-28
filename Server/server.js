@@ -73,7 +73,10 @@ const start = async () => {
     }
 
     // 2. Sync all active models
+    require('./models/CodReceipt');
     await sequelize.sync();
+    await require('./services/enquiryScope').ensureEnquiryStatuses(sequelize);
+    await require('./services/catalogSku').migrateCatalog();
     console.log('✅ Models synced');
 
     // Run manual database alters for Banners table
@@ -98,6 +101,7 @@ const start = async () => {
       } catch (alterErr) {}
     };
 
+    await safeAddColumn("ALTER TABLE Reviews ADD COLUMN moderatedAt DATETIME NULL");
     await safeAddColumn("ALTER TABLE Orders ADD COLUMN sessionId VARCHAR(100) NULL");
     await safeAddColumn("ALTER TABLE Orders ADD COLUMN razorpay_payment_id VARCHAR(100) NULL UNIQUE");
     await safeAddColumn("ALTER TABLE Orders ADD COLUMN razorpay_order_id VARCHAR(100) NULL UNIQUE");

@@ -456,7 +456,7 @@ const SiteSettingsAdminPage = () => {
     setTimeout(() => {
       const el = document.getElementById(idKey);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ block: 'center' });
         const firstInput = el.querySelector('input, textarea');
         if (firstInput) firstInput.focus();
       }
@@ -515,7 +515,7 @@ const SiteSettingsAdminPage = () => {
     const newIdx = settings.hero.tags.length;
     setHighlightedTagIdx(newIdx);
     setTimeout(() => {
-      document.getElementById(`hero-tag-${newIdx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById(`hero-tag-${newIdx}`)?.scrollIntoView({ block: 'center' });
     }, 60);
     setTimeout(() => setHighlightedTagIdx((cur) => (cur === newIdx ? null : cur)), 2200);
     setSettings((prev) => ({

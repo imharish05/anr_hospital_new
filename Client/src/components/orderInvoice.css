@@ -1,0 +1,145 @@
+.anr-invoice { display: none; }
+
+@page anrInvoice { size: A4 portrait; margin: 11mm 12mm; }
+
+@media print {
+  body:has(> .anr-invoice) > :not(.anr-invoice) { display: none !important; }
+  html:has(.anr-invoice), body:has(> .anr-invoice) {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+  .anr-invoice {
+    page: anrInvoice;
+    display: block;
+    color: #172039;
+    font: 9.5pt/1.4 Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .anr-invoice, .anr-invoice * { box-sizing: border-box; }
+  .anr-invoice .inv-head, .anr-invoice .inv-addresses, .anr-invoice .inv-end {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6mm;
+    break-inside: avoid;
+  }
+  .anr-invoice .inv-head {
+    border-bottom: 1.5pt solid #191653;
+    padding-bottom: 3.5mm;
+    margin-bottom: 4.5mm;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 8mm;
+    align-items: start;
+  }
+  .anr-invoice .inv-seller { font-size: 8.5pt; line-height: 1.4; }
+  .anr-invoice .inv-seller img { display: block; width: 28mm; height: 11mm; object-fit: contain; object-position: left; margin-bottom: 1.5mm; }
+  .anr-invoice .inv-seller strong { display: block; margin-bottom: 0.5mm; }
+  .anr-invoice .inv-meta { font-size: 9pt; line-height: 1.4; }
+  .anr-invoice .inv-meta h1 { margin: 0 0 0.5mm; }
+  .anr-invoice .inv-meta b { display: block; margin: 0.5mm 0 1.5mm; font-size: 10pt; }
+  .anr-invoice .inv-addresses { margin: 0 0 4.5mm; }
+  .anr-invoice .inv-addresses > section {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 1.5mm;
+    padding: 3mm 3.5mm;
+    font-size: 9pt;
+    line-height: 1.42;
+  }
+  .anr-invoice .inv-addresses h2 {
+    margin: 0 0 1.5mm;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+  }
+  .anr-invoice .inv-item { display: grid; grid-template-columns: 16mm 1fr; gap: 3mm; align-items: start; }
+  .anr-invoice .inv-item > div { display: flex; flex-direction: column; gap: 0.8mm; }
+  .anr-invoice .inv-item img, .anr-invoice .inv-missing { width: 16mm; height: 19mm; object-fit: contain; border: 1px solid #d9dee7; border-radius: 1mm; }
+  .anr-invoice .inv-missing { display: grid; place-items: center; font-size: 7.5pt; }
+  .anr-invoice .inv-item strong { display: block; font-size: 9.5pt; color: #172039; line-height: 1.3; }
+  .anr-invoice .inv-sku { font-size: 8pt; color: #64748b; }
+  .anr-invoice .inv-tags { display: flex; flex-wrap: wrap; gap: 1.2mm; margin-top: 0.3mm; }
+  .anr-invoice .inv-tag {
+    display: inline-block;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 1mm;
+    padding: 0.3mm 1.5mm;
+    font-size: 8pt;
+    color: #1e293b;
+    font-weight: 600;
+  }
+  .anr-invoice .inv-emb { font-size: 8pt; color: #191653; }
+  .anr-invoice .inv-gst-rate { font-size: 8pt; color: #64748b; }
+  .anr-invoice .inv-gst-note { font-size: 7.5pt; color: #64748b; text-align: right; padding-top: 0.3mm !important; justify-content: flex-end !important; }
+  .anr-invoice .inv-details {
+    min-width: 0;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 1.5mm;
+    padding: 3mm 3.5mm;
+  }
+  .anr-invoice .inv-details h2 {
+    color: #191653;
+    font-size: 8.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 1.5mm;
+    padding-bottom: 1.5mm;
+    border-bottom: 1pt solid #cbd5e1;
+  }
+  .anr-invoice .inv-details dl { margin: 0; }
+  .anr-invoice .inv-details dl > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4mm;
+    font-size: 8.8pt;
+    line-height: 1.35;
+    padding: 1.2mm 0;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .anr-invoice .inv-details dl > div:last-child { border-bottom: none; padding-bottom: 0; }
+  .anr-invoice .inv-details dt { color: #64748b; flex-shrink: 0; }
+  .anr-invoice .inv-details dd { margin: 0; font-weight: 600; color: #0f172a; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+  .anr-invoice .inv-summary {
+    margin-top: 4mm;
+    break-inside: avoid;
+  }
+  .anr-invoice .inv-totals {
+    width: 82mm;
+    max-width: 100%;
+    margin-left: auto;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 1.5mm;
+    padding: 2.5mm 3.5mm;
+  }
+  .anr-invoice .inv-note { margin-top: 4.5mm; padding-top: 2.5mm; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 8.5pt; text-align: center; break-before: avoid; }
+  .anr-invoice .inv-head > :last-child { text-align: right; }
+  .anr-invoice h1, .anr-invoice .inv-head strong { font: bold 14pt/1.25 Arial, sans-serif; color: #191653; }
+  .anr-invoice h2 { font: bold 8.5pt Arial, sans-serif; color: #495671; margin-bottom: 1.5mm; }
+  .anr-invoice table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 4.5mm; }
+  .anr-invoice thead { display: table-header-group; }
+  .anr-invoice tr { break-inside: avoid; }
+  .anr-invoice th, .anr-invoice td { text-align: right; vertical-align: top; padding: 2.2mm 2mm; border-bottom: 1px solid #e2e8f0; }
+  .anr-invoice th {
+    background: #f1f5f9;
+    border-block: 1pt solid #191653;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+  }
+  .anr-invoice tr > :first-child { text-align: left; }
+  .anr-invoice td div { font-size: 8.5pt; color: #495671; }
+  .anr-invoice .inv-end { margin-top: 0; }
+  .anr-invoice .inv-totals > div { display: flex; justify-content: space-between; padding: 1mm 0; font-size: 9pt; }
+  .anr-invoice .inv-total { margin-top: 1.5mm; padding-top: 1.8mm; border-top: 1.2pt solid #191653; font-size: 11pt; font-weight: bold; color: #191653; }
+}

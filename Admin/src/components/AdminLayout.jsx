@@ -132,6 +132,7 @@ const ADMIN_SEARCH_ITEMS = [
   { title: 'Seen in ANR (Clinician Reviews)', group: 'Site Settings', to: '/site-settings?tab=clinician', keywords: 'seen in anr clinician reviews homepage testimonials', path: '/site-settings' },
   // Core Admin Pages
   { title: 'Dashboard', group: 'Overview', to: '/dashboard', keywords: 'dashboard analytics sales overview home', path: '/dashboard' },
+  { title: 'Bulk Orders', group: 'Orders', to: '/bulk-orders', keywords: 'institutional quote bulk enquiries', path: '/bulk-orders' },
   { title: 'All Orders', group: 'Orders', to: '/orders', keywords: 'orders shiprocket tracking invoice shipment', path: '/orders' },
   { title: 'New Orders (Pending)', group: 'Orders', to: '/orders?status=PENDING', keywords: 'pending new orders', path: '/orders' },
   { title: 'Confirmed Orders', group: 'Orders', to: '/orders?status=CONFIRMED', keywords: 'confirmed orders', path: '/orders' },
@@ -148,7 +149,7 @@ const ADMIN_SEARCH_ITEMS = [
   { title: 'Sub-Categories', group: 'Catalog', to: '/sub-categories', keywords: 'sub categories subcategories', path: '/sub-categories' },
   { title: 'Product Reviews', group: 'Catalog', to: '/reviews', keywords: 'reviews ratings', path: '/reviews' },
   { title: 'Customers', group: 'Customers', to: '/customers', keywords: 'customers users accounts', path: '/customers' },
-  { title: 'Contact Enquiries', group: 'Customers', to: '/contact-enquiries', keywords: 'contact enquiries messages bulk', path: '/contact-enquiries' },
+  { title: 'Contact Enquiries', group: 'Customers', to: '/contact-enquiries', keywords: 'contact enquiries messages', path: '/contact-enquiries' },
   { title: 'Coupons', group: 'Marketing', to: '/coupons', keywords: 'coupons promo discount code', path: '/coupons' },
   { title: 'Banners', group: 'Marketing', to: '/banners', keywords: 'banners hero images', path: '/banners' },
   { title: 'Slider Messages', group: 'Marketing', to: '/slider-messages', keywords: 'slider announcement bar messages', path: '/slider-messages' },
@@ -184,6 +185,7 @@ const NAV_SECTIONS = [
       { to: '/variants', label: 'Variants', icon: Package },
       { to: '/reviews', label: 'Product Reviews', icon: Star },
       { label: 'Orders', icon: ShoppingBag, isAccordion: true },
+      { to: '/bulk-orders', label: 'Bulk Orders', icon: Package },
     ],
   },
   {
@@ -212,7 +214,7 @@ const NAV_SECTIONS = [
   },
 ];
 
-let globalSidebarScrollTop = 0;
+let globalSidebarScrollTop;
 
 const Sidebar = ({
   admin,
@@ -222,26 +224,46 @@ const Sidebar = ({
   location,
   currentStatusParam,
   orderCounts,
+  pendingCounts,
   setSidebarOpen,
   handleLogout,
   navigate,
 }) => {
   const navRef = useRef(null);
 
+  const saveTimer = useRef(null);
+
+  const savePosition = () => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    try {
+      sessionStorage.setItem('admin_sidebar_scroll', String(globalSidebarScrollTop));
+    } catch {}
+  };
+
   useLayoutEffect(() => {
-    if (navRef.current) {
-      const saved = sessionStorage.getItem('admin_sidebar_scroll');
-      const targetScroll = saved !== null ? Number(saved) : globalSidebarScrollTop;
-      navRef.current.scrollTop = targetScroll;
+    if (globalSidebarScrollTop === undefined) {
+      try {
+        globalSidebarScrollTop = Number(sessionStorage.getItem('admin_sidebar_scroll')) || 0;
+      } catch {
+        globalSidebarScrollTop = 0;
+      }
     }
-  });
+    navRef.current.scrollTop = globalSidebarScrollTop;
+    const flush = () => {
+      if (saveTimer.current !== null) savePosition();
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
 
   const handleScroll = (e) => {
-    const top = e.currentTarget.scrollTop;
-    globalSidebarScrollTop = top;
-    try {
-      sessionStorage.setItem('admin_sidebar_scroll', String(top));
-    } catch {}
+    globalSidebarScrollTop = e.currentTarget.scrollTop;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(savePosition, 150);
   };
 
   return (
@@ -361,7 +383,12 @@ const Sidebar = ({
                 onClick={() => setSidebarOpen(false)}
               >
                 <Icon size={17} strokeWidth={1.5} />
-                {label}
+                <span className="min-w-0">{label}</span>
+                {pendingCounts[to] > 0 && (
+                  <span aria-label={pendingCounts[to] + ' new'} className="ml-auto shrink-0 min-w-5 rounded-full bg-rose-100 px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums text-rose-900">
+                    {pendingCounts[to]}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -541,6 +568,30 @@ const AdminLayout = ({ children, title = '' }) => {
       return new Set(JSON.parse(localStorage.getItem('admin_dismissed_notifs') || '[]'));
     } catch { return new Set(); }
   });
+  const [pendingCounts, setPendingCounts] = useState({});
+  useEffect(() => {
+    if (!admin) return;
+    let request = 0;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const id = ++request;
+      try {
+        const { data } = await api.get('/admin/pending-counts');
+        if (request === id) setPendingCounts(data.counts || {});
+      } catch { /* Retry on the next poll. */ }
+    };
+    refresh();
+    const timer = setInterval(refresh, 10000);
+    window.addEventListener('pendingCountsChanged', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      request++;
+      clearInterval(timer);
+      window.removeEventListener('pendingCountsChanged', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [admin]);
+
   const [orderCounts, setOrderCounts] = useState({});
   const [ordersOpen, setOrdersOpen] = useState(() => {
     return location.pathname === '/orders';
@@ -733,6 +784,7 @@ const AdminLayout = ({ children, title = '' }) => {
     location,
     currentStatusParam,
     orderCounts,
+    pendingCounts,
     setSidebarOpen,
     handleLogout,
     navigate,

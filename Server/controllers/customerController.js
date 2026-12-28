@@ -7,7 +7,7 @@ const REAL_ORDER_STATUSES = ['PAID', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_
 const isCodOrder = (o) => /cod|cash on delivery/i.test(String(o.paymentMethod || ''));
 // Money received: paid orders, plus COD orders that were delivered
 const countsAsRevenue = (o) =>
-  !NON_REVENUE_STATUSES.includes(o.status) && (o.paymentStatus === 'PAID' || (o.status === 'DELIVERED' && isCodOrder(o)));
+  !NON_REVENUE_STATUSES.includes(o.status) && o.paymentStatus === 'PAID';
 // A real order, as opposed to an abandoned unpaid online checkout
 const isRealOrder = (o) =>
   ['PAID', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(o.paymentStatus) || isCodOrder(o) || REAL_ORDER_STATUSES.includes(o.status);

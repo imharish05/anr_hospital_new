@@ -276,6 +276,8 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
   if (!order) return null;
 
   const hasShipment = Boolean(shipment?.awbCode);
+  const canCancelShipment = hasShipment &&
+    !['OUT_FOR_DELIVERY', 'DELIVERED'].includes(orderStatus ?? order?.status);
   const viaShiprocket = shipment?.provider === 'shiprocket';
   const awbPending = Boolean(shipment?.shiprocketOrderId) && !shipment?.awbCode;
   const shippable = SHIPPABLE.includes(orderStatus);
@@ -744,7 +746,7 @@ const OrderShipmentPanel = ({ order, onOrderChange }) => {
           aria-modal="true"
           aria-labelledby="shipment-confirm-title"
           onClick={() => !busy && setConfirmAction(null)}
-          className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-neutral-950/55 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-neutral-950/55"
         >
           <div
             onClick={(e) => e.stopPropagation()}

@@ -20,4 +20,8 @@ router.get('/:id', verifyAdmin, hasPermission('view_orders'), getOne);
 router.patch('/:id/status', verifyAdmin, hasPermission('update_orders'), updateStatus);
 router.put('/:id/status', verifyAdmin, hasPermission('update_orders'), updateStatus);
 
+const { record } = require('../controllers/codController');
+router.post('/:id/cod/collect', verifyAdmin, hasPermission('update_orders'), record(false));
+router.post('/:id/cod/settle', verifyAdmin, hasPermission('update_orders'), hasPermission('view_payments'), record(true));
+
 module.exports = router;

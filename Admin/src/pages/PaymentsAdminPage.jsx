@@ -1,3 +1,4 @@
+import CodAction from '../components/CodAction';
 import { useEffect, useState, useMemo } from 'react';
 import AdminLayout from '../components/AdminLayout';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
@@ -19,6 +20,9 @@ const PaymentsAdminPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [tab, setTab] = useState('All payments');
+  const [stage, setStage] = useState('All COD orders');
+  const [revision, reload] = useState(0);
   const [limit, setLimit] = useState(10);
 
   useEffect(() => {
@@ -40,44 +44,54 @@ const PaymentsAdminPage = () => {
       }
     };
     fetchPaymentData();
-  }, []);
+  }, [revision]);
 
-  // Compute metric cards for INR (Razorpay)
-  const inrSummary = data.summary.find(s => s.currency === 'INR') || { totalRevenue: 0, transactionCount: 0 };
-  const inrRefunded = data.refundedSummary.find(s => s.currency === 'INR')?.totalRefunded || 0;
-
-  const statCards = [
-    {
-      label: 'Total Collected (Razorpay)',
-      value: `₹${inrSummary.totalRevenue.toLocaleString('en-IN')}`,
-      sub: `${inrSummary.transactionCount} successful transactions`
-    },
-    {
-      label: 'Total Refunded',
-      value: `₹${inrRefunded.toLocaleString('en-IN')}`,
-      sub: 'OOS or cancelled refunds'
+  const codTab = tab === 'Cash on delivery';
+  const tabs = ['All payments', 'Online', 'Cash on delivery'];
+  const current = useMemo(() => data.payments.filter(p => tab === tabs[0] || p.cod === codTab), [data.payments, tab]);
+  const valid = current.filter(p => !['CANCELLED','REFUNDED','EXPIRED','PAYMENT_RECEIVED_STOCK_FAILED'].includes(p.orderStatus));
+  const collected = valid.filter(p => p.status === 'PAID');
+  const pending = valid.filter(p => p.status === 'UNPAID');
+  const currencyTotal = list => {
+    const totals = new Map();
+    for (const p of list) {
+      const code = p.currency || 'INR';
+      totals.set(code, (totals.get(code) || 0) + p.amount);
     }
-  ];
+    return Array.from(totals, ([currency, sum]) => sum.toLocaleString('en-IN', { style: 'currency', currency })).join(' + ') || 'INR 0';
+  };
+  const card = (label, rows) => ({ label, value: currencyTotal(rows), sub: rows.length + ' orders' });
+  const statCards = codTab ? [
+    { label: 'Total COD orders', value: current.length, sub: 'All order stages' },
+    card('Pending collection', pending),
+    card('Collected', collected),
+    card('Awaiting settlement', collected.filter(p => !p.receipt?.settledAt)),
+    card('Settled', collected.filter(p => p.receipt?.settledAt))
+  ] : [card('Total collected', collected), card('Refunded', current.filter(p => p.status === 'REFUNDED'))];
 
-  // Filter transactions by Order ID / Order Number or Gateway Reference
   const filteredPayments = useMemo(() => {
-    if (!searchQuery.trim()) return data.payments;
+    const rows = !codTab || stage === 'All COD orders' ? current : current.filter(p => {
+      if (stage === 'Settled') return Boolean(p.receipt?.settledAt);
+      if (p.orderStatus !== 'DELIVERED') return false;
+      return stage === 'Ready to collect' ? p.status === 'UNPAID' : p.status === 'PAID' && !p.receipt?.settledAt;
+    });
+    if (!searchQuery.trim()) return rows;
     const q = searchQuery.trim().toLowerCase();
-    return data.payments.filter(p => {
+    return rows.filter(p => {
       const orderNoMatch = p.orderNo && String(p.orderNo).toLowerCase().includes(q);
       const idMatch = p.id && String(p.id).toLowerCase().includes(q);
       const refMatch = p.ref && String(p.ref).toLowerCase().includes(q);
       const customerMatch = (p.customerName && p.customerName.toLowerCase().includes(q)) ||
                             (p.customerEmail && p.customerEmail.toLowerCase().includes(q));
-      return orderNoMatch || idMatch || refMatch || customerMatch;
+      return p.receipt?.reference?.toLowerCase().includes(q) || orderNoMatch || idMatch || refMatch || customerMatch;
     });
-  }, [data.payments, searchQuery]);
+  }, [current, searchQuery, codTab, stage]);
 
   const totalPages = Math.max(1, Math.ceil(filteredPayments.length / limit));
 
   useEffect(() => {
     setPage(1);
-  }, [searchQuery, limit]);
+  }, [searchQuery, limit, tab, stage]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
@@ -105,6 +119,12 @@ const PaymentsAdminPage = () => {
         'Currency': p.currency,
         'Payment Method': p.method,
         'Gateway Reference': p.ref,
+        'Order stage': p.orderStatus,
+        'Collected by': p.receipt?.collectedBy || '',
+        'Collected at': p.receipt?.collectedAt || '',
+        'Settled by': p.receipt?.settledBy || '',
+        'Settled at': p.receipt?.settledAt || '',
+        'Settlement reference': p.receipt?.reference || '',
         'Payment Status': p.status ? p.status.replace(/_/g, ' ') : '',
         'Customer Name': p.customerName || 'N/A',
         'Customer Email': p.customerEmail || 'N/A',
@@ -143,7 +163,11 @@ const PaymentsAdminPage = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+          <div className="flex gap-4 border-b mb-4">
+            {tabs.map(t => <button key={t} type="button" aria-pressed={tab === t} onClick={() => { setTab(t); setStage('All COD orders'); setSearchQuery(''); }}
+              className={'pb-3 text-sm font-semibold border-b-2 ' + (tab === t ? 'border-[#1a175a] text-[#1a175a]' : 'border-transparent text-neutral-500')}>{t}</button>)}
+          </div>
+          <div className={'grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5 ' + (codTab ? 'xl:grid-cols-5' : '')}>
             {statCards.map(s => (
               <div key={s.label} className="bg-white rounded-xl p-5 shadow-sm">
                 <p className="text-brand-grey text-xs mb-1">{s.label}</p>
@@ -154,10 +178,17 @@ const PaymentsAdminPage = () => {
           </div>
 
           <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+            {codTab && (
+              <label className="block px-4 pt-4 text-xs font-semibold">Collection and settlement
+                <select value={stage} onChange={e => setStage(e.target.value)} className="ml-2 border rounded-md px-2 py-2 bg-white">
+                  {['All COD orders', 'Ready to collect', 'Awaiting settlement', 'Settled'].map(item => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+            )}
             <PaginationTop
               search={searchQuery}
               onSearchChange={setSearchQuery}
-              searchPlaceholder="Search by Order ID or Gateway Ref..."
+              searchPlaceholder="Search order, customer or reference..."
               totalItems={filteredPayments.length}
               limit={limit}
               currentPage={page}
@@ -180,7 +211,7 @@ const PaymentsAdminPage = () => {
               <table className="w-full text-sm" aria-label="Payments table">
                 <thead>
                   <tr className="bg-brand-light/40 text-left">
-                    {['Order', 'Amount', 'Method', 'Gateway Ref', 'Status', 'Date'].map(h => (
+                    {['Order', 'Amount', 'Method', 'Reference', 'Status', 'Order date', ...(codTab ? ['Courier settlement'] : [])].map(h => (
                       <th key={h} className="px-4 py-3 text-xs font-semibold text-brand-grey uppercase tracking-wider">
                         {h}
                       </th>
@@ -190,7 +221,7 @@ const PaymentsAdminPage = () => {
                 <tbody>
                   {paginatedPayments.length === 0 ? (
                     <tr>
-                      <td colSpan="6" className="text-center py-8 text-brand-grey text-xs">
+                      <td colSpan={codTab ? 7 : 6} className="text-center py-8 text-brand-grey text-xs">
                         {searchQuery ? `No transactions match "${searchQuery}".` : 'No transactions found.'}
                       </td>
                     </tr>
@@ -204,7 +235,7 @@ const PaymentsAdminPage = () => {
                             : `₹${p.amount.toLocaleString('en-IN')}`}
                         </td>
                         <td className="px-4 py-3 text-brand-grey">{p.method}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-brand-grey">{p.ref}</td>
+                        <td className="px-4 py-3 font-mono text-xs text-brand-grey">{p.cod ? p.receipt?.reference || '-' : p.ref}</td>
                         <td className="px-4 py-3">
                           <span className={`text-xs px-2 py-0.5 rounded-full ${PAY_STATUS[p.status] || 'bg-gray-100'}`}>
                             {p.status ? p.status.replace(/_/g, ' ') : ''}
@@ -217,6 +248,20 @@ const PaymentsAdminPage = () => {
                             year: 'numeric',
                           })}
                         </td>
+                        {codTab && (
+                          <td className="px-4 py-3 text-xs">
+                            <div>{p.orderStatus.replaceAll('_',' ')}</div>
+                            {p.status === 'PAID' && !p.receipt?.collectedAt && <div>Previously marked paid. Collector not recorded.</div>}
+                            {p.receipt?.collectedAt && <div>Collected by {p.receipt.collectedBy} &middot; {new Date(p.receipt.collectedAt).toLocaleString('en-IN')}</div>}
+                            {p.receipt?.settledAt && <div className="text-emerald-700">Settled by {p.receipt.settledBy} &middot; {new Date(p.receipt.settledAt).toLocaleString('en-IN')}</div>}
+                            {p.orderStatus === 'DELIVERED' && !p.receipt?.settledAt && <>
+                              <div>{p.status === 'PAID' ? 'Awaiting settlement' : 'Awaiting collection'}</div>
+                              <CodAction settle={p.status === 'PAID'} onSaved={() => reload(n => n + 1)}
+                                order={{ id:p.id, orderNo:p.orderNo, paymentMethod:p.method, status:p.orderStatus,
+                                  paymentStatus:p.status, totalAmount:p.amount, currency:p.currency }} />
+                            </>}
+                          </td>
+                        )}
                       </tr>
                     ))
                   )}

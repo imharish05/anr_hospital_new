@@ -124,6 +124,8 @@ app.use('/api/coupons',     require('./routes/couponRoutes'));
 app.use('/api/site-settings', require('./routes/siteSettingRoutes'));
 app.use('/api/settings', require('./routes/siteSettingRoutes'));
 app.use('/api/reviews',       require('./routes/reviewRoutes'));
+app.get('/api/admin/pending-counts', require('./middleware/auth').verifyAdmin, require('./controllers/pendingCounts'));
+app.use('/api/bulk-orders', require('./routes/bulkOrderRoutes'));
 app.use('/api/contact-enquiries', require('./routes/contactEnquiryRoutes'));
 app.use('/api/roles',             require('./routes/roleRoutes'));
 app.use('/api/admin-users',       require('./routes/adminUserRoutes'));

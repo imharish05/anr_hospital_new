@@ -34,7 +34,7 @@ const ContactEnquiry = sequelize.define('ContactEnquiry', {
     allowNull: false,
   },
   status: {
-    type: DataTypes.ENUM('PENDING', 'IN_PROGRESS', 'RESOLVED'),
+    type: DataTypes.ENUM(...require('../services/enquiryScope').bulkStatuses),
     allowNull: false,
     defaultValue: 'PENDING',
   },

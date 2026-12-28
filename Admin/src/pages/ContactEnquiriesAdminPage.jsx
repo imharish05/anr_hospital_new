@@ -1,4 +1,7 @@
-import { useEffect, useState, useMemo } from 'react';
+import { stages, parseBulkEnquiry } from '../utils/bulkRequests';
+import { useEffect, useState, useRef } from 'react';
+import { useSelector } from 'react-redux';
+import { checkPermission } from '../utils/rbac';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mail, Search, Trash2, RefreshCw,
@@ -6,62 +9,28 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import AdminLayout from '../components/AdminLayout';
-import { PaginationTop, PaginationBottom } from '../components/Pagination';
+import { PaginationBottom } from '../components/Pagination';
 import api from '../services/api';
 import { safeBackdropProps } from '../utils/modalBackdrop';
 
-const isBulkEnquiryItem = (item) =>
-  Boolean(
-    String(item?.subject || '').toLowerCase().includes('bulk order') ||
-    String(item?.message || '').includes('[BULK INSTITUTIONAL ENQUIRY]')
-  );
+const rowGrid = 'px-4 gap-3 lg:grid-cols-[18px_100px_minmax(0,1.1fr)_minmax(0,1fr)_140px_70px]';
 
-const parseBulkEnquiry = (item) => {
-  const raw = String(item?.message || '');
-  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const out = {
-    organization: '',
-    estimatedUnits: '',
-    category: '',
-    embroidery: '',
-    deliveryAddress: '',
-    customization: '',
-    extraNotes: [],
-  };
-
-  for (const line of lines) {
-    if (line === '[BULK INSTITUTIONAL ENQUIRY]') continue;
-    if (line.startsWith('Organization:')) out.organization = line.replace('Organization:', '').trim();
-    else if (line.startsWith('Estimated Units:')) out.estimatedUnits = line.replace('Estimated Units:', '').trim();
-    else if (line.startsWith('Apparel Category:')) out.category = line.replace('Apparel Category:', '').trim();
-    else if (line.startsWith('Embroidery Required:')) out.embroidery = line.replace('Embroidery Required:', '').trim();
-    else if (line.startsWith('Delivery Address:')) out.deliveryAddress = line.replace('Delivery Address:', '').trim();
-    else if (line.startsWith('Embroidery Details:')) out.customization = line.replace('Embroidery Details:', '').trim();
-    else if (line.startsWith('Customization:')) out.customization = line.replace('Customization:', '').trim();
-    else if (line.startsWith('Colors, Sizes & Notes:')) {
-      const rest = line.replace('Colors, Sizes & Notes:', '').trim();
-      if (rest) out.extraNotes.push(rest);
-    } else if (line.startsWith('Notes:')) {
-      const rest = line.replace('Notes:', '').trim();
-      if (rest.startsWith('Delivery Address:')) {
-        out.deliveryAddress = rest.replace('Delivery Address:', '').trim();
-      } else if (rest) {
-        out.extraNotes.push(rest);
-      }
-    } else {
-      out.extraNotes.push(line);
-    }
-  }
-  return out;
-};
-
-const ContactEnquiriesAdminPage = () => {
+const ContactEnquiriesAdminPage = ({ bulk = false }) => {
+  const admin = useSelector(state => state.auth.admin);
+  const canUpdate = checkPermission(admin, bulk ? 'update_orders' : 'manage_customers');
+  const labels = bulk ? stages : { PENDING: 'New', IN_PROGRESS: 'In progress', RESOLVED: 'Resolved' };
+  const stageOptions = Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>);
+  const canDelete = checkPermission(admin, 'delete_contact_enquiry');
+  const endpoint = bulk ? '/bulk-orders' : '/contact-enquiries';
+  const title = bulk ? 'Bulk Orders' : 'Contact Enquiries';
+  const latest = useRef(0);
+  const [saving, setSaving] = useState(null);
   const [enquiries, setEnquiries] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [totalEnquiries, setTotalEnquiries] = useState(0);
+
 
   const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('ALL'); // 'ALL' | 'BULK' | 'CONTACT'
+  const [status, setStatus] = useState('ALL');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
   const [total, setTotal] = useState(0);
@@ -84,41 +53,63 @@ const ContactEnquiriesAdminPage = () => {
   }, [modalOpen]);
 
   const loadData = async () => {
+    const request = ++latest.current;
+    setSelectedIds([]);
     try {
       setLoading(true);
       const params = new URLSearchParams({
         page,
         limit,
-        search: search.trim(),
+        search: search.trim(), status,
       });
 
-      const res = await api.get(`/contact-enquiries?${params.toString()}`);
+      const res = await api.get(endpoint + '?' + params.toString());
+      if (request !== latest.current) return;
       if (res.data.success) {
         setEnquiries(res.data.enquiries || []);
         setTotal(res.data.total || 0);
         setTotalPages(res.data.totalPages || 1);
-        setTotalEnquiries(res.data.stats?.totalEnquiries || res.data.total || 0);
+        if (page > (res.data.totalPages || 1)) setPage(res.data.totalPages || 1);
       }
     } catch (err) {
-      console.error('Failed to load contact enquiries:', err);
-      toast.error(err.response?.data?.message || 'Failed to load contact enquiries');
+      if (request === latest.current) toast.error(err.response?.data?.message || 'Failed to load ' + title);
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadData();
-  }, [page, limit, search]);
+    return () => { latest.current += 1; };
+  }, [page, limit, search, status, endpoint]);
 
-  const bulkCount = useMemo(() => enquiries.filter(isBulkEnquiryItem).length, [enquiries]);
-  const contactCount = useMemo(() => enquiries.length - bulkCount, [enquiries, bulkCount]);
+  const visibleEnquiries = enquiries;
 
-  const visibleEnquiries = useMemo(() => {
-    if (typeFilter === 'BULK') return enquiries.filter(isBulkEnquiryItem);
-    if (typeFilter === 'CONTACT') return enquiries.filter((item) => !isBulkEnquiryItem(item));
-    return enquiries;
-  }, [enquiries, typeFilter]);
+  async function updateStage(item, next) {
+    setSaving(item.id);
+    try {
+      const { data } = await api.put(endpoint + '/' + item.id, { status: next });
+      setSelectedEnquiry(prev => prev?.id === item.id ? data.enquiry : prev);
+      window.dispatchEvent(new Event('pendingCountsChanged'));
+      toast.success('Request #' + item.id + ' updated to ' + labels[next]);
+      await loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to save status');
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  const stageControl = item => canUpdate ? (
+    <select value={item.status} aria-label={'Status for request ' + item.id}
+      disabled={saving !== null || loading} onChange={e => updateStage(item, e.target.value)}
+      className={'w-full max-w-[150px] rounded-lg border px-2 py-2 text-xs font-semibold disabled:opacity-60 ' +
+        (item.status === 'PENDING' ? 'bg-amber-50 border-amber-200 text-amber-900' :
+          ['RESOLVED','DELIVERED'].includes(item.status) ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+          'bg-white border-neutral-200 text-indigo-950')}>
+      {stageOptions}
+    </select>
+  ) : <span className="text-sm">{labels[item.status]}</span>;
 
   const handleSelectAll = (e) => {
     if (e.target.checked) {
@@ -141,7 +132,8 @@ const ContactEnquiriesAdminPage = () => {
 
   const executeDelete = async (id) => {
     try {
-      await api.delete(`/contact-enquiries/${id}`);
+      await api.delete(endpoint + '/' + id);
+      window.dispatchEvent(new Event('pendingCountsChanged'));
       toast.success('Enquiry deleted successfully');
       loadData();
     } catch (err) {
@@ -190,7 +182,8 @@ const ContactEnquiriesAdminPage = () => {
             onClick={async () => {
               toast.dismiss(t.id);
               try {
-                await api.delete('/contact-enquiries/bulk', { data: { ids: selectedIds } });
+                await api.delete(endpoint + '/bulk', { data: { ids: selectedIds } });
+                window.dispatchEvent(new Event('pendingCountsChanged'));
                 toast.success(`Deleted ${selectedIds.length} enquiries`);
                 setSelectedIds([]);
                 loadData();
@@ -214,301 +207,101 @@ const ContactEnquiriesAdminPage = () => {
   };
 
   return (
-    <AdminLayout title="Enquiries & Bulk Orders">
-      <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 max-w-7xl mx-auto">
-
-        {/* Title Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-sm">
-          <div>
-            <h1 className="font-playfair text-2xl sm:text-[30px] font-bold text-neutral-900 tracking-tight flex items-center gap-2.5">
-              <Mail className="w-6 h-6 sm:w-7 sm:h-7 text-[#1a175a] flex-shrink-0" />
-              <span>Enquiries &amp; Bulk Orders</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-neutral-500 mt-1">
-              Clearly separated view for institutional bulk orders and general contact messages.
-            </p>
+    <AdminLayout title={title}>
+      <div className="space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-neutral-900">{title}</h1>
+            <span className="rounded-md bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-950">{total}</span>
           </div>
-
-          <button
-            onClick={loadData}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold rounded-xl border border-neutral-300 transition-all shadow-sm self-stretch sm:self-auto flex-shrink-0 cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh Messages
+          <button type="button" disabled={saving !== null || loading} onClick={loadData}
+            className="inline-flex items-center gap-2 rounded-lg bg-white border px-3 h-9 text-xs font-semibold">
+            <RefreshCw size={14} /> Refresh
           </button>
-        </div>
-
-        {/* Differentiated Type Filter Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <button
-            type="button"
-            onClick={() => setTypeFilter('ALL')}
-            className={`text-left p-5 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${
-              typeFilter === 'ALL'
-                ? 'bg-[#1a175a] text-white border-[#1a175a] shadow-md'
-                : 'bg-white text-neutral-900 border-neutral-200/80 hover:border-[#1a175a]/40 shadow-sm'
-            }`}
-          >
-            <div>
-              <p className={`text-[11px] font-semibold uppercase tracking-wider ${typeFilter === 'ALL' ? 'text-blue-200' : 'text-neutral-500'}`}>
-                All Enquiries
-              </p>
-              <p className="text-2xl font-bold mt-1">{totalEnquiries}</p>
+        </header>
+        <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
+          <div className="flex flex-wrap items-center gap-3 p-4">
+            <div className="relative w-full sm:flex-1 sm:max-w-md">
+              <Search size={15} className="absolute left-3 top-3 text-neutral-400" />
+              <input type="search" aria-label={'Search ' + title} value={search} disabled={saving !== null}
+                placeholder={bulk ? 'Search facility, phone or email' : 'Search name, email or subject'}
+                onChange={e => { setSearch(e.target.value); setPage(1); }}
+                className="w-full h-10 pl-9 pr-3 border rounded-lg text-sm" />
             </div>
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${typeFilter === 'ALL' ? 'bg-white/15 text-white' : 'bg-slate-100 text-[#1a175a]'}`}>
-              <Mail className="w-5 h-5" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTypeFilter('BULK')}
-            className={`text-left p-5 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${
-              typeFilter === 'BULK'
-                ? 'bg-[#1a175a] text-white border-[#1a175a] shadow-md'
-                : 'bg-white text-neutral-900 border-neutral-200/80 hover:border-[#1a175a]/40 shadow-sm'
-            }`}
-          >
-            <div>
-              <p className={`text-[11px] font-semibold uppercase tracking-wider ${typeFilter === 'BULK' ? 'text-blue-200' : 'text-neutral-500'}`}>
-                Bulk Orders
-              </p>
-              <p className="text-2xl font-bold mt-1">{bulkCount}</p>
-            </div>
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${typeFilter === 'BULK' ? 'bg-white/15 text-white' : 'bg-indigo-50 text-[#1a175a]'}`}>
-              <Building2 className="w-5 h-5" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTypeFilter('CONTACT')}
-            className={`text-left p-5 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${
-              typeFilter === 'CONTACT'
-                ? 'bg-emerald-700 text-white border-emerald-700 shadow-md'
-                : 'bg-white text-neutral-900 border-neutral-200/80 hover:border-emerald-500/40 shadow-sm'
-            }`}
-          >
-            <div>
-              <p className={`text-[11px] font-semibold uppercase tracking-wider ${typeFilter === 'CONTACT' ? 'text-emerald-100' : 'text-neutral-500'}`}>
-                Contact Messages
-              </p>
-              <p className="text-2xl font-bold mt-1">{contactCount}</p>
-            </div>
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${typeFilter === 'CONTACT' ? 'bg-white/15 text-white' : 'bg-emerald-50 text-emerald-700'}`}>
-              <Mail className="w-5 h-5" />
-            </div>
-          </button>
-        </div>
-
-        {/* Filter & Search Bar */}
-        <div className="bg-white p-4 rounded-2xl border border-neutral-200/80 shadow-sm flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 sm:max-w-md">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="text"
-              placeholder="Search name, hospital, email, subject..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="w-full pl-10 pr-9 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1a175a]/20 focus:border-[#1a175a]"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => { setSearch(''); setPage(1); }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 p-0.5"
-                title="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+            <select value={status} aria-label="Filter by status" disabled={saving !== null}
+              onChange={e => { setStatus(e.target.value); setPage(1); }}
+              className="h-10 rounded-lg border px-3 text-sm bg-white">
+              <option value="ALL">All statuses</option>
+              {stageOptions}
+            </select>
+            {selectedIds.length > 0 && <button onClick={handleBulkDelete} className="text-xs text-red-700 font-semibold">Delete selected ({selectedIds.length})</button>}
+            <label className="ml-auto flex items-center gap-2 text-xs text-neutral-600">Rows
+              <select value={limit} onChange={e => { setLimit(Number(e.target.value)); setPage(1); }}
+                className="h-10 rounded-lg border bg-white px-2">
+                {[10,15,25,50,100].map(n => <option key={n}>{n}</option>)}
+              </select>
+            </label>
           </div>
-
-          {selectedIds.length > 0 && (
-            <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-              <button
-                onClick={handleBulkDelete}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-semibold transition-all w-full sm:w-auto shadow-2xs"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Delete Selected ({selectedIds.length})
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Data Table */}
-        <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm overflow-hidden">
-          <PaginationTop
-            page={page}
-            limit={limit}
-            total={total}
-            onPageChange={setPage}
-            onLimitChange={(l) => { setLimit(l); setPage(1); }}
-          />
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[820px]">
-              <thead>
-                <tr className="bg-neutral-50 border-b border-neutral-200 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
-                  <th className="p-4 w-10">
-                    <input
-                      type="checkbox"
-                      checked={visibleEnquiries.length > 0 && selectedIds.length === visibleEnquiries.length}
-                      onChange={handleSelectAll}
-                      className="rounded border-neutral-300 text-[#1a175a] focus:ring-[#1a175a]"
-                    />
-                  </th>
-                  <th className="p-4 whitespace-nowrap">Type</th>
-                  <th className="p-4 whitespace-nowrap">Date &amp; Time</th>
-                  <th className="p-4 whitespace-nowrap">Contact / Facility</th>
-                  <th className="p-4 whitespace-nowrap">Email / Phone</th>
-                  <th className="p-4 whitespace-nowrap">Summary</th>
-                  <th className="p-4 text-right whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100 text-sm">
-                {loading ? (
-                  <tr>
-                    <td colSpan="7" className="p-8 text-center text-neutral-400">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <RefreshCw className="w-6 h-6 animate-spin text-[#1a175a]" />
-                        <span>Loading enquiries...</span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : visibleEnquiries.length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="p-8 text-center text-neutral-500">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <Mail className="w-8 h-8 text-neutral-300" />
-                        <span className="font-semibold text-neutral-700">No enquiries found</span>
-                        <span className="text-xs text-neutral-400">Try switching the filter tab or clearing your search.</span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  visibleEnquiries.map((item) => {
-                    const isBulk = isBulkEnquiryItem(item);
-                    const parsedBulk = isBulk ? parseBulkEnquiry(item) : null;
-                    return (
-                      <tr key={item.id} className="hover:bg-neutral-50/70 transition-colors">
-                        <td className="p-4">
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(item.id)}
-                            onChange={() => handleSelectOne(item.id)}
-                            className="rounded border-neutral-300 text-[#1a175a] focus:ring-[#1a175a]"
-                          />
-                        </td>
-                        <td className="p-4 whitespace-nowrap">
-                          {isBulk ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-[#1a175a] border border-indigo-200/80">
-                              <Building2 className="w-3 h-3" />
-                              Bulk Order
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                              <Mail className="w-3 h-3" />
-                              Contact
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-4 text-xs text-neutral-500 whitespace-nowrap">
-                          {new Date(item.createdAt).toLocaleString('en-IN', {
-                            month: 'short', day: 'numeric', year: 'numeric',
-                            hour: '2-digit', minute: '2-digit'
-                          })}
-                        </td>
-                        <td className="p-4 min-w-[140px] max-w-[200px]">
-                          <div className="font-semibold text-neutral-900 truncate">{item.name}</div>
-                          {isBulk && parsedBulk?.organization && (
-                            <div className="text-[11px] text-neutral-500 truncate mt-0.5">
-                              {parsedBulk.organization}
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-4 text-xs space-y-0.5 min-w-[180px] max-w-[230px]">
-                          <a
-                            href={`mailto:${item.email}`}
-                            className="text-[#1a175a] hover:underline font-medium block truncate"
-                            title={item.email}
-                          >
-                            {item.email}
-                          </a>
-                          {item.phone && (
-                            <span className="text-neutral-500 block truncate" title={item.phone}>
-                              {item.phone}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-4 text-xs min-w-[220px] max-w-sm">
-                          {isBulk ? (
-                            <div className="space-y-0.5">
-                              <div className="font-semibold text-neutral-800 truncate">
-                                {[parsedBulk?.category, parsedBulk?.estimatedUnits].filter(Boolean).join(' • ') || item.subject}
-                              </div>
-                              {parsedBulk?.deliveryAddress && (
-                                <div className="text-neutral-500 truncate" title={parsedBulk.deliveryAddress}>
-                                  {parsedBulk.deliveryAddress}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="space-y-0.5">
-                              <div className="font-semibold text-neutral-800 truncate" title={item.subject}>
-                                {item.subject || 'General Inquiry'}
-                              </div>
-                              <p className="text-neutral-500 truncate" title={item.message}>
-                                {item.message}
-                              </p>
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => openDetailModal(item)}
-                              className="p-1.5 text-neutral-500 hover:text-[#1a175a] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                              title="View Details"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(item.id, item.name)}
-                              className="p-1.5 text-neutral-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                              title="Delete"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+          <div className={rowGrid + ' hidden lg:grid bg-slate-50 text-xs font-semibold text-slate-600 border-t py-3'}>
+            <div>{canDelete && <input type="checkbox" aria-label="Select all on this page" checked={enquiries.length > 0 && selectedIds.length === enquiries.length} onChange={handleSelectAll} />}</div>
+            <span>Received</span>
+            <span>{bulk ? 'Facility & contact' : 'Customer'}</span>
+            <span>{bulk ? 'Request' : 'Message'}</span>
+            <span>Status</span>
+            <span className="text-right">Actions</span>
           </div>
-
-          <PaginationBottom
-            page={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-          />
-        </div>
+          {loading ? <p role="status" className="border-t py-10 text-center text-sm">Loading...</p> :
+            !enquiries.length ? <div className="border-t py-12 text-center text-sm text-neutral-600">
+              {status !== 'ALL' || search ? 'No matches. Clear your search or change the status.' : bulk ? 'New bulk order requests will appear here.' : 'New contact messages will appear here.'}
+            </div> :
+            enquiries.map(item => {
+              const details = bulk ? parseBulkEnquiry(item) : null;
+              const received = new Date(item.createdAt);
+              return (
+                <article key={item.id} className={rowGrid + ' grid grid-cols-[1fr_auto] items-center border-t py-4 hover:bg-slate-50'}>
+                  <div className="lg:block flex items-center gap-2">
+                    {canDelete && <input type="checkbox" aria-label={'Select request ' + item.id}
+                      checked={selectedIds.includes(item.id)} onChange={() => handleSelectOne(item.id)} />}
+                    <span className="lg:hidden text-xs text-slate-500">#{item.id}</span>
+                  </div>
+                  <div className="text-xs text-slate-500 text-right lg:text-left">
+                    <div className="font-medium text-neutral-800">{received.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div>
+                    {received.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}
+                  </div>
+                  <div className="min-w-0 col-span-2 lg:col-span-1 text-xs space-y-1">
+                    <div className="text-sm font-semibold text-neutral-900 break-words">{details?.organization || item.name}</div>
+                    {details?.organization && details.organization !== item.name && <div>{item.name}</div>}
+                    <a className="block break-all text-indigo-900 hover:underline" href={'mailto:' + item.email}>{item.email}</a>
+                    {item.phone && <a className="block text-slate-600 hover:underline" href={'tel:' + item.phone}>{item.phone}</a>}
+                  </div>
+                  <div className="min-w-0 col-span-2 lg:col-span-1 space-y-1 text-xs text-slate-600">
+                    <button type="button" className="block text-left font-semibold text-neutral-900 hover:underline break-words" onClick={() => openDetailModal(item)}>
+                      #{item.id} &middot; {details?.category || item.subject}
+                    </button>
+                    {bulk ? <>
+                      <div>{details.estimatedUnits}</div>
+                      {details.embroidery && <div>Embroidery &middot; {details.embroidery}</div>}
+                    </> : <p className="line-clamp-2 break-words">{item.message}</p>}
+                  </div>
+                  <div className="min-w-0">{stageControl(item)}</div>
+                  <div className="flex justify-end items-center">
+                    <button type="button" title="View details" aria-label={'View request ' + item.id} onClick={() => openDetailModal(item)} className="p-2 rounded-md text-indigo-950 hover:bg-indigo-50"><Eye size={16} /></button>
+                    {canDelete && <button type="button" title="Delete" aria-label={'Delete request ' + item.id} onClick={() => handleDelete(item.id,item.name)} className="p-2 rounded-md text-neutral-500 hover:text-red-700"><Trash2 size={16} /></button>}
+                  </div>
+                </article>
+              );
+            })}
+          {totalPages > 1 && <PaginationBottom page={page} total={total} limit={limit} totalPages={totalPages} onPageChange={setPage} />}
+        </section>
 
         {/* View Details Modal */}
         <AnimatePresence>
           {modalOpen && selectedEnquiry && (() => {
-            const modalIsBulk = isBulkEnquiryItem(selectedEnquiry);
+            const modalIsBulk = bulk;
             const bulkInfo = modalIsBulk ? parseBulkEnquiry(selectedEnquiry) : null;
             return (
               <div
-                className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-black/50 backdrop-blur-sm"
+                className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-black/50"
                 {...safeBackdropProps(() => setModalOpen(false))}
               >
                 <motion.div
@@ -516,7 +309,7 @@ const ContactEnquiriesAdminPage = () => {
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.96, y: 8 }}
                   transition={{ duration: 0.2, ease: 'easeOut' }}
-                  className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-neutral-200"
+                  className="bg-white rounded-2xl shadow-md w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-neutral-200"
                 >
                   {/* Modal Header */}
                   <div className="flex items-center justify-between p-4 sm:p-5 border-b border-neutral-100 bg-neutral-50/60 flex-shrink-0">
@@ -534,7 +327,7 @@ const ContactEnquiriesAdminPage = () => {
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             modalIsBulk ? 'bg-indigo-50 text-[#1a175a] border border-indigo-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           }`}>
-                            {modalIsBulk ? 'Bulk Order' : 'Contact'}
+                            {labels[selectedEnquiry.status]}
                           </span>
                         </div>
                         <p className="text-xs text-neutral-500 truncate mt-0.5">

@@ -161,7 +161,7 @@ const DashboardPage = () => {
   ];
 
   // Revenue chart. Built from the server's per-day totals, so it always agrees with the
-  // Total Revenue card: paid orders plus delivered COD orders, never refunded or cancelled ones.
+  // Total Revenue card: paid orders including confirmed COD collections, never refunded or cancelled ones.
   const chartData = useMemo(() => {
     const today = new Date();
     const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());

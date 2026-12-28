@@ -379,6 +379,9 @@ const CartPage = () => {
                       </p>
                     </div>
 
+                    {cartItems.some(item => item.embroidery) && (
+                      <p className="mb-3 text-sm text-slate-700">Custom-embroidered items cannot be returned. This order requires online payment and cannot be cancelled.</p>
+                    )}
                     {/* Primary CTA: Checkout */}
                     <button
                       type="button"

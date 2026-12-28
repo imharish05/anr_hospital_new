@@ -1,3 +1,5 @@
+import OrderInvoice, { printOrderInvoice } from '../OrderInvoice';
+import { formatAddressLines } from '../../utils/orderAddress';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -17,7 +19,6 @@ import {
   Lock,
   Sparkles,
   MessageSquare,
-  ChevronDown,
 } from 'lucide-react';
 import { OrderCardSkeleton } from '../SkeletonLoaders';
 import { formatColorLabel } from '../../context/CartContext';
@@ -36,6 +37,44 @@ const ORDER_STEPS = [
   { id: 'OUT_FOR_DELIVERY', label: 'Out for Delivery' },
   { id: 'DELIVERED', label: 'Delivered' },
 ];
+
+function OrderTimeline({ stepIdx }) {
+  const viewport = React.useRef(null);
+
+  React.useLayoutEffect(() => {
+    const el = viewport.current;
+    const centerStep = () => {
+      const stepWidth = el.scrollWidth / ORDER_STEPS.length;
+      el.scrollLeft = stepWidth * (stepIdx + 0.5) - el.clientWidth / 2;
+    };
+    centerStep();
+    const observer = new ResizeObserver(centerStep);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [stepIdx]);
+
+  return (
+    <div ref={viewport} role="region" aria-label="Order progress" tabIndex={0}
+      className="overflow-x-auto overscroll-x-contain py-2">
+      <ol className="flex min-w-[42rem]">
+        {ORDER_STEPS.map((step, i) => (
+          <li key={step.id} aria-current={stepIdx === i ? 'step' : undefined}
+            className="relative flex min-w-0 flex-1 flex-col items-center text-center">
+            {i < ORDER_STEPS.length - 1 && (
+              <span aria-hidden="true" className={`absolute left-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${i < stepIdx ? 'bg-[#1A175A]' : 'bg-slate-200'}`} />
+            )}
+            <span className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 ${i <= stepIdx ? 'border-[#1A175A] bg-[#1A175A] text-white' : 'border-slate-200 bg-white'}`}>
+              {i <= stepIdx ? <Check className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-slate-200" />}
+            </span>
+            <span className={`mt-2 whitespace-nowrap text-xs font-bold ${i <= stepIdx ? 'text-[#1A175A]' : 'text-slate-500'}`}>
+              {step.label}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 const getStepIndex = (status) => {
   switch (String(status || '').toUpperCase()) {
@@ -101,32 +140,6 @@ const formatCompactDateTime = (val) => {
   return `${datePart}, ${timePart}`;
 };
 
-const formatAddressLines = (addr, fallbackUser) => {
-  if (!addr || typeof addr !== 'object') {
-    return {
-      name: fallbackUser?.name || 'Customer',
-      line: 'Address details unavailable',
-      phone: fallbackUser?.phone || '',
-      email: fallbackUser?.email || '',
-    };
-  }
-  const name = addr.fullName || addr.name || fallbackUser?.name || 'Customer';
-  const parts = [
-    addr.addressLine1 || addr.street || addr.address,
-    addr.addressLine2 || addr.apartment,
-    addr.city,
-    addr.state,
-    addr.pincode || addr.postalCode || addr.zip,
-    addr.country || 'India',
-  ].filter(Boolean);
-  return {
-    name,
-    line: parts.join(', '),
-    phone: addr.phone || addr.mobile || fallbackUser?.phone || '',
-    email: addr.email || fallbackUser?.email || '',
-  };
-};
-
 const formatVariantText = (it) => {
   if (it.selectedVariant && typeof it.selectedVariant === 'object') {
     return Object.entries(it.selectedVariant)
@@ -139,102 +152,6 @@ const formatVariantText = (it) => {
   ]
     .filter(Boolean)
     .join(' • ');
-};
-
-const openPrintableInvoice = (ord, user) => {
-  const orderRef = ord.orderNumber || ord.id;
-  const ship = formatAddressLines(ord.shippingAddress, user);
-  const items = Array.isArray(ord.items) ? ord.items : [];
-  const subtotal = Number(ord.subtotal || 0);
-  const shipping = Number(ord.shippingAmount || 0);
-  const discount = Number(ord.discountAmount || 0) + Number(ord.couponDiscount || 0);
-  const total = Number(ord.totalAmount || 0);
-
-  const rowsHtml = items
-    .map((it) => {
-      const name = it.name || it.productName || 'Medical Uniform';
-      const variant = formatVariantText(it);
-      const qty = Number(it.quantity || 1);
-      const unit = Number(it.unitPrice ?? it.price ?? 0);
-      const lineTotal = Number(it.totalPrice ?? unit * qty);
-      return `
-        <tr>
-          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;">
-            <div style="font-weight:700;color:#0f172a;">${name}</div>
-            ${variant ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${variant}</div>` : ''}
-          </td>
-          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:center;">${qty}</td>
-          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">₹${unit.toLocaleString('en-IN')}</td>
-          <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">₹${lineTotal.toLocaleString('en-IN')}</td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  const html = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>Invoice - Order #${orderRef}</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 32px; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1A175A; padding-bottom: 16px; margin-bottom: 24px; }
-    .brand { font-size: 20px; font-weight: 900; color: #1A175A; }
-    .meta { text-align: right; font-size: 12px; color: #475569; }
-    table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13px; }
-    th { text-align: left; padding: 10px 8px; background: #f8fafc; border-bottom: 1px solid #cbd5e1; font-size: 11px; text-transform: uppercase; color: #475569; }
-    .totals { margin-top: 20px; margin-left: auto; width: 280px; font-size: 13px; }
-    .totals-row { display: flex; justify-content: space-between; padding: 5px 0; color: #475569; }
-    .totals-final { display: flex; justify-content: space-between; padding: 10px 0; margin-top: 6px; border-top: 2px solid #0f172a; font-weight: 900; font-size: 15px; color: #1A175A; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <div class="brand">ANR HOSPITAL GARMENTS</div>
-      <div style="font-size:12px;color:#475569;margin-top:4px;">Banashankari, Bangalore, Karnataka</div>
-    </div>
-    <div class="meta">
-      <div style="font-weight:800;font-size:14px;color:#0f172a;">TAX INVOICE / RECEIPT</div>
-      <div>Order #${orderRef}</div>
-      <div>Date: ${formatShortDate(ord.createdAt)}</div>
-      <div>Status: ${ord.paymentStatus || ord.status}</div>
-    </div>
-  </div>
-  <div style="font-size:12px;margin-bottom:20px;">
-    <div style="font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:4px;">Billed & Shipped To</div>
-    <div style="font-weight:700;font-size:14px;">${ship.name}</div>
-    <div>${ship.line}</div>
-    ${ship.phone ? `<div>Phone: ${ship.phone}</div>` : ''}
-    ${ship.email ? `<div>Email: ${ship.email}</div>` : ''}
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th>Item Description</th>
-        <th style="text-align:center;">Qty</th>
-        <th style="text-align:right;">Unit Price</th>
-        <th style="text-align:right;">Amount</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-  <div class="totals">
-    <div class="totals-row"><span>Subtotal</span><span>₹${subtotal.toLocaleString('en-IN')}</span></div>
-    <div class="totals-row"><span>Shipping Fee</span><span>${shipping > 0 ? `₹${shipping.toLocaleString('en-IN')}` : 'FREE'}</span></div>
-    ${discount > 0 ? `<div class="totals-row"><span>Discount</span><span>-₹${discount.toLocaleString('en-IN')}</span></div>` : ''}
-    <div class="totals-final"><span>Total Value (Incl. GST)</span><span>₹${total.toLocaleString('en-IN')}</span></div>
-  </div>
-  <script>window.onload = function() { window.print(); };</script>
-</body>
-</html>`;
-
-  const win = window.open('', '_blank', 'width=840,height=900');
-  if (win) {
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-  }
 };
 
 const getStatusBadge = (ord) => {
@@ -299,9 +216,6 @@ const OrdersTab = ({
   handleCompletePayment,
   payingOrderId,
   payNotices,
-  trackingOpen,
-  trackingData,
-  toggleOrderTracking,
 }) => {
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const ORDERS_PER_PAGE = 6;
@@ -377,19 +291,16 @@ const OrdersTab = ({
     const stepIdx = getStepIndex(ord.status);
     const payNotice = payNotices[ord.id];
     const trackingNumber = trackingNumberOf(ord);
-    const tracking = trackingData[ord.id];
 
     const shipping = formatAddressLines(ord.shippingAddress, user);
-    const billingIsSame =
-      !ord.billingAddress ||
-      JSON.stringify(ord.billingAddress) === JSON.stringify(ord.shippingAddress);
-    const billing = billingIsSame ? shipping : formatAddressLines(ord.billingAddress, user);
+    const billing = ord.billingAddress ? formatAddressLines(ord.billingAddress, user) : shipping;
+    const billingIsSame = JSON.stringify(billing) === JSON.stringify(shipping);
 
     const items = Array.isArray(ord.items) ? ord.items : [];
     const totalQty = items.reduce((sum, it) => sum + Number(it.quantity || 1), 0);
     const subtotal = Number(ord.subtotal || 0);
     const shippingFee = Number(ord.shippingAmount || 0);
-    const discount = Number(ord.discountAmount || 0) + Number(ord.couponDiscount || 0);
+    const discount = Number(ord.discountAmount || ord.couponDiscount || 0);
     const totalAmount = Number(ord.totalAmount || 0);
 
     const txId = ord.razorpay_payment_id || ord.paymentGatewayRef || '—';
@@ -407,6 +318,7 @@ const OrdersTab = ({
           Back to Orders
         </button>
 
+        <OrderInvoice order={ord} user={user} />
         {/* Header Card */}
         <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -449,7 +361,7 @@ const OrdersTab = ({
 
             <button
               type="button"
-              onClick={() => openPrintableInvoice(ord, user)}
+              onClick={printOrderInvoice}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold uppercase tracking-wider border border-slate-200 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
@@ -480,7 +392,7 @@ const OrdersTab = ({
         {/* Order Tracking Stepper */}
         {!isClosedOrder && !awaitingPayment ? (
           <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-bold text-[#1A175A]">
                 <Truck className="w-4 h-4 text-blue-600" />
                 <span>Order Tracking</span>
@@ -489,66 +401,10 @@ const OrdersTab = ({
                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${badge.cls}`}>
                   {badge.label}
                 </span>
-                {trackingNumber && (
-                  <button
-                    type="button"
-                    onClick={() => toggleOrderTracking(ord)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF1FB] hover:bg-blue-100 text-[#1A175A] text-[11px] font-bold transition-colors"
-                  >
-                    Live Updates
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform ${trackingOpen[ord.id] ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                )}
               </div>
             </div>
 
-            <div className="relative pt-2 pb-1">
-              {/* Connector Track */}
-              <div className="hidden sm:block absolute top-6 left-[10%] right-[10%] h-0.5 bg-slate-200">
-                <div
-                  className="h-full bg-[#1A175A] transition-all duration-300"
-                  style={{ width: `${(stepIdx / (ORDER_STEPS.length - 1)) * 100}%` }}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 relative">
-                {ORDER_STEPS.map((stg, i) => {
-                  const done = stepIdx >= i;
-                  const current = stepIdx === i;
-                  return (
-                    <div key={stg.id} className="flex flex-col items-center text-center">
-                      <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all z-10 ${
-                          done
-                            ? 'bg-[#1A175A] border-[#1A175A] text-white shadow-xs'
-                            : 'bg-white border-slate-200 text-slate-300'
-                        }`}
-                      >
-                        {done ? (
-                          <Check className="w-4 h-4" />
-                        ) : (
-                          <span className="w-2 h-2 rounded-full bg-slate-200" />
-                        )}
-                      </div>
-                      <div
-                        className={`text-xs font-bold mt-2 ${
-                          current || done ? 'text-[#1A175A]' : 'text-slate-400'
-                        }`}
-                      >
-                        {stg.label}
-                      </div>
-                      {i === 0 && (
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          {formatCompactDateTime(ord.createdAt)}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <OrderTimeline stepIdx={stepIdx} />
 
             {trackingNumber && (
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
@@ -565,32 +421,6 @@ const OrdersTab = ({
                   >
                     Track Shipment →
                   </a>
-                )}
-              </div>
-            )}
-
-            {trackingOpen[ord.id] && trackingNumber && (
-              <div className="pt-3 border-t border-slate-100 text-xs">
-                {tracking?.loading ? (
-                  <p className="text-slate-500 py-1">Loading live courier events…</p>
-                ) : tracking?.error ? (
-                  <p className="text-rose-600 py-1">{tracking.error}</p>
-                ) : tracking?.activities?.length > 0 ? (
-                  <ul className="space-y-2.5">
-                    {tracking.activities.map((ev, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5">
-                        <span className="w-2 h-2 rounded-full bg-[#1A175A] mt-1.5 shrink-0" />
-                        <div>
-                          <div className="font-semibold text-slate-800">{ev.activity}</div>
-                          <div className="text-[11px] text-slate-500">
-                            {[ev.location, ev.date].filter(Boolean).join(' • ')}
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-slate-500 py-1">Courier has picked up the parcel. Live scan events will appear shortly.</p>
                 )}
               </div>
             )}
@@ -980,7 +810,7 @@ const OrdersTab = ({
       </div>
 
       {/* Right Summary & Support Column */}
-      <div className="lg:col-span-4 space-y-4">
+      <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-3.5">
           <div className="flex items-center gap-2 text-sm font-bold text-[#1A175A]">
             <Package className="w-4 h-4 text-blue-600" />
@@ -1005,7 +835,7 @@ const OrdersTab = ({
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-2.5">
           <h3 className="text-sm font-bold text-[#1A175A]">Need GST Invoice or Help?</h3>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Open any order to download its GST receipt, track live Shiprocket updates, or request pre-dispatch cancellation.
+            Open any order to download its GST receipt, view shipment tracking, or cancel orders without custom embroidery within 24 hours and before dispatch.
           </p>
           <div className="pt-1 flex flex-wrap gap-2">
             <Link

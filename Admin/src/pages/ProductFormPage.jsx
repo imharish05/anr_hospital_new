@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -434,16 +434,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     });
   }, [missingOptionsInfo]);
 
-  const generateAutoVariantSku = useCallback((baseSku, _productName, _combo, idx = 0) => {
-    if (product?.id) {
-      return `SKU-P${product.id}-V${idx + 1}`;
-    }
-    if (baseSku && baseSku.trim() !== '') {
-      const cleanPrefix = baseSku.trim().toUpperCase().replace(/^SKU-/, '');
-      return `SKU-${cleanPrefix}-V${idx + 1}`;
-    }
-    return `SKU-P-V${idx + 1}`;
-  }, [product]);
+
 
   const [productVariants, setProductVariants] = useState(() => {
     if (product && Array.isArray(product.variants) && product.variants.length > 0) {
@@ -452,9 +443,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
         const rawImgs = typeof primaryVar?.images === 'string' ? (JSON.parse(primaryVar.images) || []) : (Array.isArray(primaryVar?.images) ? primaryVar.images : []);
         const mainImg = primaryVar.image || null;
         const gallery = rawImgs.filter(img => img && img !== mainImg).slice(0, 5);
-        const initialSku = (primaryVar.sku && primaryVar.sku.trim() !== '')
-          ? primaryVar.sku.trim()
-          : generateAutoVariantSku(product.sku || form.sku, product.name || form.name, rawAttrs, idx);
+        const initialSku = primaryVar.sku || '';
 
         return {
           id: primaryVar.id || (Date.now() + idx),
@@ -540,7 +529,6 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
           .map(([k, val]) => `${k.trim().toLowerCase()}:${String(val).trim().toLowerCase()}`)
           .join('|');
         const existing = existingMap.get(key);
-        const generatedSku = generateAutoVariantSku(form.sku, form.name, combo, idx);
 
         const comboColorEntry = Object.entries(combo).find(([k]) => k.trim().toLowerCase() === 'color');
         const comboColorKey = comboColorEntry ? String(comboColorEntry[1]).trim().toLowerCase() : '';
@@ -551,7 +539,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
           fallbackColorHex;
 
         if (existing) {
-          const currentSku = (existing.sku && existing.sku.trim() !== '') ? existing.sku : generatedSku;
+          const currentSku = (existing.sku && existing.sku.trim() !== '') ? existing.sku : '';
           return {
             ...existing,
             attributes: combo,
@@ -563,7 +551,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
 
         return {
           id: Date.now() + Math.random() + idx,
-          sku: generatedSku,
+          sku: '',
           price: form.price || '',
           mrp: form.comparePrice || '',
           stock: form.stock || '',
@@ -577,7 +565,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
         };
       });
     });
-  }, [optionRows, form.sku, form.name, form.price, form.comparePrice, generateAutoVariantSku]);
+  }, [optionRows, form.sku, form.name, form.price, form.comparePrice]);
 
   const [defaultProductImageFile, setDefaultProductImageFile] = useState(null);
   const [defaultProductImagePreview, setDefaultProductImagePreview] = useState(form.defaultProductImage);
@@ -610,7 +598,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     if (!id || typeof document === 'undefined') return;
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.scrollIntoView({ block: 'center' });
       if (typeof el.focus === 'function') el.focus({ preventScroll: true });
     }
   };
@@ -943,7 +931,6 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     const fd = new FormData();
     fd.append('name', form.name.trim());
     fd.append('slug', form.slug && form.slug.trim() !== '' ? form.slug.trim() : generatedSlug);
-    fd.append('sku', form.sku ? form.sku.trim() : '');
     fd.append('price', String(topPrice));
     fd.append('comparePrice', String(topComparePrice ?? ''));
     fd.append('stock', form.stock === '' ? '0' : String(form.stock));
@@ -1031,7 +1018,6 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
         const sanitizedMain = (v.mainImagePreview && !isLocalPreviewUrl(v.mainImagePreview)) ? v.mainImagePreview : null;
         return {
           id: typeof v.id === 'number' && v.id < 1000000000000 ? v.id : undefined,
-          sku: v.sku || generateAutoVariantSku(form.sku, form.name, v.attributes, idx),
           price: Number(v.price) || 0,
           mrp: numOrNull(v.mrp),
           stock: Number(v.stock) || 0,
@@ -1212,7 +1198,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
                     setTimeout(() => {
                       const el = document.getElementById(`spec-row-${newId}`);
                       if (el) {
-                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        el.scrollIntoView({ block: 'center' });
                         el.classList.add('ring-2', 'ring-[#1a175a]/40', 'border-[#1a175a]', 'bg-blue-50/40');
                         el.querySelector('input')?.focus();
                         setTimeout(() => {
@@ -1737,7 +1723,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">SKU CODE</label>
-                          <input type="text" value={v.sku ?? ''} onChange={e => updateVariantRow(v.id, 'sku', e.target.value)} placeholder="Auto-assigned if blank" className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-medium text-neutral-800 focus:outline-none focus:border-[#1a175a] bg-white" />
+                          <input type="text" value={v.sku ?? ''} readOnly placeholder="Assigned on save" className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-medium text-neutral-800 focus:outline-none focus:border-[#1a175a] bg-white" />
                         </div>
                         <div>
                           <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">STOCK QTY</label>
@@ -2025,14 +2011,14 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
 
             <div>
               <label htmlFor="org-sku" className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                SKU (optional) <span className="text-neutral-400 font-normal">(auto-assigned if blank)</span>
+                SKU
               </label>
               <input
                 id="org-sku"
                 type="text"
                 value={form.sku}
-                onChange={e => set('sku', e.target.value)}
-                placeholder="AUTO-ASSIGNED (E.G. SKU-P104)"
+                readOnly
+                placeholder="Assigned on save"
                 className="w-full border border-brand-light px-3 py-2.5 text-sm focus:outline-none focus:border-[#1a175a] rounded-lg bg-white font-mono uppercase"
               />
             </div>

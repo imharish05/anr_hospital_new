@@ -1,4 +1,6 @@
 'use strict';
+const CodReceipt = require('../models/CodReceipt');
+const { isCod } = require('../services/cod');
 
 const crypto = require('crypto');
 const axios = require('axios');
@@ -706,6 +708,8 @@ const getPaymentSummary = async (req, res) => {
     const { search } = req.query;
     const paymentWhere = {
       [Op.or]: [
+        { paymentMethod: { [Op.like]: '%COD%' } },
+        { paymentMethod: { [Op.like]: '%Cash on Delivery%' } },
         { paymentStatus: { [Op.in]: ['PAID', 'REFUNDED', 'PARTIALLY_REFUNDED', 'FAILED'] } },
         { status: { [Op.in]: ['PAID', 'REFUNDED', 'PAYMENT_RECEIVED_STOCK_FAILED'] } }
       ]
@@ -728,19 +732,23 @@ const getPaymentSummary = async (req, res) => {
     const recentPayments = await Order.findAll({
       where: paymentWhere,
       order: [['createdAt', 'DESC']],
-      limit: 500,
+      attributes: ['id','orderNumber','totalAmount','currency','paymentMethod','razorpay_payment_id',
+        'paymentGatewayRef','paymentStatus','status','createdAt'],
       include: [
         { model: Customer, as: 'customer', attributes: ['id', 'name', 'email'] }
       ]
     });
 
+    const receipts = new Map((await CodReceipt.findAll({
+      where: { orderId: recentPayments.filter(p => isCod(p.paymentMethod)).map(p => p.id) }, raw: true
+    })).map(r => [r.orderId, r]));
     res.json({
       success: true,
       summary: summary.map(item => ({
         currency: item.currency,
         totalRevenue: parseFloat(item.totalRevenue || 0),
         transactionCount: parseInt(item.transactionCount || 0),
-        gateway: 'Razorpay'
+        gateway: 'All'
       })),
       refundedSummary: refundedSummary.map(item => ({
         currency: item.currency,
@@ -752,6 +760,8 @@ const getPaymentSummary = async (req, res) => {
         amount: parseFloat(p.totalAmount),
         currency: p.currency,
         method: p.paymentMethod,
+        cod: isCod(p.paymentMethod),
+        receipt: receipts.get(p.id) || null,
         ref: p.razorpay_payment_id || p.paymentGatewayRef || 'N/A',
         status: p.paymentStatus || p.status,
         paymentStatus: p.paymentStatus,

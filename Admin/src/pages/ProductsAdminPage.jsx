@@ -1,5 +1,5 @@
 import { getImageUrl } from '../utils/imageUrl';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -462,16 +462,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
     return [{ id: Date.now(), optionName: 'Size', optionValue: '', colorHex: '#8B0000' }];
   });
 
-  const generateAutoVariantSku = useCallback((baseSku, productName, combo, idx = 0) => {
-    if (product?.id) {
-      return `SKU-P${product.id}-V${idx + 1}`;
-    }
-    if (baseSku && baseSku.trim() !== '') {
-      const cleanPrefix = baseSku.trim().toUpperCase().replace(/^SKU-/, '');
-      return `SKU-${cleanPrefix}-V${idx + 1}`;
-    }
-    return `SKU-P-V${idx + 1}`;
-  }, [product]);
+
 
   // Product Variants Matrix State (loads all existing variants on edit)
   const [productVariants, setProductVariants] = useState(() => {
@@ -482,9 +473,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
         const mainImg = primaryVar.image || null;
         const gallery = rawImgs.filter(img => img && img !== mainImg).slice(0, 5);
 
-        const initialSku = (primaryVar.sku && primaryVar.sku.trim() !== '')
-          ? primaryVar.sku.trim()
-          : generateAutoVariantSku(product.sku || form.sku, product.name || form.name, rawAttrs, idx);
+        const initialSku = primaryVar.sku || '';
 
         return {
           id: primaryVar.id || (Date.now() + idx),
@@ -573,10 +562,9 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
           .map(([k, val]) => `${k.trim().toLowerCase()}:${String(val).trim().toLowerCase()}`)
           .join('|');
         const existing = existingMap.get(key) || prev[idx];
-        const generatedSku = generateAutoVariantSku(form.sku, form.name, combo, idx);
 
         if (existing) {
-          const currentSku = (existing.sku && existing.sku.trim() !== '') ? existing.sku : generatedSku;
+          const currentSku = (existing.sku && existing.sku.trim() !== '') ? existing.sku : '';
           return { ...existing, attributes: combo, colorHex, sku: currentSku, customEmbroidery: existing.customEmbroidery || createInitialEmbroideryState(null) };
         }
 
@@ -585,7 +573,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
 
         return {
           id: Date.now() + Math.random() + idx,
-          sku: generatedSku,
+          sku: '',
           price: basePrice,
           mrp: baseMrp,
           stock: form.stock || '0',
@@ -599,7 +587,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
         };
       });
     });
-  }, [optionRows, form.sku, form.name, form.price, form.comparePrice, generateAutoVariantSku]);
+  }, [optionRows, form.sku, form.name, form.price, form.comparePrice]);
 
   const handleVariantPriceChange = (variantId, val) => {
     setProductVariants(prev => prev.map(v => (v.id === variantId ? { ...v, price: val } : v)));
@@ -1039,7 +1027,6 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
       toast.error('Product Name is required');
       return;
     }
-    let finalProductSku = form.sku ? form.sku.trim() : '';
     if (!form.categoryId) {
       toast.error('Category is required');
       return;
@@ -1127,7 +1114,6 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
     const fd = new FormData();
     fd.append('name', form.name.trim());
     fd.append('slug', form.slug && form.slug.trim() !== '' ? form.slug.trim() : generatedSlug);
-    fd.append('sku', finalProductSku);
     fd.append('price', String(topPrice));
     // Always sent: an empty value clears the MRP instead of silently keeping the old one
     fd.append('comparePrice', String(topComparePrice ?? ''));
@@ -1181,13 +1167,10 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
       fd.append('variants', JSON.stringify(productVariants.map((v, vIdx) => {
         const rawId = Number(v.id);
         const isValidDbId = Boolean(v.id && !isNaN(rawId) && rawId > 0 && rawId < 1000000000000);
-        const autoVariantSku = (v.sku && v.sku.trim() !== '')
-          ? v.sku.trim()
-          : generateAutoVariantSku(finalProductSku, form.name, v.attributes, vIdx);
+
 
         return {
           id: isValidDbId ? rawId : null,
-          sku: autoVariantSku,
           price: v.price,
           mrp: v.mrp,
           stock: v.stock,
@@ -1316,13 +1299,13 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
               {/* Product SKU */}
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Product SKU <span className="text-neutral-400 font-normal">(leave blank for auto genarate)</span>
+                  Product SKU
                 </label>
                 <input
                   type="text"
                   value={form.sku}
-                  onChange={e => set('sku', e.target.value)}
-                  placeholder="Auto-assigned (e.g. SKU-P104)"
+                  readOnly
+                  placeholder="Assigned on save"
                   className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-[#1a175a] rounded-sm bg-white font-mono uppercase"
                 />
               </div>
@@ -1514,7 +1497,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                     >
                       <X size={14} />
                     </button>
-                    <span className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded">
+                    <span className="absolute bottom-2 left-2 bg-black/70 text-white text-[10px] font-semibold px-2 py-0.5 rounded">
                       Front Photo
                     </span>
                   </div>
@@ -1564,7 +1547,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                     >
                       <X size={14} />
                     </button>
-                    <span className="absolute bottom-2 left-2 bg-purple-900/80 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded">
+                    <span className="absolute bottom-2 left-2 bg-purple-900/80 text-white text-[10px] font-semibold px-2 py-0.5 rounded">
                       Hover View
                     </span>
                   </div>
@@ -1795,8 +1778,8 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                           <input
                             type="text"
                             value={v.sku}
-                            onChange={e => updateVariantRow(v.id, 'sku', e.target.value)}
-                            placeholder="SKU Code"
+                            readOnly
+                            placeholder="Assigned on save"
                             className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-sans font-medium text-neutral-800 focus:outline-none focus:border-[#1a175a] bg-white"
                           />
                         </div>

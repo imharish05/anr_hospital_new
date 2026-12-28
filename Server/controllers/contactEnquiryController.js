@@ -2,6 +2,7 @@
 
 const { ContactEnquiry } = require('../models');
 const { Op } = require('sequelize');
+const { scope, contactStatuses, bulkStatuses } = require('../services/enquiryScope');
 const {
   sendContactEnquiryAdminNotification,
   sendContactEnquiryCustomerAcknowledgment,
@@ -115,7 +116,8 @@ exports.getContactEnquiries = async (req, res) => {
 
     const { search, status } = req.query;
 
-    const where = {};
+    const group = scope(req.bulkOrders);
+    const where = { [Op.and]: [group] };
 
     if (search && search.trim()) {
       const q = search.trim();
@@ -140,10 +142,10 @@ exports.getContactEnquiries = async (req, res) => {
     });
 
     // Calculate Summary Stats
-    const totalEnquiries = await ContactEnquiry.count();
-    const pendingCount = await ContactEnquiry.count({ where: { status: 'PENDING' } });
-    const inProgressCount = await ContactEnquiry.count({ where: { status: 'IN_PROGRESS' } });
-    const resolvedCount = await ContactEnquiry.count({ where: { status: 'RESOLVED' } });
+    const totalEnquiries = await ContactEnquiry.count({ where: group });
+    const pendingCount = await ContactEnquiry.count({ where: { ...group, status: 'PENDING' } });
+    const inProgressCount = await ContactEnquiry.count({ where: { ...group, status: 'IN_PROGRESS' } });
+    const resolvedCount = await ContactEnquiry.count({ where: { ...group, status: 'RESOLVED' } });
 
     res.json({
       success: true,
@@ -171,7 +173,7 @@ exports.getContactEnquiries = async (req, res) => {
 exports.getContactEnquiryById = async (req, res) => {
   try {
     const { id } = req.params;
-    const enquiry = await ContactEnquiry.findByPk(id);
+    const enquiry = await ContactEnquiry.findOne({ where: { id, ...scope(req.bulkOrders) } });
 
     if (!enquiry) {
       return res.status(404).json({ success: false, message: 'Enquiry not found' });
@@ -192,12 +194,16 @@ exports.updateContactEnquiry = async (req, res) => {
     const { id } = req.params;
     const { status, adminNotes } = req.body;
 
-    const enquiry = await ContactEnquiry.findByPk(id);
+    const enquiry = await ContactEnquiry.findOne({ where: { id, ...scope(req.bulkOrders) } });
     if (!enquiry) {
       return res.status(404).json({ success: false, message: 'Enquiry not found' });
     }
 
-    if (status && ['PENDING', 'IN_PROGRESS', 'RESOLVED'].includes(status)) {
+    const allowed = req.bulkOrders ? bulkStatuses : contactStatuses;
+    if (status !== undefined && !allowed.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status' });
+    }
+    if (status) {
       enquiry.status = status;
     }
 
@@ -224,7 +230,7 @@ exports.updateContactEnquiry = async (req, res) => {
 exports.deleteContactEnquiry = async (req, res) => {
   try {
     const { id } = req.params;
-    const enquiry = await ContactEnquiry.findByPk(id);
+    const enquiry = await ContactEnquiry.findOne({ where: { id, ...scope(req.bulkOrders) } });
 
     if (!enquiry) {
       return res.status(404).json({ success: false, message: 'Enquiry not found' });
@@ -249,7 +255,7 @@ exports.bulkDeleteContactEnquiries = async (req, res) => {
     }
 
     const deletedCount = await ContactEnquiry.destroy({
-      where: { id: { [Op.in]: ids } }
+      where: { ...scope(req.bulkOrders), id: { [Op.in]: ids } }
     });
 
     res.json({

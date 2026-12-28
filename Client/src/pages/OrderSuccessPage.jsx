@@ -1,10 +1,10 @@
+import OrderInvoice, { printOrderInvoice } from '../components/OrderInvoice';
 import React, { useState, useEffect } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { fetchCustomerOrderById, getImageUrl } from '../services/api';
 import { formatColorLabel } from '../context/CartContext';
-import useStorefrontSetting from '../hooks/useStorefrontSetting';
 import {
   payForOrder,
   PAYMENT_OUTCOME,
@@ -141,6 +141,7 @@ const normalizeDisplayOrder = (raw, fallbackId) => {
 
   return {
     orderId: raw.orderNumber || raw.orderId || raw.id || fallbackId,
+    invoiceOrder: raw,
     numericId: raw.id,
     customerName,
     customerPhone,
@@ -169,7 +170,6 @@ const normalizeDisplayOrder = (raw, fallbackId) => {
 const OrderSuccessPage = () => {
   const { orderId } = useParams();
   const location = useLocation();
-  useStorefrontSetting('storefront');
 
   const initialOrder = normalizeDisplayOrder(location.state?.order, orderId);
   const [order, setOrder] = useState(initialOrder);
@@ -227,9 +227,7 @@ const OrderSuccessPage = () => {
     };
   }, [orderId]);
 
-  const handlePrint = () => {
-    window.print();
-  };
+
 
   const handleCopyId = () => {
     if (!order?.orderId) return;
@@ -448,11 +446,12 @@ const OrderSuccessPage = () => {
                     {formatDate(order.createdAt)}
                   </span>
 
+                  <OrderInvoice order={{ ...order.invoiceOrder, orderNumber: order.orderId, paymentStatus: order.paymentStatus }} />
                   <button
                     type="button"
-                    onClick={handlePrint}
+                    onClick={printOrderInvoice}
                     className="no-print inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-[#1A175A] hover:border-[#1A175A]/40 transition-colors cursor-pointer shadow-2xs"
-                    title="Print Receipt"
+                    title="Print invoice" aria-label="Print invoice"
                   >
                     <Printer className="w-4 h-4" />
                   </button>
@@ -723,7 +722,7 @@ const OrderSuccessPage = () => {
                     to="/account"
                     className="no-print block text-center text-sm font-bold text-[#1A175A] hover:underline py-1"
                   >
-                    View All Orders in Account →
+                    View All Orders →
                   </Link>
                 </div>
               </div>

@@ -127,12 +127,12 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-3 sm:p-5 overflow-y-auto" {...safeBackdropProps(onClose)}>
+    <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-3 sm:p-5" {...safeBackdropProps(onClose)}>
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative border border-neutral-200"
+        className="bg-white rounded-xl max-w-4xl w-full max-h-[min(90dvh,100%)] overflow-y-auto overscroll-contain shadow-md relative border border-neutral-200"
         onClick={e => e.stopPropagation()}
       >
         {/* Modal Header */}

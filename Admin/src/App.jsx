@@ -107,6 +107,7 @@ const App = () => {
         <Route path="/orders/:id"  element={<Protected path="/orders"><OrderDetailPage /></Protected>} />
         <Route path="/returns"     element={<Navigate to="/orders" replace />} />
         <Route path="/customers"   element={<Protected><CustomersAdminPage /></Protected>} />
+        <Route path="/bulk-orders" element={<Protected><ContactEnquiriesAdminPage key="bulk" bulk /></Protected>} />
         <Route path="/contact-enquiries" element={<Protected><ContactEnquiriesAdminPage /></Protected>} />
         <Route path="/contact_enquiries" element={<Navigate to="/contact-enquiries" replace />} />
         <Route path="/slider-messages" element={<Protected><SliderMessagesAdminPage /></Protected>} />

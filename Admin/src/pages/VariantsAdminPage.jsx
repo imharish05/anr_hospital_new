@@ -266,7 +266,7 @@ const sanitizeNonNegativeInt = (val) => String(val ?? '').replace(/[^\d]/g, '');
 const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, onSave, products, saving = false, uploadProgress = null }) => {
   const isEdit = !!variant;
   const [selectedProductId, setSelectedProductId] = useState(variant?.productId || defaultProductId || '');
-  const [sku, setSku] = useState(variant?.sku || '');
+
   const [price, setPrice] = useState(variant?.price != null ? String(variant.price) : '');
   const [mrp, setMrp] = useState(variant?.mrp != null && Number(variant.mrp) > 0 ? String(variant.mrp) : '');
   const [stock, setStock] = useState(variant?.stock !== undefined ? String(variant?.stock) : '0');
@@ -409,7 +409,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
     return Array.from(valuesSet);
   };
 
-  // Sync attributes with selected product's option keys & auto-generate suggested sequential SKU
+  // Sync attributes with selected product's option keys
   useEffect(() => {
     if (!isEdit && selectedProductId) {
       const nextAttrs = {};
@@ -418,9 +418,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
       });
       setAttributes(nextAttrs);
       setColorHex('');
-      const prodVariants = (variants || selectedProduct?.variants || []).filter(v => Number(v.productId) === Number(selectedProductId));
-      const nextNum = prodVariants.length + 1;
-      setSku(`SKU-P${selectedProductId}-V${nextNum}`);
+
     }
   }, [selectedProductId, isEdit, optionKeys, variants]);
 
@@ -532,11 +530,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
       }
     }
 
-    let finalSku = sku ? sku.trim() : '';
-    if (!finalSku && selectedProductId) {
-      const prodVariants = (variants || selectedProduct?.variants || []).filter(v => Number(v.productId) === Number(selectedProductId));
-      finalSku = `SKU-P${selectedProductId}-V${prodVariants.length + 1}`;
-    }
+
 
     if (!mainImageFile && !mainImagePreview) {
       toast.error('Main Variant Image is required');
@@ -574,7 +568,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
 
     const fd = new FormData();
     fd.append('productId', selectedProductId);
-    fd.append('sku', finalSku);
+
     fd.append('price', price);
     fd.append('mrp', mrp);
     fd.append('stock', stock);
@@ -608,12 +602,12 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto" {...safeBackdropProps(onClose)}>
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" {...safeBackdropProps(onClose)}>
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 10 }}
-        className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl border border-neutral-200/80 my-auto"
+        className="bg-white rounded-2xl w-full max-w-2xl max-h-[min(90dvh,100%)] flex flex-col overflow-hidden shadow-md border border-neutral-200/80 my-auto"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200/80 sticky top-0 bg-white/95 backdrop-blur-sm z-10">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200/80 shrink-0 bg-white z-10">
           <div>
             <h2 className="font-playfair text-xl font-bold text-neutral-900">{isEdit ? 'Edit Variant' : 'Add Variant'}</h2>
             <p className="text-xs text-neutral-500 font-mono mt-0.5">
@@ -625,7 +619,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
             <X size={18} />
           </button>
         </div>
-        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="min-h-0 overflow-y-auto overscroll-contain p-6 space-y-6">
           <div className="space-y-4">
             {/* Product selection (read-only in Edit mode) */}
             <div>
@@ -754,15 +748,14 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
               {/* SKU Code Input */}
               <div>
                 <label className="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1.5" htmlFor="var-sku">
-                  SKU Code *
+                  SKU Code
                 </label>
                 <input
                   id="var-sku"
                   type="text"
-                  required
-                  value={sku}
-                  onChange={e => setSku(e.target.value)}
-                  placeholder="e.g. SKU-P104-V1"
+                  readOnly
+                  value={variant?.sku || ''}
+                  placeholder="Assigned on save"
                   className="w-full border border-neutral-300 focus:border-[#1a175a] focus:ring-2 focus:ring-[#1a175a]/15 px-3.5 py-2.5 text-sm rounded-lg font-mono uppercase bg-white text-neutral-900 transition-all outline-none"
                 />
               </div>

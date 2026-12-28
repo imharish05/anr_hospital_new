@@ -130,49 +130,18 @@ Product.beforeValidate(async (product) => {
     product.slug = finalSlug;
   }
 
-  if (!product.sku || product.sku.trim() === '') {
-    if (product.id) {
-      product.sku = `SKU-P${product.id}`;
-    } else {
-      product.sku = `TEMP-SKU-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-    }
-  }
-
-  if (product.sku && !product.sku.startsWith('TEMP-SKU-')) {
-    let finalSku = product.sku.trim().toUpperCase();
-    let count = 1;
-    const baseSku = finalSku;
-    while (true) {
-      const whereClause = { sku: finalSku };
-      if (product.id) {
-        whereClause.id = { [Op.ne]: product.id };
-      }
-      const existing = await Product.findOne({ where: whereClause });
-      if (!existing) break;
-      finalSku = `${baseSku}-${count}`;
-      count++;
-    }
-    product.sku = finalSku;
-  }
 });
 
-Product.afterCreate(async (product, options) => {
+Product.beforeCreate(async (row, options) => {
+  row.sku = await require('../services/catalogSku').allocate(null, options.transaction);
+});
+
+Product.beforeUpdate(row => {
+  if (row.changed('sku')) row.sku = row.previous('sku');
+});
+
+Product.afterCreate(async (product) => {
   try {
-    if (!product.sku || product.sku.startsWith('TEMP-SKU-') || product.sku.startsWith('SKU-PROD-')) {
-      let finalSku = `SKU-P${product.id}`;
-      let count = 1;
-      while (true) {
-        const existing = await Product.findOne({
-          where: { sku: finalSku, id: { [Op.ne]: product.id } },
-          transaction: options?.transaction
-        });
-        if (!existing) break;
-        finalSku = `SKU-P${product.id}-${count}`;
-        count++;
-      }
-      await product.update({ sku: finalSku }, { transaction: options?.transaction, hooks: false });
-      product.sku = finalSku;
-    }
     const { syncProductKeywords } = require('../services/searchSyncService');
     await syncProductKeywords(product);
   } catch (err) {

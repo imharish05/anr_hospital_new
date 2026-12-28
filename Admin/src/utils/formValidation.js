@@ -3,13 +3,13 @@ import { useState, useCallback } from 'react';
 export const ERROR_INPUT_CLASS = 'border-red-500 ring-2 ring-red-500/20';
 
 /**
- * Smoothly scrolls to a form field by DOM id and focuses it if focusable.
+ * Scrolls to a form field by DOM id and focuses it if focusable.
  */
 export const scrollToField = (id) => {
   if (!id || typeof document === 'undefined') return;
   const el = document.getElementById(id);
   if (!el) return;
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.scrollIntoView({ block: 'center' });
   const focusable = el.matches('input, select, textarea, button')
     ? el
     : el.querySelector('input, select, textarea');

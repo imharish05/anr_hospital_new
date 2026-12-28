@@ -11,10 +11,9 @@ const ScrollableTabs = ({ tabs, activeTab, onChange, className = '' }) => {
   const syncScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    setScrollState({
-      left: el.scrollLeft > 4,
-      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-    });
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setScrollState(prev => prev.left === left && prev.right === right ? prev : { left, right });
   };
 
   useEffect(() => {
@@ -24,7 +23,7 @@ const ScrollableTabs = ({ tabs, activeTab, onChange, className = '' }) => {
   }, [tabs.length, activeTab]);
 
   const scrollByDir = (dir) => {
-    scrollRef.current?.scrollBy({ left: dir * 240, behavior: 'smooth' });
+    scrollRef.current?.scrollBy({ left: dir * 240 });
   };
 
   return (
@@ -57,7 +56,7 @@ const ScrollableTabs = ({ tabs, activeTab, onChange, className = '' }) => {
           ref={scrollRef}
           onScroll={syncScroll}
           role="tablist"
-          className="flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+          className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
@@ -69,7 +68,7 @@ const ScrollableTabs = ({ tabs, activeTab, onChange, className = '' }) => {
                 aria-selected={isActive}
                 onClick={(e) => {
                   onChange(id);
-                  e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+                  e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
                 }}
                 className={`flex shrink-0 items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-xl whitespace-nowrap transition-all cursor-pointer ${
                   isActive

@@ -132,7 +132,9 @@ const CheckoutPage = () => {
   const [legalEntityName, setLegalEntityName] = useState('');
 
   // Payment Selection
-  const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // 'ONLINE' | 'COD'
+  const customized = cartItems.some(item => Boolean(item.embroidery));
+  const [selectedPayment, setPaymentMethod] = useState('ONLINE');
+  const paymentMethod = customized ? 'ONLINE' : selectedPayment; // 'ONLINE' | 'COD'
 
   // Coupon
   const [couponCode, setCouponCode] = useState('');
@@ -239,6 +241,7 @@ const CheckoutPage = () => {
       .then((data) => {
         if (data) {
           setPaymentSettings(data);
+          if (!data.enableOnline && data.enableCod) setPaymentMethod('COD');
           if (!data.enableCod) {
             setPaymentMethod('ONLINE');
           }
@@ -466,6 +469,16 @@ const CheckoutPage = () => {
   }, [cartItems, subtotal, discountAmount, liveGstMap]);
 
   const finalPayable = Math.max(0, subtotal - discountAmount) + shippingCharge + gstSummary.exclusiveGstAmount;
+  const codMin = Number(paymentSettings.codMinimumOrder ?? 0);
+  const codMax = Number(paymentSettings.codMaximumOrder ?? 50000);
+  const payable = Math.round(finalPayable);
+  const codIssue = customized ? 'Customized embroidery orders require online payment.'
+    : !paymentSettings.enableCod ? 'Cash on delivery is unavailable.'
+    : payable < codMin ? 'Cash on delivery requires a minimum total of INR ' + codMin + '.'
+    : codMax > 0 && payable > codMax ? 'Cash on delivery is available up to INR ' + codMax + '.' : '';
+  const paymentIssue = paymentMethod === 'COD' ? codIssue
+    : !paymentSettings.enableOnline ? 'Online payment is unavailable.' : '';
+
 
   const applyPromoCode = async (rawCode) => {
     const trimmed = String(rawCode || '').trim().toUpperCase();
@@ -558,12 +571,16 @@ const CheckoutPage = () => {
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || loadingSettings || couriersLoading) return;
+    if (paymentIssue) {
+      setErrorMsg(paymentIssue);
+      return;
+    }
     setErrorMsg('');
     setPayNotice(null);
 
     if (!termsAccepted) {
-      setErrorMsg('Please acknowledge and accept the hospital apparel hygiene and cancellation policy.');
+      setErrorMsg('Please accept the Terms & Conditions to continue.');
       return;
     }
 
@@ -1412,7 +1429,15 @@ const CheckoutPage = () => {
                             </label>
                           )}
 
-                          {paymentSettings.enableCod && (
+                          {customized && (
+                            <p className="text-sm text-slate-700">
+                              Custom-embroidered items cannot be returned. This order requires online payment and cannot be cancelled.
+                              {!paymentSettings.enableOnline && ' Online payment is currently unavailable.'}
+                            </p>
+                          )}
+                          {!customized && paymentSettings.enableCod && codIssue && <p className="text-sm text-amber-800">{codIssue}</p>}
+                          {!customized && !paymentSettings.enableOnline && !paymentSettings.enableCod && <p role="alert">Payment is currently unavailable.</p>}
+                          {!codIssue && (
                             <label className={`block p-4 rounded-2xl border cursor-pointer transition-all ${
                               paymentMethod === 'COD'
                                 ? 'border-[#1A175A] bg-[#1A175A]/5 ring-1 ring-[#1A175A]'
@@ -1458,7 +1483,7 @@ const CheckoutPage = () => {
                           className="w-4 h-4 mt-0.5 accent-[#1A175A] rounded shrink-0"
                         />
                         <span className="leading-snug">
-                          I accept the <strong>Terms &amp; Conditions</strong> and acknowledge that, due to hospital hygiene and clinical sterilization regulations, <strong>orders cannot be returned or exchanged once dispatched</strong>. Cancellations are permitted strictly prior to dispatch.
+                          I accept the <strong>Terms &amp; Conditions</strong>. Return regular items within <strong>3 days of delivery</strong>. Cancel within <strong>24 hours of ordering</strong> and before dispatch. Custom-embroidered items are non-returnable. Orders containing them cannot be cancelled or paid for on delivery.
                         </span>
                       </label>
                     </div>
@@ -1485,7 +1510,7 @@ const CheckoutPage = () => {
 
                     <button
                       type="submit"
-                      disabled={submitting || !termsAccepted}
+                      disabled={submitting || !termsAccepted || loadingSettings || couriersLoading || Boolean(paymentIssue)}
                       aria-busy={submitting}
                       title={!termsAccepted ? 'Please accept the Terms & Conditions to proceed' : undefined}
                       className="w-full min-h-[50px] py-3.5 px-6 rounded-xl bg-[#1A175A] hover:bg-[#141247] text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#1A175A] cursor-pointer"

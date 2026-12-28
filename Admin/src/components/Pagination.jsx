@@ -88,10 +88,10 @@ export const PaginationBottom = ({
   const handlePageSelect = (nextPage) => {
     if (onPageChange) onPageChange(nextPage);
     if (typeof document !== 'undefined') {
-      document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+      document.querySelector('main')?.scrollTo({ top: 0 });
     }
     if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0 });
     }
   };
 

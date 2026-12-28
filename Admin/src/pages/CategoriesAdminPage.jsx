@@ -468,13 +468,13 @@ const CategoriesAdminPage = () => {
 
       <AnimatePresence>
         {modalOpen && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto" {...safeBackdropProps(() => setModalOpen(false), !saving)}>
-            <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" {...safeBackdropProps(() => setModalOpen(false), !saving)}>
+            <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="bg-white rounded-2xl w-full max-w-2xl max-h-[min(90dvh,100%)] flex flex-col shadow-md overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-brand-light shrink-0">
                 <h2 className="font-playfair text-lg font-semibold">{editing ? 'Edit Category' : 'Add Category'}</h2>
                 <button onClick={() => !saving && setModalOpen(false)} className="p-1.5 hover:text-[#1a175a] focus-visible:outline-[#1a175a] transition-colors"><X size={18} /></button>
               </div>
-              <form onSubmit={handleSave} noValidate className="p-6 space-y-4 overflow-y-auto flex-1">
+              <form onSubmit={handleSave} noValidate className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
                 {uploadError && (
                   <div className="text-xs text-red-500 bg-red-50 border border-red-200 p-3 rounded">{uploadError}</div>
                 )}

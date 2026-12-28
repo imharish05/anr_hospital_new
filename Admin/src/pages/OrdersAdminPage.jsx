@@ -1,3 +1,4 @@
+import CodAction from '../components/CodAction';
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -38,6 +39,9 @@ const isRefundPending = (order) =>
 // Which statuses the dropdown offers for an order in its current state
 const statusOptionsFor = (order) => {
   if (order.status === 'REFUNDED') return [];
+  if (order.status === 'DELIVERED' && /cod|cash on delivery/i.test(order.paymentMethod || '')) {
+    return order.paymentStatus === 'PAID' ? ['REFUNDED'] : [];
+  }
   // A cancelled order that was paid online can only move on to Refunded
   if (order.status === 'CANCELLED') return order.paymentStatus === 'PAID' ? ['REFUNDED'] : [];
   // Refunded makes sense only once money has been received
@@ -303,7 +307,11 @@ const OrdersAdminPage = () => {
                       : 1}
                   </td>
                   <td className="px-4 py-3 font-semibold">{fmt(order.totalAmount)}</td>
-                  <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full ${PAY_COLORS[order.paymentStatus] || 'bg-gray-100'}`}>{order.paymentStatus}</span></td>
+                  <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full ${PAY_COLORS[order.paymentStatus] || 'bg-gray-100'}`}>{order.paymentStatus}</span>
+                    <CodAction order={order} onSaved={() => dispatch(fetchAdminOrders({
+                      page, limit, search: search || undefined, status: activeStatus === 'All' ? undefined : activeStatus
+                    }))} />
+                  </td>
                   <td className="px-4 py-3">
                     {(() => {
                       const normalizedStatus = order.status === 'PAID' ? 'PENDING' : order.status;

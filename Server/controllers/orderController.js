@@ -16,15 +16,7 @@ const ADMIN_SETTABLE_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED'
 const TERMINAL_STATUSES = ['CANCELLED', 'REFUNDED'];
 const PAYMENT_STATUSES = ['UNPAID', 'PAID', 'PARTIAL', 'REFUNDED'];
 
-const isCodMethod = (method) => /cod|cash on delivery/i.test(String(method || ''));
-
-const codMethodCondition = () => ({
-  [Op.or]: [
-    { paymentMethod: { [Op.in]: COD_METHODS } },
-    { paymentMethod: { [Op.like]: '%COD%' } },
-    { paymentMethod: { [Op.like]: '%Cash on Delivery%' } },
-  ],
-});
+const { isCod: isCodMethod, paymentError } = require('../services/cod');
 
 // A "real" order: paid, placed as COD, or already moved into fulfilment.
 // Abandoned online checkouts (PENDING_PAYMENT + UNPAID) are left out.
@@ -35,17 +27,11 @@ const validOrderConditions = () => [
   { status: { [Op.in]: ['PAID', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'OUT_FOR_DELIVERY', 'REFUNDED', 'CANCELLED'] } },
 ];
 
-// Money that actually came in: paid orders, plus COD orders that were delivered.
 // Refunded, cancelled, expired and stock-failed orders never count as revenue.
 const revenueCondition = () => ({
   [Op.and]: [
     { status: { [Op.notIn]: ['REFUNDED', 'CANCELLED', 'EXPIRED', 'PAYMENT_RECEIVED_STOCK_FAILED'] } },
-    {
-      [Op.or]: [
-        { paymentStatus: 'PAID' },
-        { [Op.and]: [{ status: 'DELIVERED' }, codMethodCondition()] },
-      ],
-    },
+    { paymentStatus: 'PAID' },
   ],
 });
 
@@ -59,6 +45,8 @@ const parseJsonDeep = (value) => {
   }
   return out;
 };
+
+const { hasCustomization, customerCancelUntil } = require('../services/orderPolicy');
 
 const loadEmbroideryPrices = async (transaction) => {
   let saved = {};
@@ -141,6 +129,7 @@ const orderItemInclude = {
 const formatOrder = (order, req) => {
   if (!order) return order;
   const json = typeof order.toJSON === 'function' ? order.toJSON() : { ...order };
+  json.customerCancelUntil = customerCancelUntil(json);
   if (Array.isArray(json.items)) {
     json.items = json.items.map(item => {
       // Resolve proper GST rate and type for item
@@ -428,7 +417,7 @@ const placeOrder = async (req, res) => {
       return res.status(400).json({ success: false, message: addressProblem });
     }
 
-    const isCod =paymentMethod === 'COD' || paymentMethod === 'Cash on Delivery (COD)' || (typeof paymentMethod === 'string' && paymentMethod.includes('Cash on Delivery'));
+    const isCod = isCodMethod(paymentMethod);
     const embroideryPrices = await loadEmbroideryPrices(transaction);
 
     // 2. Fetch server-side cart or process isolated Buy Now item
@@ -522,6 +511,12 @@ const placeOrder = async (req, res) => {
           embroidery: resolvedEmbroidery
         };
       });
+    }
+
+    const requestedItems = Array.isArray(req.body.items) ? req.body.items : [];
+    if (isCod && (itemsToLock.some(hasCustomization) || requestedItems.some(hasCustomization))) {
+      await transaction.rollback();
+      return res.status(400).json({ success: false, message: 'Customized embroidery orders require online payment.' });
     }
 
     itemsToLock.sort((a, b) => {
@@ -691,6 +686,12 @@ const placeOrder = async (req, res) => {
 
     const taxRate = subtotal > 0 ? Math.round((weightedTaxSum / subtotal) * 10) / 10 : 0;
     const totalAmount = Math.round(taxableSubtotal + shippingAmount + exclusiveTaxAmount);
+    const paymentConfig = await SiteSetting.findOne({ where: { key: 'payment' }, transaction });
+    const problem = paymentError(parseJsonDeep(paymentConfig?.value) || {}, isCod, totalAmount);
+    if (problem) {
+      await transaction.rollback();
+      return res.status(400).json({ success: false, message: problem });
+    }
     const resolvedPaymentMethod = isCod ? 'Cash on Delivery (COD)' : 'Razorpay Secure Online';
 
     // 7. Create Order record (INR only)
@@ -842,7 +843,7 @@ const placeOrder = async (req, res) => {
 };
 
 // PAID = paid online and not yet picked up by the team: cancelling it refunds the payment
-const CANCELLABLE_ORDER_STATUSES = new Set(['PENDING', 'PENDING_PAYMENT', 'PAID', 'CONFIRMED', 'PROCESSING']);
+
 
 /**
  * Shared helper: restocks order line items inside an active DB transaction.
@@ -926,12 +927,11 @@ const cancelMyOrder = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    const currentStatus = String(order.status || '').toUpperCase();
-    if (!CANCELLABLE_ORDER_STATUSES.has(currentStatus)) {
+    if (!customerCancelUntil(order)) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: `Order in '${order.status}' state cannot be cancelled online. Cancellations are allowed only prior to dispatch.`,
+        message: 'Only orders without embroidery can be cancelled within 24 hours and before dispatch.',
       });
     }
 
@@ -1046,6 +1046,11 @@ const updateStatus = async (req, res) => {
     const previousStatus = order.status;
     const previousProcessed = order.inventoryProcessed;
     const isCodOrder = isCodMethod(order.paymentMethod);
+    if (isCodOrder && ((previousStatus === 'DELIVERED' && !['DELIVERED', 'REFUNDED'].includes(status)) ||
+        (status === 'REFUNDED' && order.paymentStatus !== 'PAID'))) {
+      await transaction.rollback();
+      return res.status(400).json({ success: false, message: 'Delivered COD orders can only be refunded after collection.' });
+    }
 
     // A cancelled order whose online payment was never returned (the automatic refund
     // failed, or the money arrived after the cancellation) may still move to Refunded.
@@ -1107,12 +1112,8 @@ const updateStatus = async (req, res) => {
     const paymentId = order.razorpay_payment_id || order.razorpay_order_id || order.paymentGatewayRef;
     const refundAmount = parseFloat(order.totalAmount || 0);
 
-    let resolvedPaymentStatus = paymentStatus || order.paymentStatus;
-
-    // Cash is collected at the door: a delivered COD order is a paid order
-    if (status === 'DELIVERED' && isCodOrder && resolvedPaymentStatus === 'UNPAID') {
-      resolvedPaymentStatus = 'PAID';
-    }
+    // Only the locked collection endpoint can mark a COD payment paid.
+    let resolvedPaymentStatus = isCodOrder ? order.paymentStatus : (paymentStatus || order.paymentStatus);
 
     // Returning the money. The order only becomes Refunded when the refund really happened:
     // a gateway failure is sent back to the admin instead of being recorded as done.
@@ -1421,7 +1422,6 @@ const applyShipmentUpdate = async (orderId, { status = null, fields = {}, timeli
         if (FULFILMENT_RANK[status] >= FULFILMENT_RANK.SHIPPED && !timeline.SHIPPED) timeline.SHIPPED = nowIso;
         if (status === 'DELIVERED') {
           if (!order.deliveredAt) payload.deliveredAt = new Date();
-          if (isCodMethod(order.paymentMethod) && order.paymentStatus === 'UNPAID') payload.paymentStatus = 'PAID';
         }
         if (FULFILMENT_RANK[status] >= FULFILMENT_RANK.SHIPPED && !order.shippedAt && payload.shippedAt === undefined) {
           payload.shippedAt = new Date();

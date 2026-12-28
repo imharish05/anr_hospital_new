@@ -80,17 +80,7 @@ const validatePricing = ({ price, mrp, stock, priceRequired = false, currentPric
   return null;
 };
 
-// Helper to generate a unique sequential SKU if not provided
-const generateSku = async (productId) => {
-  const count = await ProductVariant.count({ where: { productId } });
-  let nextNum = count + 1;
-  let candidate = `SKU-P${productId}-V${nextNum}`;
-  while (await ProductVariant.findOne({ where: { sku: candidate } })) {
-    nextNum++;
-    candidate = `SKU-P${productId}-V${nextNum}`;
-  }
-  return candidate;
-};
+
 
 // Helper to normalize file paths
 const buildImagePath = (file) => {
@@ -275,19 +265,12 @@ const getByProduct = async (req, res) => {
 // POST /api/variants/add
 const add = async (req, res) => {
   try {
-    const { productId, sku, price, mrp, stock, attributes } = req.body;
+    const { productId, price, mrp, stock, attributes } = req.body;
 
     if (!productId) return res.status(400).json({ success: false, message: 'productId is required' });
     const pricingError = validatePricing({ price, mrp, stock, priceRequired: true });
     if (pricingError) return res.status(400).json({ success: false, message: pricingError });
 
-    const finalSku = (sku && sku.trim() !== '') ? sku.trim() : await generateSku(productId);
-
-    // Check SKU conflicts
-    const conflict = await ProductVariant.findOne({ where: { sku: finalSku } });
-    if (conflict) {
-      return res.status(400).json({ success: false, message: `SKU "${finalSku}" is already in use` });
-    }
 
     // Process file uploads (up to 10 images per variant)
     let existingImagesParsed = [];
@@ -352,7 +335,7 @@ const add = async (req, res) => {
 
     const variant = await ProductVariant.create({
       productId: parseInt(productId, 10),
-      sku: finalSku,
+
       price: toNullableNumber(price),
       mrp: toNullableNumber(mrp),
       stock: stock === '' || stock === undefined ? 0 : parseInt(stock, 10),
@@ -380,7 +363,7 @@ const update = async (req, res) => {
     const variant = await ProductVariant.findByPk(req.params.id);
     if (!variant) return res.status(404).json({ success: false, message: 'Variant not found' });
 
-    const { sku, price, mrp, stock, attributes, lowStockThreshold } = req.body;
+    const { price, mrp, stock, attributes, lowStockThreshold } = req.body;
 
     const parentProduct = await Product.findByPk(variant.productId);
     const inheritedGstRate = parentProduct?.gstRate || variant.gstRate || '0%';
@@ -398,16 +381,11 @@ const update = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Selling price cannot be higher than the MRP' });
     }
 
-    if (sku && sku.trim() !== variant.sku) {
-      const conflict = await ProductVariant.findOne({ where: { sku: sku.trim(), id: { [Op.ne]: variant.id } } });
-      if (conflict) {
-        return res.status(400).json({ success: false, message: `SKU "${sku}" is already in use` });
-      }
-    }
+
 
     const updates = {
       ...(req.body.colorHex !== undefined && { colorHex: req.body.colorHex || null }),
-      ...(sku !== undefined && { sku: sku.trim() }),
+
       ...(price !== undefined && { price: toNullableNumber(price) }),
       ...(mrp !== undefined && { mrp: toNullableNumber(mrp) }),
       ...(stock !== undefined && { stock: stock === '' ? 0 : parseInt(stock, 10) }),

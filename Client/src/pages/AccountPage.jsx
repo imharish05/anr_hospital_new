@@ -7,7 +7,6 @@ import { useCart } from '../context/CartContext';
 import {
   payForOrder,
   PAYMENT_OUTCOME,
-  fetchOrderTrackingApi,
 } from '../services/paymentShippingApi';
 import { fetchCustomerOrders, requestOrderCancellation } from '../services/api';
 import { fetchProfileApi, toStoredUser } from '../services/authApi';
@@ -63,8 +62,6 @@ const AccountPage = () => {
   // Orders tab: finishing an unpaid online order, and live courier updates
   const [payingOrderId, setPayingOrderId] = useState(null);
   const [payNotices, setPayNotices] = useState({}); // { [orderId]: { tone, text } }
-  const [trackingOpen, setTrackingOpen] = useState({}); // { [orderId]: true }
-  const [trackingData, setTrackingData] = useState({}); // { [orderId]: { loading, error, activities, shipment } }
 
   const handleCompletePayment = async (ord) => {
     if (payingOrderId) return;
@@ -93,25 +90,6 @@ const AccountPage = () => {
       }
     } finally {
       setPayingOrderId(null);
-    }
-  };
-
-  const toggleTracking = async (ord) => {
-    const willOpen = !trackingOpen[ord.id];
-    setTrackingOpen((prev) => ({ ...prev, [ord.id]: willOpen }));
-    if (!willOpen || trackingData[ord.id]?.activities) return;
-    setTrackingData((prev) => ({ ...prev, [ord.id]: { loading: true } }));
-    try {
-      const res = await fetchOrderTrackingApi(ord.id);
-      setTrackingData((prev) => ({
-        ...prev,
-        [ord.id]: { loading: false, activities: Array.isArray(res?.activities) ? res.activities : [], shipment: res?.shipment || null },
-      }));
-    } catch (err) {
-      setTrackingData((prev) => ({
-        ...prev,
-        [ord.id]: { loading: false, error: err?.message || 'Courier updates are not available right now.' },
-      }));
     }
   };
 
@@ -168,11 +146,41 @@ const AccountPage = () => {
     navigate('/login');
   };
 
-  const isEligibleForCancellation = (order) => {
-    const s = (order.status || '').toUpperCase();
-    // Before dispatch only (same list the server accepts)
-    return ['PENDING', 'PENDING_PAYMENT', 'PAID', 'CONFIRMED', 'PROCESSING'].includes(s);
-  };
+  const [clock, setClock] = useState(Date.now);
+  const isEligibleForCancellation = order =>
+    order.customerCancelUntil > Date.now() && order.status !== 'CANCELLED';
+
+  useEffect(() => {
+    const deadlines = orders.filter(isEligibleForCancellation).map(order => order.customerCancelUntil);
+    if (!deadlines.length) return;
+    const timer = setTimeout(() => setClock(Date.now()), Math.max(1, Math.min(...deadlines) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [orders, clock]);
+
+  useEffect(() => {
+    if (activeTab !== 'orders' || !user) return;
+    const refresh = async () => {
+      if (document.hidden) return;
+      try {
+        const data = await fetchCustomerOrders();
+        if (Array.isArray(data) && !disposed) setOrders(data);
+      } catch { /* Keep the current list on transient errors. */ }
+    };
+    let disposed = false;
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [activeTab, user]);
+
+  useEffect(() => {
+    if (cancelModalOrder && !orders.some(o => o.id === cancelModalOrder.id && isEligibleForCancellation(o))) {
+      setCancelModalOrder(null);
+    }
+  }, [orders, clock, cancelModalOrder]);
 
   const handleConfirmCancel = async () => {
     if (!cancelModalOrder) return;
@@ -350,9 +358,6 @@ const AccountPage = () => {
               handleCompletePayment={handleCompletePayment}
               payingOrderId={payingOrderId}
               payNotices={payNotices}
-              trackingOpen={trackingOpen}
-              trackingData={trackingData}
-              toggleOrderTracking={toggleTracking}
             />
           )}
 
@@ -441,7 +446,7 @@ const AccountPage = () => {
 
               {/* Hospital Hygiene Policy Notice */}
               <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-[#1A175A] leading-relaxed">
-                ⚠️ <strong>Hospital Hygiene Notice:</strong> In accordance with biomedical apparel regulations, orders cannot be returned or cancelled once dispatched from our Bangalore facility. Cancellations are only honored while the order is in production before courier handover.
+                ⚠️ Orders without custom embroidery can be cancelled within 24 hours of purchase and only before dispatch. You can return items without custom embroidery within 3 days of delivery.
               </div>
             </div>
 

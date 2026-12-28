@@ -384,6 +384,7 @@ const updateReview = async (req, res) => {
     if (title !== undefined) review.title = title;
     if (body) review.body = body;
 
+    if (!review.isApproved) review.moderatedAt = null;
     await review.save();
 
     const updatedStats = await recalculateProductRating(review.productId);
@@ -545,6 +546,7 @@ const updateReviewStatusAdmin = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Review not found.' });
     }
 
+    review.moderatedAt = new Date();
     review.isApproved = isApproved === true || isApproved === 'true';
     await review.save();
 

@@ -183,6 +183,7 @@ const ReviewsAdminPage = () => {
       // 2. Silent backend sync
       const res = await api.patch(`/reviews/admin/${reviewId}/status`, { isApproved: newStatus });
       if (res.data?.success) {
+        window.dispatchEvent(new Event('pendingCountsChanged'));
         toast.success(`Review ${newStatus ? 'Approved' : 'Rejected'} successfully!`);
         setCounts((prev) => ({
           ...prev,
@@ -220,6 +221,7 @@ const ReviewsAdminPage = () => {
               try {
                 const res = await api.delete(`/reviews/admin/${reviewId}`);
                 if (res.data?.success) {
+                  window.dispatchEvent(new Event('pendingCountsChanged'));
                   toast.success('Review deleted successfully.');
                   // Step back a page when the last row on this page was just removed
                   if (reviews.length === 1 && page > 1) setPage(page - 1);
@@ -544,7 +546,7 @@ const ReviewsAdminPage = () => {
         {/* View Full Review Details Modal */}
         <AnimatePresence>
           {viewingReview && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" {...safeBackdropProps(() => setViewingReview(null))}>
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" {...safeBackdropProps(() => setViewingReview(null))}>
               <motion.div
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
