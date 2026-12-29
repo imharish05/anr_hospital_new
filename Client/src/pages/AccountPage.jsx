@@ -191,10 +191,10 @@ const AccountPage = () => {
       const res = await requestOrderCancellation(cancelModalOrder.id, cancelReason);
       const orderRef = cancelModalOrder.orderNumber || cancelModalOrder.id;
       setCancelFeedback({
-        success: res?.message || `Order #${orderRef} cancelled prior to dispatch.`,
+        success: res?.message || `Order #${orderRef} submitted for review.`,
         error: ''
       });
-      setOrders(prev => prev.map(o => o.id === cancelModalOrder.id ? { ...o, status: 'CANCELLED' } : o));
+      setOrders(prev => prev.map(o => o.id === cancelModalOrder.id ? { ...o, customerCancelUntil: null, statusTimeline: { ...o.statusTimeline, cancellation: res.cancellation } } : o));
       setTimeout(() => {
         setCancelModalOrder(null);
         setCancelFeedback({ success: '', error: '' });
@@ -381,18 +381,18 @@ const AccountPage = () => {
       {/* Pre-Shipment Order Cancellation Modal (Proposal Page 10) */}
       {cancelModalOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-xl space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Request Pre-Shipment Cancellation
+                  Request cancellation
                 </h3>
-                <p className="text-xs text-slate-500">Order #{cancelModalOrder.id}</p>
+                <p className="text-xs text-slate-500">Order #{cancelModalOrder.orderNumber || cancelModalOrder.id}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setCancelModalOrder(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                aria-label="Close cancellation request" disabled={cancelSubmitting} className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -412,42 +412,29 @@ const AccountPage = () => {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label htmlFor="cancel-reason" className="block text-sm font-semibold text-slate-700 mb-1.5">
                   Reason for Cancellation
                 </label>
                 <select
-                  value={cancelReason}
+                  id="cancel-reason" value={cancelReason}
                   onChange={e => setCancelReason(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-3 text-sm bg-white border border-slate-300 rounded-xl"
                 >
                   <option value="Ordered wrong size or colour">Ordered wrong size or colour</option>
-                  <option value="Typo in custom doctor embroidery name">Typo in custom doctor embroidery name</option>
-                  <option value="Delayed clinical procurement schedule">Delayed clinical procurement schedule</option>
+                  <option value="Incorrect delivery address">Incorrect delivery address</option>
+                  <option value="Delivery timing">Delivery timing</option>
                   <option value="Duplicate order placed">Duplicate order placed</option>
-                  <option value="Other healthcare requirement change">Other healthcare requirement change</option>
+                  <option value="Other">Other</option>
                 </select>
               </div>
 
-              {/* Refund breakdown */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                <div className="flex justify-between text-slate-600">
-                  <span>Order Total:</span>
-                  <span className="font-bold text-slate-900">₹{cancelModalOrder.totalAmount?.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Cancellation Deduction:</span>
-                  <span className="font-bold text-emerald-600">₹0 (Full Refund Prior to Dispatch)</span>
-                </div>
-                <div className="flex justify-between text-base font-black text-[#1A175A] pt-1.5 border-t border-slate-200">
-                  <span>Eligible Refund Amount:</span>
-                  <span>₹{cancelModalOrder.totalAmount?.toLocaleString()}</span>
-                </div>
+              <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
+                <div className="flex justify-between"><span>Order total</span><strong>{cancelModalOrder.currency || 'INR'} {Number(cancelModalOrder.totalAmount).toLocaleString('en-IN')}</strong></div>
+                {cancelModalOrder.paymentStatus === 'PAID'
+                  ? <div className="flex justify-between text-emerald-800"><span>Refund if approved</span><strong>{cancelModalOrder.currency || 'INR'} {Number(cancelModalOrder.totalAmount).toLocaleString('en-IN')}</strong></div>
+                  : <p className="text-slate-600">No payment collected. No refund is due.</p>}
               </div>
-
-              {/* Hospital Hygiene Policy Notice */}
-              <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-[#1A175A] leading-relaxed">
-                ⚠️ Orders without custom embroidery can be cancelled within 24 hours of purchase and only before dispatch. You can return items without custom embroidery within 3 days of delivery.
-              </div>
+              <p className="text-sm text-slate-600">Your order stays active until we approve your request. Track the decision in My Orders.</p>
             </div>
 
             <div className="flex gap-3 pt-2">
@@ -463,9 +450,9 @@ const AccountPage = () => {
                 type="button"
                 disabled={cancelSubmitting}
                 onClick={handleConfirmCancel}
-                className="flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md disabled:opacity-60"
+                className="flex-1 py-3 px-4 rounded-xl bg-[#1a175a] hover:bg-indigo-950 text-white text-xs font-bold shadow-md disabled:opacity-60"
               >
-                {cancelSubmitting ? 'Cancelling…' : 'Confirm Cancellation'}
+                {cancelSubmitting ? 'Submitting...' : 'Submit request'}
               </button>
             </div>
 

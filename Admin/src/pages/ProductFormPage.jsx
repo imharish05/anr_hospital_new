@@ -72,7 +72,7 @@ const EMPTY_FORM = {
   gstRate: '0',
   gstType: 'inclusive',
   weight: '', length: '', breadth: '', height: '',
-  isNewArrival: false, isBestSeller: false, isActive: true, isEmbroideryAvailable: true,
+  isFeatured: false, isNewArrival: false, isBestSeller: false, isActive: true, isEmbroideryAvailable: true,
   defaultProductImage: null,
   filterGender: '', filterFabric: '', filterStyle: '', filterPockets: '', filterCollection: '',
   detailsAndFit: '',
@@ -276,6 +276,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     breadth: toFieldValue(product.breadth),
     height: toFieldValue(product.height),
     isNewArrival: parseBool(product.isNewArrival),
+    isFeatured: parseBool(product.isFeatured),
     isBestSeller: parseBool(product.isBestSeller),
     isActive: parseBool(product.isActive, true),
     isEmbroideryAvailable: parseBool(product.isEmbroideryAvailable, true),
@@ -968,6 +969,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
     fd.append('completeLook', JSON.stringify(completeLookIds));
 
     fd.append('isNewArrival', String(form.isNewArrival));
+    fd.append('isFeatured', String(form.isFeatured));
     fd.append('isBestSeller', String(form.isBestSeller));
     fd.append('isActive', String(form.isActive));
     fd.append('isEmbroideryAvailable', String(form.isEmbroideryAvailable !== false));
@@ -2150,6 +2152,10 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
               <Switch checked={form.isActive} onChange={val => set('isActive', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
             </label>
 
+            <label className="flex items-center justify-between p-3 rounded-lg border border-neutral-200">
+              <span className="text-xs font-semibold">Featured in home collections</span>
+              <Switch checked={form.isFeatured} onChange={val=>set('isFeatured',typeof val === 'boolean' ? val : Boolean(val?.target?.checked))}/>
+            </label>
             <label className="flex items-center justify-between p-3 rounded-lg border border-neutral-200/80 hover:border-neutral-300 cursor-pointer">
               <div>
                 <span className="text-xs font-semibold text-neutral-800 block">Best seller</span>

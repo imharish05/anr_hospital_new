@@ -5,8 +5,18 @@ import AdminLayout from '../components/AdminLayout';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
 import { fetchCustomers } from '../redux/slices/customersSlice';
 
+import api from '../services/api';
+import { Link } from 'react-router-dom';
+
 const CustomersAdminPage = () => {
   const dispatch = useDispatch();
+  const [profile, setProfile] = useState(null);
+  async function showCustomer(id) {
+    try {
+      const {data} = await api.get('/customers/' + id);
+      setProfile(data.customer);
+    } catch { window.alert('Unable to load customer history.'); }
+  }
   const { items, loading, total, totalPages } = useSelector(s => s.customers);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -52,7 +62,7 @@ const CustomersAdminPage = () => {
                         <span className="text-white text-xs font-bold">{customer.name?.[0] || '?'}</span>
                       </div>
                       <div>
-                        <p className="font-medium">{customer.name}</p>
+                        <button onClick={()=>showCustomer(customer.id)} className="font-semibold text-indigo-800 hover:underline">{customer.name || "View customer"}</button>
                         <p className="text-xs text-brand-grey">{customer.email}</p>
                       </div>
                     </div>
@@ -73,6 +83,17 @@ const CustomersAdminPage = () => {
           onPageChange={(p) => setPage(p)}
         />
       </div>
+      {profile && <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={()=>setProfile(null)}>
+        <section role="dialog" aria-label="Customer history" onClick={e=>e.stopPropagation()} className="bg-white p-5 rounded-xl w-full max-w-xl max-h-[85vh] overflow-auto">
+          <button className="float-right p-2" onClick={()=>setProfile(null)}>Close</button>
+          <h2 className="font-bold">{profile.name}</h2><p className="text-sm">{profile.email} &middot; {profile.phone}</p>
+          <h3 className="my-4 font-semibold">Order history ({profile.orders.length})</h3>
+          {profile.orders.map(o=><Link key={o.id} to={'/orders/'+o.id} className="block border-t py-3 text-sm hover:bg-indigo-50">
+            <strong>{o.orderNumber}</strong> &middot; {new Date(o.createdAt).toLocaleDateString('en-IN')} &middot; {o.currency} {o.totalAmount}
+            <p>{o.status} &middot; {o.paymentStatus} {o.shipmentStatus}</p>
+          </Link>)}
+        </section>
+      </div>}
     </AdminLayout>
   );
 };

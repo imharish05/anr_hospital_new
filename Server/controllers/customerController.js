@@ -25,7 +25,7 @@ const getAll = async (req, res) => {
       distinct: true,
       limit: l,
       offset: (p - 1) * l,
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'],['id','DESC']],
       attributes: { exclude: ['password'] },
       include: [{ model: Order, as: 'orders', attributes: ['id', 'totalAmount', 'status', 'paymentStatus', 'paymentMethod'] }]
     });
@@ -45,7 +45,7 @@ const getAll = async (req, res) => {
 
 const getOne = async (req, res) => {
   try {
-    const customer = await Customer.findByPk(req.params.id, { attributes: { exclude: ['password'] }, include: [{ model: Order, as: 'orders', limit: 5, order: [['createdAt', 'DESC']] }] });
+    const customer = await Customer.findByPk(req.params.id, { attributes: ['id','name','email','phone','createdAt'], include: [{ model: Order, as: 'orders', attributes: ['id','orderNumber','status','paymentStatus','createdAt','totalAmount','currency','shipmentStatus'], separate:true, order: [['createdAt', 'DESC']] }] });
     if (!customer) return res.status(404).json({ success: false, message: 'Customer not found' });
     res.json({ success: true, customer });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }

@@ -17,7 +17,7 @@ const fmt = (v, currency = 'INR') => {
   return currencyJs(v || 0, { symbol: sym, precision: isAed ? 2 : 0 }).format();
 };
 
-const STATUS_TABS = ['All', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
+const STATUS_TABS = ['All', 'CANCELLATION_REQUESTS', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
 // What an admin can move an order to from the table
 const SETTABLE_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
 
@@ -37,6 +37,7 @@ const isRefundPending = (order) =>
 
 // Which statuses the dropdown offers for an order in its current state
 const statusOptionsFor = (order) => {
+  if (order.statusTimeline?.cancellation?.state === 'PENDING') return [];
   if (order.status === 'REFUNDED') return [];
   if (order.status === 'DELIVERED' && /cod|cash on delivery/i.test(order.paymentMethod || '')) {
     return order.paymentStatus === 'PAID' ? ['REFUNDED'] : [];
@@ -47,6 +48,7 @@ const statusOptionsFor = (order) => {
   return SETTABLE_STATUSES.filter((s) => s !== 'REFUNDED' || order.paymentStatus === 'PAID');
 };
 const STATUS_LABELS = {
+  CANCELLATION_REQUESTS: 'Cancellation requests',
   All: 'All',
   PENDING: 'New Orders',
   PENDING_PAYMENT: 'Pending Payment',
@@ -186,7 +188,7 @@ const OrdersAdminPage = () => {
     }
   };
 
-  const filtered = activeStatus === 'All' 
+  const filtered = ['All','CANCELLATION_REQUESTS'].includes(activeStatus)
     ? orders 
     : (activeStatus === 'PENDING' 
         ? orders.filter(o => o.status === 'PENDING' || o.status === 'PENDING_PAYMENT' || o.status === 'PAID' || o.status === 'PAYMENT_RECEIVED_STOCK_FAILED') 
@@ -277,6 +279,7 @@ const OrdersAdminPage = () => {
                       title={`View Order ${order.orderNumber}`}
                     >
                       {order.orderNumber}
+                      {order.statusTimeline?.cancellation?.state === 'PENDING' && <span className="block text-xs text-amber-700">Review cancellation</span>}
                     </Link>
                     {order.isFraudFlagged && <AlertTriangle size={12} className="inline ml-1 text-red-500" title="Fraud flagged" />}
                     {isRefundPending(order) && (

@@ -306,6 +306,10 @@ const OrdersTab = ({
     const txId = ord.razorpay_payment_id || ord.paymentGatewayRef || '—';
     const isPaid = ord.paymentStatus === 'PAID';
     const isRefunded = ord.paymentStatus === 'REFUNDED';
+    const request = ord.statusTimeline?.cancellation;
+    const approved = request?.state === 'APPROVED';
+    const declined = request?.state === 'REJECTED';
+    const refundDone = isRefunded || ord.statusTimeline?.refundStatus === 'COMPLETED';
 
     return (
       <div className="space-y-4">
@@ -355,7 +359,7 @@ const OrdersTab = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50/80 hover:bg-rose-100 text-rose-600 text-[11px] font-bold uppercase tracking-wider border border-rose-200 transition-colors"
               >
                 <XCircle className="w-3.5 h-3.5" />
-                Cancel Order
+                Request cancellation
               </button>
             )}
 
@@ -370,6 +374,24 @@ const OrdersTab = ({
           </div>
         </div>
 
+        {request && <section aria-label="Cancellation details" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h3 className="font-bold text-[#1a175a]">{approved ? 'Cancellation approved' : declined ? 'Cancellation declined' : 'Cancellation under review'}</h3>
+              {request.reviewedAt && <p className="mt-1 text-xs text-slate-500">{formatLongDateTime(request.reviewedAt)}</p>}
+              {!(approved && (refundDone || isPaid)) && <p className="mt-1 text-sm text-slate-600">{approved
+                ? 'No payment was collected.' : declined ? 'Your order remains active.' : 'We will update this order once your request is reviewed.'}</p>}
+            </div>
+            {approved && (refundDone || isPaid) && <div className="text-sm sm:text-right">
+              <span className={refundDone ? 'text-emerald-700' : 'text-amber-700'}>{refundDone ? 'Refund processed' : 'Refund pending'}</span>
+              <strong className="block mt-1 text-base">{ord.currency || 'INR'} {Number(ord.statusTimeline.refundAmount ?? totalAmount).toLocaleString('en-IN')}</strong>
+            </div>}
+          </div>
+          <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
+            <div><dt className="text-xs text-slate-500">Your reason</dt><dd className="mt-1 break-words">{request.reason}</dd></div>
+            {request.remarks && <div><dt className="text-xs text-slate-500">Message from ANR</dt><dd className="mt-1 break-words">{request.remarks}</dd></div>}
+          </dl>
+        </section>}
         {(payNotice || awaitingPayment) && (
           <div
             role={payNotice ? 'alert' : undefined}
@@ -425,7 +447,7 @@ const OrdersTab = ({
               </div>
             )}
           </div>
-        ) : isClosedOrder ? (
+        ) : isClosedOrder && !approved ? (
           <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2.5">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>
@@ -433,6 +455,8 @@ const OrdersTab = ({
                 ? 'This order was not paid in time and has expired. Nothing was charged.'
                 : statusKey === 'REFUNDED' && isRefunded
                 ? 'This order was refunded. The amount returns to the account you paid from within 5 to 7 working days.'
+                : ord.statusTimeline?.refundStatus === 'PENDING_MANUAL'
+                ? 'Order cancelled. Your refund is awaiting review.'
                 : isPaid || isRefunded
                 ? 'This order was cancelled before dispatch. Your refund is being sent back to the account you paid from.'
                 : 'This order was cancelled before dispatch. Nothing was charged.'}
@@ -680,6 +704,7 @@ const OrdersTab = ({
               }}
               className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#1A175A]/40 hover:shadow-md transition-all cursor-pointer p-4 sm:p-5 shadow-xs"
             >
+              {ord.statusTimeline?.cancellation && <p className="text-xs font-semibold text-indigo-800 mb-2">Cancellation {ord.statusTimeline.cancellation.state.toLowerCase()}</p>}
               {/* Top Row */}
               <div className="flex items-start justify-between gap-3">
                 <div>

@@ -450,7 +450,7 @@ const update = async (req, res) => {
       updates.customEmbroidery = nextCustomEmbroidery;
     }
 
-    await variant.update(updates);
+    await require('../services/manualStock')(variant, updates, req);
 
     // Sync product price and stock
     await syncProductVariants(variant.productId);

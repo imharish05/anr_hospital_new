@@ -169,6 +169,7 @@ export const canAccessNav = (adminObj, path) => {
   switch (path) {
     case '/dashboard': return true;
     case '/products':
+    case '/stock':
     case '/variants': return checkPermission(adminObj, 'view_products');
     case '/reviews': return checkPermission(adminObj, 'view_reviews');
     case '/categories': return checkPermission(adminObj, 'view_categories');

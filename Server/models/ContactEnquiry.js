@@ -38,11 +38,14 @@ const ContactEnquiry = sequelize.define('ContactEnquiry', {
     allowNull: false,
     defaultValue: 'PENDING',
   },
+  referenceFile: DataTypes.BLOB('medium'),
+  referenceType: DataTypes.STRING(10),
   adminNotes: {
     type: DataTypes.TEXT,
     allowNull: true,
   },
 }, {
+  defaultScope: { attributes: { exclude: ['referenceFile'] } },
   tableName: 'contactenquiries',
   timestamps: true,
   indexes: [

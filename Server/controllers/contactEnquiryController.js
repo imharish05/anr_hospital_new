@@ -47,7 +47,19 @@ exports.submitContactEnquiry = async (req, res) => {
       formattedPhone = phoneVal.formatted;
     }
 
+    let referenceFile = null;
+    let referenceType = null;
+    if (req.body.reference) {
+      if (!message.startsWith('[BULK INSTITUTIONAL ENQUIRY]') || typeof req.body.reference !== 'string' || req.body.reference.length > 2800000) {
+        return res.status(400).json({message:'Invalid bulk reference file.'});
+      }
+      referenceFile = Buffer.from(req.body.reference, 'base64');
+      const prefix = referenceFile.subarray(0,8).toString('hex');
+      referenceType = prefix === '89504e470d0a1a0a' ? 'png' : prefix.startsWith('ffd8ff') ? 'jpg' : prefix.startsWith('255044462d') ? 'pdf' : null;
+      if (!referenceType || referenceFile.length > 2097152) return res.status(400).json({message:'Attach a PNG, JPEG or PDF up to 2 MB.'});
+    }
     const enquiry = await ContactEnquiry.create({
+      referenceFile, referenceType,
       name: cleanName,
       email: cleanEmail,
       phone: formattedPhone,
@@ -58,6 +70,7 @@ exports.submitContactEnquiry = async (req, res) => {
 
     const enquiryObj = enquiry.get ? enquiry.get({ plain: true }) : enquiry;
 
+    delete enquiryObj.referenceFile;
     // Concurrently trigger admin notification and customer auto-reply in background
     Promise.allSettled([
       sendContactEnquiryAdminNotification(enquiryObj),
@@ -79,7 +92,7 @@ exports.submitContactEnquiry = async (req, res) => {
     res.status(201).json({
       success: true,
       message: 'Thank you! Your message has been sent successfully.',
-      data: enquiry
+      data: enquiryObj
     });
   } catch (error) {
     console.error('Error in submitContactEnquiry:', error);

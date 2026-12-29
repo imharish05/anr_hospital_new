@@ -338,3 +338,12 @@ html.modal-scroll-locked body {
   overflow: hidden !important;
   overscroll-behavior: none !important;
 }
+
+/* The cart editor can open over either the document or the scrolling drawer. */
+html:has(dialog[data-cart-editor][open]),
+body:has(dialog[data-cart-editor][open]),
+[data-cart-list]:has(dialog[data-cart-editor][open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+  scroll-behavior: auto;
+}

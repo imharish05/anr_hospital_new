@@ -2,6 +2,7 @@ import { ReportSelect, DateRangeSelect, CustomDates } from '../components/Report
 import { stages, parseBulkEnquiry } from '../utils/bulkRequests';
 import { useSelector } from 'react-redux';
 import { checkPermission } from '../utils/rbac';
+import { detailedSales, salesRows } from '../utils/salesDetails';
 import { orderDetails, countsAsRevenue, orderStage, stockRows, stockColumns } from '../utils/reportData';
 import { useState, useEffect, useMemo } from 'react';
 import { 
@@ -48,6 +49,9 @@ const NEW_ORDER_STATUSES = ['PENDING', 'PENDING_PAYMENT', 'PAID', 'PAYMENT_RECEI
 
 const ReportsAdminPage = () => {
   // State for Controls (Only Sales, Orders, Customers)
+  const [period, setPeriod] = useState('Month');
+  const [breakdown, setBreakdown] = useState('Product sales');
+  const [rank, setRank] = useState('Highest first');
   const [reportType, setReportType] = useState('sales');
   const canViewBulk = useSelector(state => checkPermission(state.auth.admin, 'view_orders'));
   const [requests, setRequests] = useState([]);
@@ -71,6 +75,7 @@ const ReportsAdminPage = () => {
 
   // Dynamic Live State loaded strictly from backend API
   const [loading, setLoading] = useState(false);
+  const [ordersReady,setOrdersReady] = useState(false);
   const [apiOrders, setApiOrders] = useState([]);
   const [apiCustomers, setApiCustomers] = useState([]);
   const [categoriesList, setCategoriesList] = useState([]);
@@ -84,7 +89,7 @@ const ReportsAdminPage = () => {
   const [stockState, setStockState] = useState('loading');
 
   useEffect(() => {
-    if (reportType !== 'stock') return;
+    if (!['stock','sales'].includes(reportType)) return;
     const controller = new AbortController();
     async function loadStock() {
       setInventory([]);
@@ -139,13 +144,24 @@ const ReportsAdminPage = () => {
   }, [bulkReport, canViewBulk, refresh]);
 
   // Load Real Data strictly from Backend APIs
+  async function allPages(resource) {
+    const records = [];
+    for (let page=1; ; page++) {
+      const { data } = await api.get('/'+resource, {params:{page, limit:250}});
+      if (!data.success) throw new Error('Unable to load ' + resource);
+      records.push(...data[resource]);
+      if (page >= data.totalPages || !data[resource].length) break;
+    }
+    return {data:{success:true,[resource]:records}};
+  }
+
   const loadDynamicData = async () => {
     setLoading(true);
     try {
       const [statsRes, ordersRes, customersRes, categoriesRes] = await Promise.allSettled([
         api.get('/orders/stats'),
-        api.get('/orders?limit=10000'),
-        api.get('/customers?limit=10000'),
+        allPages('orders'),
+        allPages('customers'),
         api.get('/categories'),
       ]);
 
@@ -155,6 +171,11 @@ const ReportsAdminPage = () => {
 
       if (ordersRes.status === 'fulfilled' && ordersRes.value.data.success) {
         setApiOrders(ordersRes.value.data.orders || []);
+        setOrdersReady(true);
+      } else {
+        setApiOrders([]);
+        setOrdersReady(false);
+        toast.error('Unable to load orders. Refresh reports.');
       }
 
       if (customersRes.status === 'fulfilled' && customersRes.value.data.success) {
@@ -187,6 +208,7 @@ const ReportsAdminPage = () => {
         customerName: o.customer?.name || 'Guest / Customer',
         email: o.customer?.email || 'N/A',
         itemsCount: o.items?.length || 1,
+        items: o.items,
         gross: parseFloat(o.totalAmount || 0) + parseFloat(o.discountAmount || 0),
         discount: parseFloat(o.discountAmount || 0),
         net: parseFloat(o.totalAmount || 0),
@@ -293,15 +315,13 @@ const ReportsAdminPage = () => {
       });
     }
 
-    // Filter Sales by Category
-    if (reportType === 'sales' && category !== 'All Categories') {
-      list = list.filter(item => {
-        const origOrder = apiOrders.find(raw => (raw.orderNumber || raw.id) === item.id);
-        if (!origOrder || !origOrder.items) return false;
-        return origOrder.items.some(it => {
-          const catName = it.product?.category?.name || it.category?.name || it.category;
-          return catName && String(catName).toLowerCase() === category.toLowerCase();
-        });
+    if (reportType === 'sales') {
+      list = list.flatMap(row=>{
+        const lines = salesRows(row,category);
+        if (category === 'All Categories') return [{...row,lines}];
+        if (!lines.length) return [];
+        const sum = key=>Math.round(lines.reduce((n,l)=>n+l[key],0)*100)/100;
+        return [{...row,lines,itemsCount:lines.length,units:sum('Units'),gross:sum('Gross'),discount:sum('Discount'),net:sum('Merchandise')}];
       });
     }
 
@@ -359,6 +379,9 @@ const ReportsAdminPage = () => {
     setCurrentPage(1);
   }, [reportType, stockFilter, dateRange, customStartDate, customEndDate, category, selectedOrderStatus, selectedPaymentStatus, paymentType, nameSort, searchQuery, rowsPerPage]);
 
+  const detail = useMemo(()=>reportType === 'sales' && ordersReady ? detailedSales(filteredData, searchQuery.trim() ? [] : inventory, category, period) : {}, [reportType,filteredData,inventory,category,period,searchQuery,ordersReady]);
+  const details = detail[breakdown] || [];
+  const shown = breakdown !== 'Product sales' ? details : rank === 'Lowest first' ? [...details].reverse() : rank === 'Unsold' ? details.filter(row=>!row.Units) : details;
   const totalItems = filteredData.length;
   const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
   const startIndex = (currentPage - 1) * rowsPerPage;
@@ -388,7 +411,7 @@ const ReportsAdminPage = () => {
       const sourceData = filteredData;
       // Sales = money received (online or confirmed COD collection). Unpaid, refunded and cancelled
       // orders stay in the table below but are not added to the total.
-      const revenueRows = sourceData.filter(r => r.isRevenue && r.currency !== 'AED');
+      const revenueRows = sourceData.filter(r => r.isRevenue && r.currency === 'INR');
       const totalRevINR = revenueRows.reduce((sum, r) => sum + (r.net || r.totalAmount || 0), 0);
       const totalOrd = sourceData.length;
       const avgOrderVal = revenueRows.length > 0 ? Math.round(totalRevINR / revenueRows.length) : 0;
@@ -438,7 +461,7 @@ const ReportsAdminPage = () => {
   // Export Filtered Dataset to Excel (.xlsx)
   const handleExportToExcel = () => {
     try {
-      if (!filteredData || filteredData.length === 0) {
+      if (!filteredData.length && !shown.length) {
         toast.error('No real data available to export');
         return;
       }
@@ -518,10 +541,14 @@ const ReportsAdminPage = () => {
         wch: exportRows.reduce((width, row) => Math.max(width, Math.min(60, String(row[key] ?? '').length + 3)), Math.max(key.length + 4, 16))
       }));
       worksheet['!cols'] = colWidths;
-      worksheet['!autofilter'] = { ref: worksheet['!ref'] };
+      if (worksheet['!ref']) worksheet['!autofilter'] = { ref: worksheet['!ref'] };
 
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+      if (exportRows.length) XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+      for (const [name, rows] of Object.entries(detail)) {
+        const output = name === breakdown ? shown : rows;
+        if (output.length) XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(output),name);
+      }
       
       const todayStr = localDateKey(new Date());
       const fileName = `ANRHospitals_${sheetName}_${todayStr}.xlsx`;
@@ -608,7 +635,10 @@ const ReportsAdminPage = () => {
             </div>
 
             <button
-              onClick={bulkReport || reportType === 'stock' ? () => setRefresh(value => value + 1) : loadDynamicData}
+              onClick={() => {
+                setRefresh(value=>value+1);
+                if (!bulkReport && reportType !== 'stock') loadDynamicData();
+              }}
               className="p-2 rounded-lg border border-neutral-300 bg-white text-neutral-600 hover:text-[#1a175a] transition-colors"
               title="Refresh Data"
             >
@@ -618,7 +648,7 @@ const ReportsAdminPage = () => {
             {/* Export to Excel Action Button */}
             <button
               onClick={handleExportToExcel}
-              disabled={bulkReport ? bulkState !== 'ready' || !totalItems : reportType === 'stock' && stockState !== 'ready'}
+              disabled={reportType === 'sales' ? !ordersReady || loading || stockState !== 'ready' : bulkReport ? bulkState !== 'ready' || !totalItems : reportType === 'stock' && stockState !== 'ready'}
               className="px-4 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2 border border-emerald-600 focus-visible:outline-emerald-600 cursor-pointer"
               id="export-excel-btn"
               title="Export report data into Excel format (.xlsx)"
@@ -715,6 +745,28 @@ const ReportsAdminPage = () => {
             {bulkReport && <p className="text-xs text-neutral-600">Requests submitted through the Bulk Order form. Quantities are estimates. Delivery status does not confirm payment.</p>}
           </div>
         </section>
+        {reportType === 'sales' && <section className="bg-white border rounded-xl p-4 space-y-3 text-sm">
+          <div className="flex gap-3 flex-wrap items-center">
+            <strong>Sales breakdown</strong>
+            <select aria-label="Report detail" value={breakdown} onChange={e=>setBreakdown(e.target.value)} className="border rounded-lg p-2">
+              {Object.keys(detail).map(v=><option key={v}>{v}</option>)}
+            </select>
+            {breakdown === 'Product sales' && <select aria-label="Sales rank" className="border rounded-lg p-2" value={rank} onChange={e=>setRank(e.target.value)}>
+              {['Highest first','Lowest first','Unsold'].map(v=><option key={v}>{v}</option>)}
+            </select>}
+            {breakdown === 'Period revenue' && <select aria-label="Period" className="border rounded-lg p-2" value={period} onChange={e=>setPeriod(e.target.value)}>
+              {['Day','Week','Month','Year'].map(v=><option key={v}>{v}</option>)}
+            </select>}
+          </div>
+          <p className="text-xs text-neutral-600">Product revenue excludes shipping and added tax. Category filters use merchandise totals. Weeks start Monday. Clear search to include unsold products.</p>
+          {stockState === 'error' && <p>Catalogue unavailable. Refresh to include unsold products.</p>}
+          <div className="overflow-auto max-h-72">
+            {shown.length ? <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="sticky top-0 bg-slate-100"><tr>{Object.keys(shown[0]).map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead>
+              <tbody>{shown.map((row,i)=><tr key={i} className="border-b">{Object.entries(row).map(([k,v])=><td className="p-2" key={k}>{v}</td>)}</tr>)}</tbody>
+            </table> : 'No matching records'}
+          </div>
+        </section>}
         {/* Dynamic Metric Cards */}
         <div
           className={`grid grid-cols-1 gap-4 ${

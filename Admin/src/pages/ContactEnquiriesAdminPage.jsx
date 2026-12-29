@@ -13,9 +13,10 @@ import { PaginationBottom } from '../components/Pagination';
 import api from '../services/api';
 import { safeBackdropProps } from '../utils/modalBackdrop';
 
-const rowGrid = 'px-4 gap-3 lg:grid-cols-[18px_100px_minmax(0,1.1fr)_minmax(0,1fr)_140px_70px]';
-
 const ContactEnquiriesAdminPage = ({ bulk = false }) => {
+  const rowGrid = bulk
+    ? 'px-4 gap-3 lg:grid-cols-[18px_100px_minmax(0,1.1fr)_minmax(0,1fr)_140px_110px]'
+    : 'px-4 gap-3 lg:grid-cols-[18px_100px_minmax(0,1.1fr)_minmax(0,1fr)_140px_70px]';
   const admin = useSelector(state => state.auth.admin);
   const canUpdate = checkPermission(admin, bulk ? 'update_orders' : 'manage_customers');
   const labels = bulk ? stages : { PENDING: 'New', IN_PROGRESS: 'In progress', RESOLVED: 'Resolved' };
@@ -279,13 +280,17 @@ const ContactEnquiriesAdminPage = ({ bulk = false }) => {
                       #{item.id} &middot; {details?.category || item.subject}
                     </button>
                     {bulk ? <>
-                      <div>{details.estimatedUnits}</div>
+                      <div className="flex flex-wrap gap-1">
+                        <span className="rounded-md bg-indigo-50 text-indigo-900 px-2 py-1">{details.estimatedUnits}</span>
+                        {item.referenceType && <span className="rounded-md px-2 py-1 bg-emerald-50 text-emerald-800">Reference attached</span>}
+                      </div>
+                      {details.product && <p className="break-words">{details.product}</p>}
                       {details.embroidery && <div>Embroidery &middot; {details.embroidery}</div>}
                     </> : <p className="line-clamp-2 break-words">{item.message}</p>}
                   </div>
                   <div className="min-w-0">{stageControl(item)}</div>
                   <div className="flex justify-end items-center">
-                    <button type="button" title="View details" aria-label={'View request ' + item.id} onClick={() => openDetailModal(item)} className="p-2 rounded-md text-indigo-950 hover:bg-indigo-50"><Eye size={16} /></button>
+                    <button type="button" title="View details" aria-label={'View request ' + item.id} onClick={() => openDetailModal(item)} className="inline-flex items-center gap-1 p-2 rounded-md text-indigo-950 hover:bg-indigo-50"><Eye size={16} />{bulk && <span className="text-xs font-semibold">View</span>}</button>
                     {canDelete && <button type="button" title="Delete" aria-label={'Delete request ' + item.id} onClick={() => handleDelete(item.id,item.name)} className="p-2 rounded-md text-neutral-500 hover:text-red-700"><Trash2 size={16} /></button>}
                   </div>
                 </article>
@@ -413,6 +418,7 @@ const ContactEnquiriesAdminPage = ({ bulk = false }) => {
                           </div>
                         </div>
 
+                        {bulkInfo.product && <p className="text-sm break-words"><strong>Product or SKU</strong> &middot; {bulkInfo.product}</p>}
                         {bulkInfo.deliveryAddress && (
                           <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5">
                             <span className="text-neutral-900 font-bold text-xs flex items-center gap-1.5">
@@ -436,6 +442,16 @@ const ContactEnquiriesAdminPage = ({ bulk = false }) => {
                           </div>
                         )}
 
+                        {selectedEnquiry.referenceType && <button className="rounded-lg bg-[#1a175a] px-4 py-3 text-white text-sm font-semibold" onClick={async ()=>{
+                          try {
+                            const {data} = await api.get('/bulk-orders/'+selectedEnquiry.id+'/reference',{responseType:'blob'});
+                            const link = document.createElement('a');
+                            link.href = URL.createObjectURL(data);
+                            link.download = 'reference-'+selectedEnquiry.id+'.'+selectedEnquiry.referenceType;
+                            link.click();
+                            setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+                          } catch {toast.error('Unable to download reference');}
+                        }}>Download reference ({selectedEnquiry.referenceType})</button>}
                         {bulkInfo.extraNotes.length > 0 && (
                           <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-200/80 space-y-1.5">
                             <span className="text-neutral-900 font-bold block text-xs">

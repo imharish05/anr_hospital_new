@@ -318,6 +318,9 @@ const ProductDetailPage = () => {
 
       if (p) {
         setProduct(p);
+        document.title = p.name + ' | ANR Hospital Garments';
+        document.querySelector('meta[name="description"]')?.setAttribute('content',
+          String(p.shortDescription || p.description || p.name).replace(/<[^>]*>/g,' ').trim().slice(0,160));
 
         const variantList = Array.isArray(p.variants) ? p.variants : [];
         const defs = parseProductVariants(variantList);
@@ -1203,7 +1206,7 @@ const ProductDetailPage = () => {
                     if (isLiked) {
                       removeFromWishlist(product.id);
                     } else {
-                      addToWishlist({ ...product, color: selectedColor, size: selectedSize });
+                      addToWishlist({ ...product, variantId: activeVariant?.id, color: selectedColor, size: selectedSize });
                     }
                   }}
                   className={`absolute top-4 right-4 z-10 p-2.5 rounded-full shadow-md backdrop-blur-md transition-all ${
@@ -1935,7 +1938,7 @@ const ProductDetailPage = () => {
                   },
                   {
                     id: 'returnAndExchange',
-                    title: 'Return & Exchange',
+                    title: 'Product policy',
                     content: product?.productSections?.returnAndExchange || '',
                   },
                 ].filter((s) => String(s.content).trim() !== '');

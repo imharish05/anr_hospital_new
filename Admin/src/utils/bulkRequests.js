@@ -10,7 +10,7 @@ export const parseBulkEnquiry = (item) => {
   const out = {
     organization: '',
     estimatedUnits: '',
-    category: '',
+    category: '', product: '',
     embroidery: '',
     deliveryAddress: '',
     customization: '',
@@ -24,6 +24,7 @@ export const parseBulkEnquiry = (item) => {
     else if (line.startsWith('Apparel Category:')) out.category = line.replace('Apparel Category:', '').trim();
     else if (line.startsWith('Embroidery Required:')) out.embroidery = line.replace('Embroidery Required:', '').trim();
     else if (line.startsWith('Delivery Address:')) out.deliveryAddress = line.replace('Delivery Address:', '').trim();
+    else if (line.startsWith('Product:')) out.product = line.slice(8).trim();
     else if (line.startsWith('Embroidery Details:')) out.customization = line.replace('Embroidery Details:', '').trim();
     else if (line.startsWith('Customization:')) out.customization = line.replace('Customization:', '').trim();
     else if (line.startsWith('Colors, Sizes & Notes:')) {

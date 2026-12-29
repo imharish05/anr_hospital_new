@@ -487,7 +487,7 @@ const CheckoutPage = () => {
     setCouponCode(trimmed);
 
     try {
-      const res = await validateCouponApi(trimmed, subtotal);
+      const res = await validateCouponApi(trimmed, subtotal, cartItems.reduce((n, i) => n + Number(i.quantity), 0));
       if (res?.valid && res?.coupon) {
         setAppliedCoupon({
           ...res.coupon,
@@ -502,6 +502,15 @@ const CheckoutPage = () => {
       setCouponError(err?.message || 'Invalid or expired coupon voucher code');
     }
   };
+
+  useEffect(() => {
+    if (usingBuyNow) return;
+    const code = sessionStorage.getItem('cartCoupon');
+    if (code) {
+      sessionStorage.removeItem('cartCoupon');
+      applyPromoCode(code);
+    }
+  }, [usingBuyNow]);
 
   const handleApplyCoupon = (e) => {
     e.preventDefault();
@@ -1483,7 +1492,7 @@ const CheckoutPage = () => {
                           className="w-4 h-4 mt-0.5 accent-[#1A175A] rounded shrink-0"
                         />
                         <span className="leading-snug">
-                          I accept the <strong>Terms &amp; Conditions</strong>. Return regular items within <strong>3 days of delivery</strong>. Cancel within <strong>24 hours of ordering</strong> and before dispatch. Custom-embroidered items are non-returnable. Orders containing them cannot be cancelled or paid for on delivery.
+                          I accept the <strong>Terms &amp; Conditions</strong>. Request cancellation within <strong>24 hours of ordering</strong> and before dispatch. Approval is required. Custom-embroidered items are non-returnable. Orders containing them cannot be cancelled or paid for on delivery.
                         </span>
                       </label>
                     </div>
@@ -1638,7 +1647,7 @@ const CheckoutPage = () => {
                                 title={c.description || `Apply ${c.code}`}
                                 className="px-3 py-1.5 rounded-lg border border-dashed border-amber-600/60 bg-amber-50/30 text-xs font-semibold uppercase tracking-wide text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer"
                               >
-                                + {c.code}
+                                + {c.code}{c.minQuantity > 1 && ' ('+c.minQuantity+'+ items)'}
                               </button>
                             ))}
                           </div>

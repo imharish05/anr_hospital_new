@@ -160,7 +160,7 @@ const ProductCollectionSection = ({
                        p.raw?.isBestSeller === true || p.raw?.isBestSeller === 'true' || p.raw?.isBestSeller === 1;
         const isNew = p.isNewArrival === true || p.isNewArrival === 'true' || p.isNewArrival === 1 ||
                       p.raw?.isNewArrival === true || p.raw?.isNewArrival === 'true' || p.raw?.isNewArrival === 1;
-        return Boolean(isBest || isNew);
+        return Boolean(p.isFeatured || isBest || isNew);
       });
 
       const nonPromoProducts = activeProducts.filter((p) => !promoProducts.some((promo) => promo.id === p.id));

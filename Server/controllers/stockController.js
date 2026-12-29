@@ -37,18 +37,25 @@ const getStockStatus = async (req, res) => {
         }]
       });
       if (cart && cart.items && cart.items.length > 0) {
-        cartQty = cart.items[0].quantity;
+        cartQty = cart.items.reduce((n,i)=>n+Number(i.quantity),0);
       }
     }
 
     // 3. Fetch current physical stock
     let stock = 0;
+    let threshold = DEFAULT_LOW_STOCK_THRESHOLD;
     if (variantId) {
       const variant = await ProductVariant.findByPk(variantId);
-      if (variant) stock = variant.stock;
+      if (variant && Number(variant.productId) === Number(productId)) {
+        stock = variant.stock;
+        threshold = variant.lowStockThreshold ?? threshold;
+      }
     } else {
       const product = await Product.findByPk(productId);
-      if (product) stock = product.stock;
+      if (product) {
+        stock = product.stock;
+        threshold = product.lowStockThreshold ?? threshold;
+      }
     }
 
     // 4. Calculate available stock and status flags
@@ -68,10 +75,10 @@ const getStockStatus = async (req, res) => {
       stockLabel = `Already in cart (${cartQty}/${stock})`;
       canAddToCart = false;
       canBuyNow = false;
-    } else if (stock >= 1 && stock <= 5) {
+    } else if (stock <= threshold && stock <= 5) {
       stockStatus = 'LOW_STOCK';
       stockLabel = `Only ${stock} left`;
-    } else if (stock >= 6 && stock <= 10) {
+    } else if (stock <= threshold) {
       stockStatus = 'LOW_STOCK';
       stockLabel = 'Low Stock';
     }
@@ -172,4 +179,40 @@ const getLowStockAlerts = async (req, res) => {
   }
 };
 
-module.exports = { getStockStatus, getLowStockAlerts };
+const adjustStock = async (req, res) => {
+  const { stock, previous } = req.body || {};
+  if (![stock, previous].every(n=>Number.isInteger(n) && n >= 0 && n <= 2147483647)) {
+    return res.status(400).json({message:'Enter a non-negative whole number.'});
+  }
+  try {
+    const result = await sequelize.transaction(async transaction => {
+      const lock = transaction.LOCK.UPDATE;
+      const product = await Product.findByPk(req.params.id, {transaction, lock});
+      if (!product) return {status:404, message:'Product no longer exists.'};
+      const variants = await ProductVariant.findAll({where:{productId:product.id},transaction,lock,order:[['id','ASC']]});
+      const variantId = req.params.variantId;
+      const row = variantId ? variants.find(v=>String(v.id) === variantId) : (!variants.length && product);
+      if (!row || Number(row.stock) !== previous) {
+        return {status:409,message:'Stock changed since you opened this page. Refresh and check the new quantity.'};
+      }
+      if (stock !== previous) {
+        await row.update({stock},{transaction});
+        if (variantId) {
+          const total = variants.reduce((sum,v)=>sum+Number(v.stock),0);
+          await product.update({stock:total},{transaction});
+        }
+        await require('../models').InventoryMovementLog.create({
+          productId:product.id, variantId:variantId ? row.id : null, adminUserId:req.admin.id,
+          type:'MANUAL_ADJUSTMENT', quantity:stock-previous, reason:'Stock tab edit '+previous+' to '+stock,
+        }, {transaction});
+      }
+      return {success:true,stock};
+    });
+    return res.status(result.status || 200).json(result);
+  } catch (err) {
+    console.error('Stock update failed',err.message);
+    return res.status(500).json({message:'Could not save stock. Refresh and try again.'});
+  }
+};
+
+module.exports = { getStockStatus, getLowStockAlerts, adjustStock };

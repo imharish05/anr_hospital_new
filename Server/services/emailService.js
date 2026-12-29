@@ -2317,7 +2317,16 @@ const sendLoginOtpEmail = async (toEmail, name, otp) => {
   return info;
 };
 
+async function sendCancellationDecision(to, orderNumber, remarks) {
+  return createTransporter().sendMail({
+    from: process.env.EMAIL_USER, to,
+    subject: 'Cancellation request for order ' + orderNumber,
+    text: 'Your cancellation request was declined. Your order remains active.\nReason: ' + remarks,
+  });
+}
+
 module.exports = {
+  sendCancellationDecision,
   sendLoginOtpEmail,
   sendOtpEmail,
   sendFraudOtpEmail,

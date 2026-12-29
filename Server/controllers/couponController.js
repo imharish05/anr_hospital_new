@@ -48,6 +48,10 @@ const sanitizeCoupon = (input, current = null) => {
     values.value = value;
   }
 
+  if (has('minQuantity')) {
+    values.minQuantity = Number(input.minQuantity);
+    if (!Number.isInteger(values.minQuantity) || values.minQuantity < 1 || values.minQuantity > 100000) return {error:'Enter a valid minimum quantity.'};
+  }
   if (has('minOrderValue')) {
     const min = isBlank(input.minOrderValue) ? 0 : Number(input.minOrderValue);
     if (!Number.isFinite(min) || min < 0) return { error: 'Minimum order value cannot be negative' };
@@ -252,7 +256,11 @@ const validate = async (req, res) => {
       return res.status(404).json({ success: false, valid: false, message: 'Invalid coupon code' });
     }
 
+    const quantity = Number(req.body.quantity ?? 1);
     const reason = isUsable(coupon, subtotal);
+    if (!Number.isSafeInteger(quantity) || quantity < (coupon.minQuantity || 1)) {
+      return res.status(400).json({success:false, valid:false, message:'Minimum items required: ' + (coupon.minQuantity || 1)});
+    }
     if (reason) return res.status(400).json({ success: false, valid: false, message: reason });
 
     // Per-person redemption check

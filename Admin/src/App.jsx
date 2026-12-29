@@ -13,6 +13,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ProductsAdminPage = lazy(() => import('./pages/ProductsAdminPage'));
 const ProductFormPage = lazy(() => import('./pages/ProductFormPage'));
+const StockAdminPage = lazy(() => import('./pages/StockAdminPage'));
 const VariantsAdminPage = lazy(() => import('./pages/VariantsAdminPage'));
 const CategoriesAdminPage = lazy(() => import('./pages/CategoriesAdminPage'));
 const SubCategoriesAdminPage = lazy(() => import('./pages/SubCategoriesAdminPage'));
@@ -99,6 +100,7 @@ const App = () => {
         <Route path="/products/new" element={<Protected path="/products"><ProductFormPage /></Protected>} />
         <Route path="/products/:id/edit" element={<Protected path="/products"><ProductFormPage /></Protected>} />
         <Route path="/reviews"     element={<Protected><ReviewsAdminPage /></Protected>} />
+        <Route path="/stock" element={<Protected><StockAdminPage /></Protected>} />
         <Route path="/variants"    element={<Protected><VariantsAdminPage /></Protected>} />
         <Route path="/categories"  element={<Protected><CategoriesAdminPage /></Protected>} />
         <Route path="/sub-categories" element={<Protected><SubCategoriesAdminPage /></Protected>} />

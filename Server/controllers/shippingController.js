@@ -167,6 +167,7 @@ const createShipment = async (req, res) => {
     if (order.awbCode && order.shiprocketShipmentId) {
       return res.status(409).json({ success: false, code: 'SHIPMENT_EXISTS', message: `This order already has a shipment (AWB ${order.awbCode}).`, shipment: shipmentView(order) });
     }
+    if (pendingCancellation(order)) return res.status(409).json({message:'Review the cancellation request first.'});
     if (!SHIPPABLE_STATUSES.includes(order.status)) {
       const reason = order.status === 'PENDING_PAYMENT'
         ? 'This order is still waiting for its online payment.'
@@ -434,6 +435,7 @@ const saveManualTracking = async (req, res) => {
     }
     // Tracking can also be added to an order that was already moved to Dispatched by hand;
     // only closed and unpaid orders are refused. The status itself never moves backwards.
+    if (pendingCancellation(order)) return res.status(409).json({message:'Review the cancellation request first.'});
     if (['CANCELLED', 'REFUNDED', 'EXPIRED', 'PAYMENT_RECEIVED_STOCK_FAILED', 'PENDING_PAYMENT'].includes(order.status)) {
       return res.status(400).json({ success: false, code: 'NOT_SHIPPABLE', message: `This order is ${String(order.status).toLowerCase().replace(/_/g, ' ')} and cannot be dispatched.` });
     }
@@ -656,3 +658,8 @@ module.exports = {
   handleTrackingWebhook,
   trackMyOrder,
 };
+
+function pendingCancellation(order) {
+  const history = typeof order.statusTimeline === 'string' ? JSON.parse(order.statusTimeline) : order.statusTimeline;
+  return history?.cancellation?.state === 'PENDING';
+}

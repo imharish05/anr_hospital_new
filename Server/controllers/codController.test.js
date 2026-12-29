@@ -89,3 +89,42 @@ test('historical collection requires an already paid delivery and is recorded on
   assert.equal(events[0].details.historical,true);
   assert.equal(order.paymentStatus,'PAID');
 });
+
+for (const decision of ['APPROVED', 'REJECTED']) {
+  test('COD cancellation held until ' + decision + ' and decided once', async t=>{
+    const {order,stock,send} = setup(t,'PROCESSING');
+    const {cancelMyOrder} = require('./orderController');
+    t.mock.method(require('../models').Customer,'findByPk',async()=>null);
+    Object.assign(order,{customerId:8, createdAt:new Date(), items:[{productId:7,quantity:2}],toJSON(){return {...this};}});
+    const request = async (actor,body)=>{
+      const res = {code:200,status(code){this.code=code;return this;},json(data){this.data=data;}};
+      await cancelMyOrder({params:{id:1},...actor,body},res);
+      return res;
+    };
+    const admin = {admin:{id:1}};
+    assert.equal((await request({customer:{id:8}},{reason:'Wrong size'})).code,200);
+    assert.equal(order.statusTimeline.cancellation.state,'PENDING');
+    assert.equal(stock(),0);
+    assert.equal((await send('status',{status:'SHIPPED'})).code,409);
+    assert.equal((await request(admin,{decision:'REJECTED'})).code,409);
+    const result = await request(admin,{decision,remarks:'Reviewed'});
+    assert.equal(result.code,200,result.data?.message);
+    assert.equal(order.statusTimeline.cancellation.state,decision);
+    assert.equal(order.status,decision === 'APPROVED' ? 'CANCELLED' : 'PROCESSING');
+    assert.equal(order.paymentStatus,'UNPAID');
+    assert.equal((await request(admin,{decision:'APPROVED'})).code,409);
+    assert.equal(stock(),decision === 'APPROVED' ? 2 : 0);
+  });
+}
+
+test('quantity coupon checks whole units before applying discount',async t=>{
+  const { Coupon } = require('../models');
+  const { validate } = require('./couponController');
+  t.mock.method(Coupon,'findOne',async()=>({type:'PERCENT',value:10,isActive:true,minQuantity:3,validFrom:new Date(0),validUntil:new Date(Date.now()+60000)}));
+  for (const quantity of [1,2,2.5,3,4]) {
+    const res = {status(){return this;},json(data){this.data=data;}};
+    await validate({body:{quantity,subtotal:1000,code:'TEST'}},res);
+    assert.equal(res.data.valid,quantity>=3);
+    if (res.data.valid) assert.equal(res.data.discountAmount,100);
+  }
+});

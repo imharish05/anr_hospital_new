@@ -864,13 +864,13 @@ export const fetchAvailableCoupons = async () => {
   return Array.isArray(res?.coupons) ? res.coupons : [];
 };
 
-export const validateCouponApi = async (code, orderTotal) => {
+export const validateCouponApi = async (code, orderTotal, quantity = 1) => {
   const total = Number(orderTotal) || 0;
   return apiRequest('/coupons/validate', {
     method: 'POST',
     body: JSON.stringify({
       code: String(code || '').trim().toUpperCase(),
-      subtotal: total,
+      quantity, subtotal: total,
       orderTotal: total,
     }),
   });
@@ -968,7 +968,14 @@ export const submitBulkEnquiry = async (bulkData) => {
     `Notes: ${bulkData.notes || 'None'}`,
   ].join('\n');
 
+  const reference = bulkData.reference && await new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(new Error('Unable to read attachment'));
+    reader.readAsDataURL(bulkData.reference);
+  });
   return submitContactEnquiry({
+    reference,
     name: bulkData.contactName || bulkData.hospitalName,
     email: bulkData.email,
     phone: bulkData.phone,
@@ -1014,7 +1021,10 @@ export const syncServerCart = async (items = []) => {
 export const createCheckoutOrder = async (orderPayload) => {
   const items = Array.isArray(orderPayload?.items) ? orderPayload.items : [];
   if (!orderPayload?.isBuyNow && items.length > 0) {
-    await syncServerCart(items);
+    const synced = await syncServerCart(items);
+    if (synced.adjustments?.length || synced.cart?.items?.length !== items.length) {
+      throw new Error((synced.adjustments?.[0]?.message || 'Availability changed.') + ' Review your cart before ordering.');
+    }
   }
 
   return apiRequest('/orders', {

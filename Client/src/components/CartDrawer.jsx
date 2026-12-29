@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useCart, formatColorLabel } from '../context/CartContext';
+import { useCart } from '../context/CartContext';
+import CartLine, { money } from './CartLine';
 import { getShippingCharge } from '../utils/shipping';
-import { X, Trash2, Plus, Minus, ArrowRight, ShoppingBag, ShieldCheck } from 'lucide-react';
-import { EmbroiderySummary } from './embroidery/EmbroiderySummary';
+import { X, ArrowRight, ShoppingBag } from 'lucide-react';
 import { CustomEmbroideryModal } from './embroidery/CustomEmbroideryModal';
 import { calcEmbroideryPrice } from './embroidery/embroideryCatalog';
 import { useEmbroiderySettings } from '../services/embroideryApi';
 
-import { sizedImage } from '../services/api';
+
 /* ---------- Drawer ---------- */
 const CartDrawer = () => {
   const navigate = useNavigate();
@@ -17,16 +17,16 @@ const CartDrawer = () => {
   const {
     isCartOpen,
     setIsCartOpen,
-    cartItems,
-    removeFromCart,
-    updateQuantity,
+    cartItems, checkCart, checkingCart, cartWarning,
+    validOffer,
     updateEmbroidery,
     repriceEmbroidery,
     totalItems,
     subtotal,
     currentUser
   } = useCart();
-  const shippingCharge = getShippingCharge(subtotal);
+  const shippingCharge = validOffer?.freeShipping ? 0 : getShippingCharge(subtotal);
+  const discount = Number(validOffer?.discountAmount || 0);
 
   // Embroidery: current Admin prices, and which cart line is open in the studio
   const { settings: embroiderySettings, loaded: embroideryLoaded } = useEmbroiderySettings();
@@ -49,7 +49,7 @@ const CartDrawer = () => {
     if (isCartOpen) {
       document.body.style.overflow = 'hidden';
       const handleKeyDown = (e) => {
-        if (e.key === 'Escape' && !document.querySelector('[data-embroidery-studio]')) setIsCartOpen(false);
+        if (e.key === 'Escape' && !document.querySelector('[data-embroidery-studio], [data-cart-editor]')) setIsCartOpen(false);
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => {
@@ -61,9 +61,11 @@ const CartDrawer = () => {
     }
   }, [isCartOpen, setIsCartOpen]);
 
-  const handleProceedCheckout = () => {
+  const handleProceedCheckout = async () => {
+    if (checkingCart || !await checkCart()) return;
     setIsCartOpen(false);
-    // Requirement #2: Mandatory login before checkout
+    if (validOffer) sessionStorage.setItem('cartCoupon',validOffer.coupon.code);
+    else sessionStorage.removeItem('cartCoupon');
     const loggedIn = currentUser || localStorage.getItem('anr_user');
     if (loggedIn) {
       navigate('/checkout');
@@ -88,7 +90,7 @@ const CartDrawer = () => {
         onClick={() => setIsCartOpen(false)}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10 pointer-events-none">
+      <div className="fixed inset-y-0 right-0 max-w-full flex sm:pl-10 pointer-events-none">
         <div
           className={`w-screen max-w-md bg-white shadow-2xl flex flex-col font-sans h-full pointer-events-auto transform transition-transform duration-300 ease-out ${
             isCartOpen ? 'translate-x-0' : 'translate-x-full'
@@ -116,7 +118,7 @@ const CartDrawer = () => {
           </div>
 
           {/* Items List (Separated Cards for Clear Differentiation) */}
-          <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3 bg-slate-50/60">
+          <div data-cart-list className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 bg-white">
             {cartItems.length === 0 ? (
               <div className="py-20 text-center space-y-3">
                 <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
@@ -144,133 +146,25 @@ const CartDrawer = () => {
                 </div>
               </div>
             ) : (
-              cartItems.map((item, index) => {
-                const colorText = typeof item.color === 'object' && item.color !== null
-                  ? (item.color.name || item.color.hex)
-                  : item.color;
-                const metaParts = [colorText, item.size, item.pocket].filter(Boolean);
-                const hasEmbroidery = Boolean(item.embroidery);
-                const embPricePerUnit = hasEmbroidery ? Number(item.embroidery?.price) || 0 : 0;
-                const lineTotal = (Number(item.price) + embPricePerUnit) * item.quantity;
-
-                return (
-                  <div
-                    key={`${item.id}-${formatColorLabel(item.color)}-${item.size}-${item.pocket || ''}-${index}`}
-                    className={`rounded-2xl border p-3.5 space-y-3 transition-all ${
-                      hasEmbroidery
-                        ? 'border-[#1A175A]/30 bg-white shadow-sm ring-1 ring-[#1A175A]/5'
-                        : 'border-slate-200/80 bg-white shadow-2xs'
-                    }`}
-                  >
-                    <div className="flex gap-3.5">
-                      <img
-                        src={sizedImage(item.image, 160)}
-                        alt={item.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-20 h-24 object-cover rounded-xl bg-slate-50 border border-slate-100 flex-shrink-0"
-                      />
-
-                      <div className="flex-1 min-w-0 flex flex-col justify-between">
-                        <div>
-                          <div className="flex justify-between items-start gap-2">
-                            <h4 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug">
-                              {item.name}
-                            </h4>
-                            <button
-                              onClick={() => removeFromCart(item.id, item.color, item.size, item.embroidery, item.pocket)}
-                              className="text-slate-400 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition-colors shrink-0 -mt-0.5 -mr-1 cursor-pointer"
-                              title="Remove item"
-                              aria-label="Remove item"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-
-                          {metaParts.length > 0 && (
-                            <p className="text-[11px] text-slate-500 font-medium mt-1 leading-relaxed">
-                              {metaParts.join('  •  ')}
-                            </p>
-                          )}
-                          {hasEmbroidery && (
-                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#1A175A]/8 px-2 py-0.5 text-[10px] font-bold text-[#1A175A]">
-                              With Custom Embroidery
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center justify-between pt-2">
-                          <div className="inline-flex items-center border border-slate-200 rounded-full bg-slate-50/70">
-                            <button
-                              onClick={() => updateQuantity(item.id, item.color, item.size, -1, item.embroidery, item.pocket)}
-                              className="w-7 h-7 flex items-center justify-center text-slate-600 hover:text-[#1A175A] rounded-l-full hover:bg-slate-200/60 transition-colors cursor-pointer"
-                              aria-label="Decrease quantity"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="px-2.5 text-xs font-bold text-slate-900 tabular-nums">
-                              {item.quantity}
-                            </span>
-                            <button
-                              onClick={() => updateQuantity(item.id, item.color, item.size, 1, item.embroidery, item.pocket)}
-                              disabled={item.maxStock != null && Number.isFinite(Number(item.maxStock)) && item.quantity >= Number(item.maxStock)}
-                              className="w-7 h-7 flex items-center justify-center text-slate-600 hover:text-[#1A175A] rounded-r-full hover:bg-slate-200/60 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-                              aria-label="Increase quantity"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-
-                          <div className="text-right">
-                            <span className="text-sm font-black text-[#1A175A] tabular-nums">
-                              ₹{lineTotal.toLocaleString()}
-                            </span>
-                            {embPricePerUnit > 0 && (
-                              <p className="text-[10px] font-medium text-slate-400 tabular-nums">
-                                incl. ₹{(embPricePerUnit * item.quantity).toLocaleString()} emb.
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Custom embroidery: full width so it has room */}
-                    {item.embroidery && (
-                      <EmbroiderySummary
-                        embroidery={item.embroidery}
-                        onEdit={() => setEditIndex(index)}
-                        onRemove={() => updateEmbroidery(item.id, item.color, item.size, item.embroidery, item.pocket, null)}
-                      />
-                    )}
-                  </div>
-                );
-              })
+              cartItems.map((item,index)=><CartLine key={[item.id,item.variantId,index].join('-')} compact item={item} onEdit={()=>setEditIndex(index)}/>)
             )}
           </div>
-
-          {/* Clean Footer Subtotal & Checkout */}
           {cartItems.length > 0 && (
-            <div className="px-6 py-5 border-t border-slate-200 bg-white space-y-3.5">
-              <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-500">
-                  <span>Subtotal ({totalItems} {totalItems === 1 ? 'item' : 'items'})</span>
-                  <span className="font-semibold text-slate-900 tabular-nums">₹{subtotal.toLocaleString()}</span>
-                </div>
+            <div className="max-h-[48dvh] shrink-0 overflow-y-auto px-4 py-3 border-t border-slate-200 bg-white space-y-2 text-sm">
+              <div className="flex justify-between text-slate-600"><span>Subtotal</span><span>{money(subtotal)}</span></div>
+              {discount > 0 && <div className="flex justify-between text-emerald-700"><span>Coupon discount</span><span>-{money(discount)}</span></div>}
+              <div className="flex justify-between text-slate-600"><span>Estimated shipping</span><span>{shippingCharge ? money(shippingCharge) : 'Free'}</span></div>
+              <div className="flex justify-between text-base font-bold text-[#1a175a] border-t pt-2" aria-live="polite">
+                <span>Estimated total</span><span>{money(subtotal + shippingCharge - discount)}</span>
               </div>
-
-              <div className="flex justify-between items-baseline text-base font-black text-[#1A175A] pt-2.5 border-t border-slate-100">
-                <span>Total</span>
-                <span className="tabular-nums">₹{(subtotal + shippingCharge).toLocaleString()}</span>
-              </div>
-
               <div className="space-y-2 pt-1">
+                {cartWarning && <p role="alert" className="text-sm text-red-800">{cartWarning}</p>}
                 <button
                   type="button"
-                  onClick={handleProceedCheckout}
+                  disabled={checkingCart} onClick={handleProceedCheckout}
                   className="w-full py-3.5 px-4 rounded-xl bg-[#1A175A] hover:bg-[#141247] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
-                  <span>Proceed to Checkout</span>
+                  <span>{checkingCart ? 'Checking availability...' : 'Checkout'}</span>
                   <ArrowRight className="w-4 h-4 text-blue-200" />
                 </button>
 
@@ -279,14 +173,10 @@ const CartDrawer = () => {
                   onClick={() => setIsCartOpen(false)}
                   className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
                 >
-                  <span>View Full Cart</span>
+                  <span>View cart</span>
                 </Link>
               </div>
 
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Secure Checkout • Express Hospital Dispatch</span>
-              </div>
             </div>
           )}
 

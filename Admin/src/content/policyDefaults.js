@@ -27,12 +27,9 @@ export const SHIPPING_POLICY_DEFAULTS = {
 
 export const REFUND_POLICY_DEFAULTS = {
   title: 'Cancellation & Refund Policy',
-  effectiveLine: 'Returns within 3 days of delivery for items without custom embroidery',
-  content: `<h2>Returns</h2>
-<p>Items without custom embroidery can be returned within <strong>3 days of delivery</strong>. To request a return, contact us with your order number and the items you want to return. Custom-embroidered items cannot be returned.</p>
-
-<h2>Order cancellation and payment</h2>
-<p>You can cancel an order without custom embroidery within <strong>24 hours of placing it</strong> and only before dispatch. Orders containing custom embroidery cannot be cancelled and are not eligible for cash on delivery (COD).</p>
+  effectiveLine: 'Request cancellation before dispatch within 24 hours',
+  content: `<h2>Order cancellation and payment</h2>
+<p>You can request cancellation of an order without custom embroidery within <strong>24 hours of placing it</strong> and only before dispatch. Orders containing custom embroidery cannot be cancelled and are not eligible for cash on delivery (COD).</p>
 
 <h2>How to Request a Pre-Shipment Cancellation</h2>
 <ul>
@@ -64,7 +61,7 @@ export const TERMS_POLICY_DEFAULTS = {
 <p>All retail consumer prices listed are in Indian National Rupees (INR) and include applicable Goods and Services Tax (GST). For institutional hospital orders, official GST commercial tax invoices indicating HSN/SAC codes and eligible Input Tax Credit (ITC) will be issued upon provision of a verified 15-digit GSTIN.</p>
 
 <h2>Returns, cancellations and payment</h2>
-<p>You can return items without custom embroidery within <strong>3 days of delivery</strong>. You can cancel an order within <strong>24 hours of placing it</strong> and only before dispatch. <strong>Custom-embroidered items cannot be returned.</strong> Orders containing these items cannot be cancelled and are not eligible for cash on delivery (COD).</p>
+<p>Cancellation requires approval. Request cancellation within <strong>24 hours of placing it</strong> and only before dispatch. <strong>Custom-embroidered items cannot be returned.</strong> Orders containing these items cannot be cancelled and are not eligible for cash on delivery (COD).</p>
 
 <h2>Governing Law &amp; Jurisdiction</h2>
 <p>These terms shall be governed by and construed in accordance with the laws of the Republic of India. Any disputes arising out of or in connection with transactions on this platform shall be subject to the exclusive jurisdiction of the competent courts in Bangalore, Karnataka.</p>`,

@@ -31,6 +31,18 @@ const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 
 const ScrollManager = () => {
   const { pathname, search, hash } = useLocation();
+  useEffect(() => {
+    const page = pathname.split('/').filter(Boolean).pop()?.replace(/[-_]+/g,' ').replace(/\b\w/g, c=>c.toUpperCase()) || 'Medical Uniforms';
+    document.title = page + ' | ANR Hospital Garments';
+    document.querySelector('meta[name="description"]')?.setAttribute('content', page + ' at ANR Hospital Garments. Explore hospital uniforms, scrubs and healthcare apparel.');
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = window.location.origin + pathname;
+  }, [pathname]);
   const prevPathnameRef = useRef(pathname);
 
   useEffect(() => {

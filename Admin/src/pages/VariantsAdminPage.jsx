@@ -1,7 +1,8 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, ChevronDown, Camera, Copy, Palette, Ruler, AlertTriangle, RefreshCw, Layers, Box, XCircle, Scissors } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, ChevronDown, Camera, Copy, Palette, Ruler, AlertTriangle, RefreshCw, Layers, Box, XCircle } from 'lucide-react';
+import VariantBadges from '../components/VariantBadges';
 import AdminLayout from '../components/AdminLayout';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
 import currencyJs from 'currency.js';
@@ -1306,7 +1307,7 @@ const VariantsAdminPage = () => {
     let outOfStock = 0;
     variants.forEach(v => {
       const st = Number(v.stock || 0);
-      const thresh = Number(v.lowStockThreshold ?? 5);
+      const thresh = Number(v.lowStockThreshold ?? 10);
       if (st <= 0) outOfStock++;
       else if (st <= thresh) lowStock++;
     });
@@ -1509,34 +1510,10 @@ const VariantsAdminPage = () => {
                               });
                             });
                             return group.variants.map((variant, vIdx) => {
-                            let rawAttrs = variant.attributes;
-                            for (let k = 0; k < 4; k++) {
-                              if (typeof rawAttrs === 'string') {
-                                try { rawAttrs = JSON.parse(rawAttrs); } catch { break; }
-                              }
-                            }
-                            if (Array.isArray(rawAttrs) && rawAttrs.length > 0) rawAttrs = rawAttrs[0];
-
-                            const attrEntries = (rawAttrs && typeof rawAttrs === 'object')
-                              ? Object.entries(rawAttrs).filter(
-                                  ([k, v]) => v !== undefined && v !== null && v !== '' && !['id', 'sku', 'price', 'stock', 'hex', 'colorhex'].includes(k.toLowerCase())
-                                )
-                              : [];
-                            const fallbackAttrStr = (!attrEntries.length && typeof rawAttrs === 'string' && rawAttrs !== '{}') ? rawAttrs : '';
-
                             const isLastVariant = group.variants.length <= 1;
                             const mrpNum = Number(variant.mrp || 0);
                             const priceNum = Number(variant.price || 0);
                             const discountPct = mrpNum > priceNum && mrpNum > 0 ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
-
-                            let embObj = variant.customEmbroidery;
-                            if (typeof embObj === 'string') {
-                              try { embObj = JSON.parse(embObj); } catch { embObj = null; }
-                            }
-                            const embTop = Boolean(embObj?.top?.enabled);
-                            const embBottom = Boolean(embObj?.bottom?.enabled);
-                            const hasEmbroidery = Boolean(embObj && embObj.enabled && (embTop || embBottom));
-                            const embLabel = embTop && embBottom ? 'Top & Bottom' : embTop ? 'Top' : 'Bottom';
 
                             return (
                               <tr key={variant.id} className="hover:bg-blue-50/40 transition-colors">
@@ -1554,56 +1531,7 @@ const VariantsAdminPage = () => {
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-xs text-brand-text font-medium">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    {attrEntries.length > 0 ? (
-                                      attrEntries.map(([k, v]) => {
-                                        const isColorKey = k.toLowerCase() === 'color' || k.toLowerCase() === 'colour';
-                                        return (
-                                          <span
-                                            key={`${variant.id}-${k}`}
-                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50/90 border border-indigo-200/80 text-[11px] font-semibold text-[#1a175a]"
-                                          >
-                                            {isColorKey && variant.colorHex && (
-                                              <span
-                                                className="w-2.5 h-2.5 rounded-full border border-neutral-300 shrink-0"
-                                                style={{ backgroundColor: variant.colorHex }}
-                                              />
-                                            )}
-                                            {k.toLowerCase() === 'variant' ? (
-                                              <span>{String(v)}</span>
-                                            ) : (
-                                              <span>
-                                                <span className="text-indigo-500 font-medium">{k}:</span>{' '}
-                                                <strong className="font-bold text-[#1a175a]">{String(v)}</strong>
-                                              </span>
-                                            )}
-                                          </span>
-                                        );
-                                      })
-                                    ) : fallbackAttrStr ? (
-                                      <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-indigo-50/90 border border-indigo-200/80 text-[11px] font-semibold text-[#1a175a]">
-                                        {fallbackAttrStr}
-                                      </span>
-                                    ) : (
-                                      <span className="italic text-neutral-400">Default Variant</span>
-                                    )}
-                                    {hasEmbroidery && (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#1a175a] border border-blue-200">
-                                        <Scissors size={10} /> Embroidery ({embLabel})
-                                      </span>
-                                    )}
-                                    {groupOptionKeys
-                                      .filter((optKey) => !attrEntries.some(([k]) => k.trim().toLowerCase() === optKey.toLowerCase()))
-                                      .map((missingKey) => (
-                                        <span
-                                          key={`${variant.id}-missing-${missingKey}`}
-                                          title={`This variant is missing "${missingKey}". Edit variant to set a value.`}
-                                          className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200"
-                                        >
-                                          Missing: {missingKey}
-                                        </span>
-                                      ))}
-                                  </div>
+                                  <VariantBadges variant={variant} groupOptionKeys={groupOptionKeys}/>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap text-xs text-brand-grey">
                                   {mrpNum > 0 ? fmt(mrpNum) : '—'}
@@ -1621,7 +1549,7 @@ const VariantsAdminPage = () => {
                                 <td className="px-4 py-3 whitespace-nowrap">
                                   <span
                                     className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums border ${
-                                      variant.stock <= 5
+                                      variant.stock <= Number(variant.lowStockThreshold ?? 10)
                                         ? 'bg-rose-50 text-rose-700 border-rose-200'
                                         : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     }`}

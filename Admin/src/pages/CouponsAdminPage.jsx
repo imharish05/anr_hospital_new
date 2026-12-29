@@ -78,6 +78,7 @@ const CouponsAdminPage = () => {
       code: coupon.code,
       type: coupon.type,
       value: coupon.value,
+      minQuantity: coupon.minQuantity || 1,
       minOrderValue: coupon.minOrderValue || 0,
       maxDiscount: Number(coupon.maxDiscount) > 0 ? coupon.maxDiscount : '',
       usageLimit: coupon.usageLimit !== null && coupon.usageLimit !== undefined ? coupon.usageLimit : '',
@@ -177,7 +178,7 @@ const CouponsAdminPage = () => {
         ...form,
         code,
         value,
-        minOrderValue,
+        minQuantity: Number(form.minQuantity ?? 1), minOrderValue,
         // Blank = no cap. Sent as null so it is never stored as a ₹0 cap.
         maxDiscount: hasCap ? Number(form.maxDiscount) : null,
         usageLimit: form.usageLimit === '' || form.usageLimit === null || form.usageLimit === undefined || form.usageLimit === '0' || form.usageLimit === 0 ? null : Number(form.usageLimit)
@@ -249,7 +250,7 @@ const CouponsAdminPage = () => {
                     </td>
                     <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full ${coupon.type === 'PERCENT' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'}`}>{coupon.type}</span></td>
                     <td className="px-4 py-3 font-semibold">{coupon.type === 'PERCENT' ? `${coupon.value}%` : `₹${coupon.value}`}</td>
-                    <td className="px-4 py-3 text-brand-grey">₹{coupon.minOrderValue || 0}</td>
+                    <td className="px-4 py-3 text-brand-grey">₹{coupon.minOrderValue || 0} &middot; {coupon.minQuantity || 1}+ items</td>
                     <td className="px-4 py-3 font-medium text-brand-text">
                       {coupon.usageLimit ? (
                         <span className="bg-blue-50 text-[#1a175a] border border-blue-200/60 px-2 py-0.5 rounded text-xs font-semibold">
@@ -339,6 +340,9 @@ const CouponsAdminPage = () => {
                     <div>
                       <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-min">Min Order (₹)</label>
                       <input id="coup-min" type="number" min="0" step="any" value={form.minOrderValue} onChange={e=>{setForm(p=>({...p,minOrderValue:e.target.value})); clearFieldError('minOrderValue');}} className={`w-full border px-2.5 py-2 text-xs focus:outline-none focus:border-[#1a175a] ${fieldErrors.minOrderValue ? ERROR_INPUT_CLASS : 'border-brand-light'}`}/>
+                      <label className="block mt-3 text-xs font-semibold">Minimum items
+                        <input type="number" min="1" max="100000" required className="block border rounded p-2 w-full mt-1" value={form.minQuantity ?? 1} onChange={e=>setForm({...form,minQuantity:e.target.value})}/>
+                      </label>
                       {fieldErrors.minOrderValue && <p className="text-xs font-semibold text-red-600 mt-1">{fieldErrors.minOrderValue}</p>}
                     </div>
                     <div>

@@ -15,7 +15,7 @@
   --color-gold:    #1a175a;
   --color-primary: #1a175a;
   --color-white:   #FFFFFF;
-  --color-grey:    #64748B;
+  --color-grey:    #475569;
   --color-light:   #E2E8F0;
 }
 
@@ -32,6 +32,7 @@
 /* 1. Base Global Typography (Montserrat, 14–16px default) */
 body {
   font-family: var(--font-body);
+  font-weight: 500;
   font-size: 15px;
   line-height: 1.5;
   color: var(--color-text);
@@ -121,21 +122,27 @@ h6 {
   line-height: 1.35;
 }
 
-/* Body text: 14–16px, Montserrat, weight 400 */
+input::placeholder,
+textarea::placeholder {
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* Body text */
 .admin-body-text {
   font-family: var(--font-body);
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.5;
 }
 
-/* Labels and secondary text: 12–14px, Montserrat, weight 500 */
+/* Labels and secondary text */
 label,
 .admin-label,
 .admin-secondary-text {
   font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* Buttons and navigation: 14–15px, Montserrat, weight 600 */

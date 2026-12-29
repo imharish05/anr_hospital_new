@@ -4,6 +4,12 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      fontWeight: { normal: '500', medium: '600' },
+      textColor: {
+        neutral: { 400: '#64748B', 500: '#475569' },
+        gray: { 400: '#64748B', 500: '#475569' },
+        slate: { 400: '#64748B', 500: '#475569' },
+      },
       colors: {
         brand: {
           bg:      '#F8FAFC',
@@ -12,7 +18,7 @@ export default {
           primary: '#1a175a',
           navy:    '#1a175a',
           white:   '#FFFFFF',
-          grey:    '#64748B',
+          grey:    '#475569',
           light:   '#E2E8F0',
         },
         primary: {

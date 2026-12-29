@@ -306,6 +306,10 @@ const DashboardPage = () => {
           </button>
         </div>
 
+        {stats.summary && <div className="flex flex-wrap gap-3 text-xs">
+          {['PROCESSING','SHIPPED','DELIVERED','CANCELLED','CANCELLATION_REQUESTS','REFUNDS','BULK_ENQUIRIES'].map(key=>
+            <span className="bg-white p-3 rounded-lg border capitalize" key={key}>{key.toLowerCase().replaceAll('_',' ')} <strong>{stats.summary[key] || 0}</strong></span>)}
+        </div>}
         {/* Stat Cards Row (INR Revenue, Orders, Customers, Pending) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {statCards.map((sc, i) => (

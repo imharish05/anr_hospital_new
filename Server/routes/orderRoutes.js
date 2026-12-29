@@ -17,6 +17,7 @@ router.post('/upload-embroidery-logo', upload.single('logo'), uploadEmbroideryLo
 router.post('/', orderLimiter, optionalCustomer, placeOrder); // allow optional guest order placement
 router.get('/', verifyAdmin, hasPermission('view_orders'), getAll);
 router.get('/:id', verifyAdmin, hasPermission('view_orders'), getOne);
+router.post('/:id/cancellation', verifyAdmin, hasPermission('update_orders'), cancelMyOrder);
 router.patch('/:id/status', verifyAdmin, hasPermission('update_orders'), updateStatus);
 router.put('/:id/status', verifyAdmin, hasPermission('update_orders'), updateStatus);
 

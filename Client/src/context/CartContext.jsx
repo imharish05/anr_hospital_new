@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
+import { fetchProductBySlug } from '../services/api';
+
 const CartContext = createContext();
 
 export const formatColorLabel = (color, fallback = 'Navy Blue') => {
@@ -117,8 +119,8 @@ export const CartProvider = ({ children }) => {
 
       const existing = prev.find(isSameLine);
 
-      const itemBasePrice = Number(product.price || 1299);
-      const embAddon = embroidery?.price || 0;
+      const itemBasePrice = Number(product.price ?? 1299);
+      const embAddon = Number(embroidery?.price || 0);
       const finalItemPrice = itemBasePrice + embAddon;
       const parsedStock = product.stock != null && Number.isFinite(Number(product.stock))
         ? Number(product.stock)
@@ -135,6 +137,9 @@ export const CartProvider = ({ children }) => {
             return {
               ...item,
               quantity: Math.max(1, nextQty),
+              price: finalItemPrice,
+              basePrice: itemBasePrice,
+              originalPrice: product.originalPrice,
               ...(product.gstRate ? { gstRate: product.gstRate } : {}),
               ...(product.gstType ? { gstType: product.gstType === 'exclusive' ? 'exclusive' : 'inclusive' } : {}),
               ...(effectiveMax !== null ? { maxStock: effectiveMax } : {}),
@@ -175,39 +180,75 @@ export const CartProvider = ({ children }) => {
     setIsCartOpen(true);
   };
 
-  const removeFromCart = (id, color, size, embroidery = null, pocket = '') => {
-    const safeColor = formatColorLabel(color);
-    const safePocket = pocket ? String(pocket).trim() : '';
+  const [offer, setOffer] = useState(null);
+  const offerKey = JSON.stringify(cartItems.map(i=>[i.id,i.variantId,i.quantity,i.price]));
+  const validOffer = offer?.key === offerKey ? offer : null;
+  useEffect(()=>{setOffer(previous=>previous?.key === offerKey ? previous : null);},[offerKey]);
 
-    setCartItems(prev => prev.filter(item => !(
-      String(item.id) === String(id) &&
-      item.color === safeColor &&
-      item.size === size &&
-      (item.pocket || '') === safePocket &&
-      JSON.stringify(item.embroidery || null) === JSON.stringify(embroidery || null)
-    )));
+  const [checkingCart,setCheckingCart] = useState(false);
+  const [cartWarning,setCartWarning] = useState('');
+  useEffect(()=>setCartWarning(''),[cartItems.map(i=>[i.id,i.variantId,i.quantity].join('/')).join(',')]);
+  const latestCart = React.useRef(cartItems);
+  latestCart.current = cartItems;
+  async function checkCart() {
+    setCheckingCart(true);
+    setCartWarning('');
+    try {
+      const ids = [...new Set(cartItems.map(i=>String(i.id)))];
+      const products = await Promise.all(ids.map(id=>fetchProductBySlug(id)));
+      if (latestCart.current !== cartItems) return false;
+      let warning = '';
+      const required = new Map();
+      const updated = cartItems.map(line=>{
+        const product = products.find(p=>String(p?.id) === String(line.id));
+        const variant = product?.variants?.find(v=>String(v.id) === String(line.variantId));
+        const stock = Number((line.variantId ? variant : product)?.stock || 0);
+        const key = line.id + '/' + line.variantId;
+        const qty = (required.get(key) || 0) + Number(line.quantity);
+        required.set(key,qty);
+        if (qty > stock) warning = line.name + ' has ' + stock + ' available. Adjust your cart.';
+        if (!product || (line.variantId && !variant)) return line;
+        const basePrice = Number(variant?.price ?? product.price);
+        const price = basePrice + Number(line.embroidery?.price || 0);
+        if (price !== Number(line.price) && !warning) warning = 'Prices changed. Review the updated total before continuing.';
+        return {...line,basePrice,price,maxStock:stock};
+      });
+      if (!warning) return true;
+      setCartItems(updated);
+      setCartWarning(warning);
+      return false;
+    } catch {
+      setCartWarning('Could not verify your cart. Please try again.');
+      return false;
+    } finally {setCheckingCart(false);}
+  }
+
+  const replaceVariant = (line, option) => {
+    const { product, size, color, pocket } = option;
+    setCartItems(previous => {
+      if (!previous.includes(line) || line.embroidery) return previous;
+      const rest = previous.filter(item => item !== line);
+      const others = rest.filter(item => String(item.id) === String(line.id) && String(item.variantId) === String(product.variantId));
+      if (others.reduce((n,item)=>n+Number(item.quantity), Number(line.quantity)) > product.stock) return previous;
+      const twin = others.find(item=>!item.embroidery);
+      const updated = { ...line, color: formatColorLabel(color), size, pocket,
+        variantId: product.variantId, variantAttributes: product.variantAttributes,
+        quantity: Number(line.quantity) + Number(twin?.quantity || 0),
+        price: product.price, basePrice: product.price, originalPrice: product.originalPrice,
+        image: product.image, maxStock: product.stock, sku: product.sku,
+        gstRate: product.gstRate, gstType: product.gstType };
+      return previous.filter(item=>item !== twin).map(item=>item === line ? updated : item);
+    });
   };
 
-  const updateQuantity = (id, color, size, delta, embroidery = null, pocket = '') => {
-    const safeColor = formatColorLabel(color);
-    const safePocket = pocket ? String(pocket).trim() : '';
+  const removeFromCart = line => setCartItems(prev => prev.filter(item => item !== line));
 
+  const updateQuantity = (line, delta) => {
     setCartItems(prev => prev.map(item => {
-      if (
-        String(item.id) === String(id) &&
-        item.color === safeColor &&
-        item.size === size &&
-        (item.pocket || '') === safePocket &&
-        JSON.stringify(item.embroidery || null) === JSON.stringify(embroidery || null)
-      ) {
-        const rawNext = item.quantity + delta;
-        const maxStock = item.maxStock != null && Number.isFinite(Number(item.maxStock))
-          ? Math.max(1, Number(item.maxStock))
-          : null;
-        const newQty = maxStock !== null ? Math.min(maxStock, rawNext) : rawNext;
-        return newQty > 0 ? { ...item, quantity: newQty } : item;
-      }
-      return item;
+      if (item !== line) return item;
+      const quantity = Number(item.quantity) + delta;
+      if (quantity < 1 || (delta > 0 && item.maxStock != null && quantity > item.maxStock)) return item;
+      return { ...item, quantity };
     }));
   };
 
@@ -276,6 +317,12 @@ export const CartProvider = ({ children }) => {
     });
   };
 
+  const updateWishlistOption = (id, option) => {
+    setWishlistItems(prev=>prev.map(item=>String(item.id) === String(id)
+      ? {...item, variantId:option.product.variantId, color:option.color, size:option.size}
+      : item));
+  };
+
   const removeFromWishlist = (productId) => {
     if (productId == null) return;
     setWishlistItems(prev => prev.filter(p => String(p.id) !== String(productId)));
@@ -303,7 +350,8 @@ export const CartProvider = ({ children }) => {
   return (
     <CartContext.Provider value={{
       cartItems,
-      addToCart,
+      validOffer, setOffer, offerKey,
+      addToCart, replaceVariant, checkCart, checkingCart, cartWarning,
       removeFromCart,
       updateQuantity,
       updateEmbroidery,
@@ -317,7 +365,7 @@ export const CartProvider = ({ children }) => {
       wishlistItems,
       wishlistCount,
       addToWishlist,
-      removeFromWishlist,
+      removeFromWishlist, updateWishlistOption,
       isInWishlist,
       toggleWishlist,
       currentUser,

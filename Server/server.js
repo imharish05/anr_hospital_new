@@ -76,6 +76,15 @@ const start = async () => {
     require('./models/CodReceipt');
     require('./models/CodEvent');
     await sequelize.sync();
+    const { Coupon, ContactEnquiry } = require('./models');
+    const schema = sequelize.getQueryInterface();
+    const fields = await schema.describeTable(ContactEnquiry.getTableName());
+    for (const name of ['referenceFile', 'referenceType']) {
+      if (!fields[name]) await schema.addColumn(ContactEnquiry.getTableName(), name, {type: ContactEnquiry.rawAttributes[name].type, allowNull:true});
+    }
+    if (!(await schema.describeTable(Coupon.getTableName())).minQuantity) {
+      await schema.addColumn(Coupon.getTableName(), 'minQuantity', { type: require('sequelize').DataTypes.INTEGER, allowNull: false, defaultValue: 1 });
+    }
     await require('./services/enquiryScope').ensureEnquiryStatuses(sequelize);
     await require('./services/catalogSku').migrateCatalog();
     console.log('✅ Models synced');

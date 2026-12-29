@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import Layout from '../components/Layout';
-import Breadcrumbs from '../components/Breadcrumbs';
 import SearchableSelect from '../components/SearchableSelect';
-import { BulkTierSkeleton } from '../components/SkeletonLoaders';
 import { fetchSetting, submitBulkEnquiry, fetchShiprocketPostcodeDetails, INDIAN_STATES } from '../services/api';
 import { getDistrictsForState } from '../utils/indiaLocations';
 import useStorefrontSetting from '../hooks/useStorefrontSetting';
-import { AnimatedText, ScrollReveal } from '../components/MotionPrimitives';
 import {
   validateIndianPhone,
   sanitizePhoneInput,
@@ -16,20 +13,7 @@ import {
   validateOfficialEmail,
   validateDeliveryLocation,
 } from '../utils/formValidation';
-import {
-  Building2,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  MessageCircle,
-  Sparkles,
-  Truck,
-  Send,
-  RefreshCw,
-  Award,
-  Clock,
-  Layers,
-} from 'lucide-react';
+import { Upload, CheckCircle2, AlertCircle, MessageCircle, Send } from 'lucide-react';
 
 const BulkOrderPage = () => {
   const { data: storefront } = useStorefrontSetting('storefront');
@@ -123,7 +107,10 @@ const BulkOrderPage = () => {
   // Auto-fill State, District & City via Shiprocket when 6-digit pincode is entered
   useEffect(() => {
     const cleanPin = String(formData.pincode || '').replace(/\D/g, '');
-    if (!/^[1-9]\d{5}$/.test(cleanPin)) return undefined;
+    if (!/^[1-9]\d{5}$/.test(cleanPin)) {
+      setPostcodeLoading(false);
+      return;
+    }
     let cancelled = false;
     setPostcodeLoading(true);
     fetchShiprocketPostcodeDetails(cleanPin)
@@ -144,6 +131,9 @@ const BulkOrderPage = () => {
           city: res.city || nextCities[0] || prev.city,
         }));
         setFieldErrors((prev) => ({ ...prev, state: '', district: '', city: '', pincode: '' }));
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('Could not find the PIN code. Select your location below.');
       })
       .finally(() => {
         if (!cancelled) setPostcodeLoading(false);
@@ -272,6 +262,7 @@ const BulkOrderPage = () => {
     setLoading(true);
     try {
       const res = await submitBulkEnquiry({
+        reference: formData.reference,
         hospitalName: orgName,
         contactName,
         phone: phoneResult.formatted,
@@ -284,13 +275,15 @@ const BulkOrderPage = () => {
           `Delivery Address: ${fullAddress}`,
           formData.colorSizeMix && `Color/Size Mix: ${formData.colorSizeMix}`,
           customReqVal && `Embroidery Details: ${customReqVal}`,
+          formData.productName && 'Product: ' + formData.productName,
           notesVal && `Colors, Sizes & Notes: ${notesVal}`,
         ]
           .filter(Boolean)
           .join('\n'),
       });
       if (res.success) {
-        const msg = `Thank you, ${contactName}. Your bulk procurement requisition for ${orgName} has been received. Our Institutional Accounts Manager will contact you with a formal quote and fabric swatch kit within 4 working hours.`;
+        const msg = 'Thank you, '+contactName+'. We received your request and will contact you with a quote.';
+        document.getElementById('bulk-requisition-form')?.scrollIntoView({block:'start'});
         setSuccessMsg(msg);
         toast.success('Bulk requisition submitted successfully!');
         setFieldErrors({});
@@ -359,303 +352,31 @@ const BulkOrderPage = () => {
 
   return (
     <Layout>
-      <Breadcrumbs items={[{ label: 'Institutional Bulk Orders' }]} />
-
-      {/* Hero Header with Abstract Medical & Garment Graphics */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0D0B33] via-[#1A175A] to-[#1E3A8A] text-white py-10 sm:py-16">
-        {/* Abstract SVG Background */}
-        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <span className="absolute -top-24 -left-20 w-80 h-80 rounded-full" style={{ background: 'radial-gradient(circle, rgba(40,184,181,0.2) 0%, transparent 70%)' }} />
-          <span className="absolute -bottom-28 right-10 w-96 h-96 rounded-full" style={{ background: 'radial-gradient(circle, rgba(56,189,248,0.16) 0%, transparent 70%)' }} />
-          <svg className="absolute inset-0 h-full w-full opacity-25" viewBox="0 0 1200 420" preserveAspectRatio="none">
-            <defs>
-              <pattern id="bulk-hero-dots" width="28" height="28" patternUnits="userSpaceOnUse">
-                <circle cx="2" cy="2" r="1.1" fill="#FFFFFF" fillOpacity="0.28" />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#bulk-hero-dots)" />
-            <path d="M0 330 Q 300 240 620 310 T 1200 260 L 1200 420 L 0 420 Z" fill="#FFFFFF" fillOpacity="0.06" />
-            <circle cx="1020" cy="95" r="130" fill="none" stroke="#5EEAD4" strokeOpacity="0.22" strokeWidth="1.5" />
-            <circle cx="1020" cy="95" r="185" fill="none" stroke="#FFFFFF" strokeOpacity="0.1" strokeWidth="1" />
-          </svg>
-        </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
-              <ScrollReveal direction="pop" immediate className="inline-block">
-                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-teal-200 text-xs font-bold uppercase tracking-widest">
-                  <Building2 className="w-3.5 h-3.5" />
-                  Hospital &amp; Institutional Procurement Desk
-                </span>
-              </ScrollReveal>
-
-              <AnimatedText
-                as="h1"
-                immediate
-                className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.15] text-white"
-              >
-                Outfit Your Healthcare Facility with Direct Factory Pricing
-              </AnimatedText>
-
-              <AnimatedText
-                as="p"
-                mode="words"
-                immediate
-                delay={120}
-                className="text-sm sm:text-base text-blue-100/90 max-w-2xl mx-auto lg:mx-0 leading-relaxed"
-              >
-                Wholesale medical scrubs, lab coats, and OT attire for hospitals, clinics, and diagnostic labs across India — complete with Tajima hospital crest embroidery and GST tax invoices.
-              </AnimatedText>
-
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 pt-1">
-                {[
-                  { icon: Clock, text: '4-Hr Quote Turnaround' },
-                  { icon: Sparkles, text: 'Custom Crest Embroidery' },
-                  { icon: ShieldCheck, text: '100% GST Input Credit' },
-                ].map(({ icon: Icon, text }) => (
-                  <span
-                    key={text}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white"
-                  >
-                    <Icon className="w-3.5 h-3.5 text-[#5EEAD4]" />
-                    {text}
-                  </span>
-                ))}
+      <section id="bulk-requisition-form" className="scroll-mt-28 bg-slate-50 py-6 sm:py-10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <h1 className="text-3xl font-bold text-[#1a175a]">Bulk orders</h1>
+          <p className="mt-2 mb-6 text-sm text-slate-600">Request a quote for your team. We will confirm pricing and delivery before you place an order.</p>
+          <div className="grid gap-x-6 lg:grid-cols-[minmax(0,1fr)_310px] items-start">
+            <aside className="empty:hidden lg:col-start-2 lg:row-start-1 lg:sticky lg:top-28 space-y-4">
+              <div className="hidden lg:block rounded-2xl bg-[#1a175a] text-white p-5 space-y-4">
+                <h2 className="font-semibold text-lg">Your request</h2>
+                <dl className="space-y-3 text-sm">
+                  {[['Uniform',formData.category],['Quantity',formData.estimatedQuantity],['Delivery', [formData.city,formData.state].filter(Boolean).join(', ')],['Reference',formData.reference?.name]].map(([key,value])=>
+                    value && <div key={key}><dt className="text-indigo-200 text-xs mb-1">{key}</dt><dd className="break-words">{value}</dd></div>)}
+                </dl>
               </div>
-            </div>
-
-            {/* Right Abstract Institutional Visual Card */}
-            <div className="lg:col-span-5">
-              <div className="relative rounded-2xl sm:rounded-3xl bg-[#18164F]/90 border border-white/20 p-4 sm:p-6 shadow-2xl overflow-hidden">
-                <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full" style={{ background: 'radial-gradient(circle, rgba(40,184,181,0.25) 0%, transparent 70%)' }} aria-hidden="true" />
-                <div className="relative flex items-center justify-between gap-4 pb-4 border-b border-white/15">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-teal-200">
-                      Factory Direct Supply
-                    </p>
-                    <h2 className="text-lg font-extrabold text-white mt-0.5">
-                      Institutional Swatch &amp; Quote Kit
-                    </h2>
-                  </div>
-                  {/* Abstract Medical Apparel Crest SVG */}
-                  <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                    <svg viewBox="0 0 40 40" className="w-7 h-7" fill="none">
-                      <rect x="6" y="6" width="28" height="28" rx="8" stroke="#5EEAD4" strokeWidth="2" strokeDasharray="4 3" />
-                      <path d="M20 12V28M12 20H28" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" />
-                    </svg>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3 text-center">
-                  <div className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/10 p-2.5 sm:p-3">
-                    <p className="text-base sm:text-lg font-black text-white">25+</p>
-                    <p className="text-[10px] sm:text-[11px] text-blue-100/80 mt-0.5">Min. Units</p>
-                  </div>
-                  <div className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/10 p-2.5 sm:p-3">
-                    <p className="text-base sm:text-lg font-black text-[#5EEAD4]">20%</p>
-                    <p className="text-[10px] sm:text-[11px] text-blue-100/80 mt-0.5">Max Savings</p>
-                  </div>
-                  <div className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/10 p-2.5 sm:p-3">
-                    <p className="text-base sm:text-lg font-black text-white">Pan-IN</p>
-                    <p className="text-[10px] sm:text-[11px] text-blue-100/80 mt-0.5">Dispatch</p>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-100/90 pt-3 border-t border-white/15">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Award className="w-4 h-4 text-[#5EEAD4]" />
-                    Banashankari, Bangalore Hub
-                  </span>
-                  <a
-                    href="#bulk-requisition-form"
-                    className="font-bold text-[#5EEAD4] hover:text-white transition-colors"
-                  >
-                    Request Quote ↓
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Dynamic Institutional Discount Tiers Strip */}
-      <section className="bg-white border-b border-slate-200/80 py-10 sm:py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
-            <div>
-              <span className="text-[11px] uppercase font-black tracking-widest text-[#28B8B5]">
-                Volume Pricing Brackets
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black text-[#1A175A] mt-0.5">
-                Active Institutional Volume Discounts
-              </h2>
-            </div>
-            <p className="text-xs text-slate-500">
-              Tiered wholesale savings applied automatically per quotation
-            </p>
-          </div>
-
-          {loadingTiers ? (
-            <BulkTierSkeleton />
-          ) : tiersError ? (
-            <div className="max-w-lg mx-auto bg-red-50 border border-red-200 rounded-2xl p-6 text-center">
-              <AlertCircle className="w-7 h-7 text-red-500 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-red-700">{tiersError}</p>
-              <button
-                type="button"
-                onClick={loadTiers}
-                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1A175A] text-white text-xs font-bold hover:bg-blue-900 cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Retry Pricing Tiers
-              </button>
-            </div>
-          ) : tiers.length === 0 ? (
-            <div className="text-center py-6 text-sm text-slate-500">
-              Volume discount brackets are calculated custom per quotation.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {tiers.map((tier, idx) => (
-                <div
-                  key={tier.id || idx}
-                  className="relative overflow-hidden p-5 sm:p-6 rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white via-slate-50/60 to-[#EEF7F7]/50 shadow-xs hover:border-[#1A175A]/40 hover:shadow-md transition-all flex flex-col justify-between"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-6 -top-6 w-20 h-20 rounded-full bg-[#28B8B5]/10"
-                  />
-                  <div className="relative">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                        {tier.label || `Tier ${idx + 1}`}
-                      </span>
-                      <span className="text-[11px] font-extrabold text-[#1A175A] bg-[#EEF1FB] px-2.5 py-0.5 rounded-full border border-[#1A175A]/15 whitespace-nowrap shrink-0">
-                        Save {tier.discountPercent}%
-                      </span>
-                    </div>
-
-                    <div className="text-2xl sm:text-3xl font-black text-[#1A175A] mt-3">
-                      {tier.minQty}
-                      {tier.maxQty ? ` – ${tier.maxQty}` : '+'} Units
-                    </div>
-
-                    <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                      Ideal for{' '}
-                      {idx === 0
-                        ? 'specialty clinics and department teams'
-                        : idx === 1
-                          ? 'nursing homes and multi-bed hospitals'
-                          : 'large institutional hospital networks'}
-                      .
-                    </p>
-                  </div>
-
-                  <div className="relative mt-4 pt-3 border-t border-slate-200/70 text-[11px] text-emerald-700 font-semibold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>Free Bangalore dispatched sample kit available</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Main Form Section (Balanced 2-Column Alignment, Form first on mobile) */}
-      <section id="bulk-requisition-form" className="py-8 sm:py-12 lg:py-14 bg-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
-
-            {/* Left Column on Desktop, Below Form on Mobile: Visual Process & Institutional Benefits */}
-            <aside className="order-2 lg:order-1 lg:col-span-4 space-y-5 lg:sticky lg:top-24">
-              <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-                <div className="relative bg-gradient-to-br from-[#141247] via-[#1A175A] to-[#2563EB] p-6 text-white overflow-hidden">
-                  <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-20" viewBox="0 0 320 140" preserveAspectRatio="none" aria-hidden="true">
-                    <circle cx="280" cy="25" r="55" fill="none" stroke="#5EEAD4" strokeWidth="1.5" />
-                    <path d="M0 110 Q 90 75 180 105 T 320 85 L 320 140 L 0 140 Z" fill="#FFFFFF" fillOpacity="0.15" />
-                  </svg>
-                  <div className="relative space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200">
-                      How It Works
-                    </span>
-                    <h3 className="text-lg font-extrabold text-white">
-                      3-Step Procurement Process
-                    </h3>
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-4">
-                  {[
-                    {
-                      step: '01',
-                      title: 'Submit Requisition',
-                      desc: 'Share your garment mix, quantity tier, and embroidery needs.',
-                    },
-                    {
-                      step: '02',
-                      title: 'Swatch Kit & Formal Quote',
-                      desc: 'Receive GST quotation and fabric samples within 24 working hours.',
-                    },
-                    {
-                      step: '03',
-                      title: 'Custom Production & Dispatch',
-                      desc: 'Custom embroidery and tracked factory dispatch across India.',
-                    },
-                  ].map((item) => (
-                    <div key={item.step} className="flex items-start gap-3">
-                      <span className="w-8 h-8 rounded-xl bg-[#EEF1FB] text-[#1A175A] text-xs font-black flex items-center justify-center shrink-0">
-                        {item.step}
-                      </span>
-                      <div>
-                        <p className="text-xs font-bold text-slate-900">{item.title}</p>
-                        <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{item.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-xs space-y-3.5">
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#1A175A] flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-[#28B8B5]" />
-                  Institutional Advantages
-                </h4>
-                <div className="space-y-2.5 text-xs text-slate-600">
-                  <div className="flex items-start gap-2.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>GST Commercial Tax Invoices with full Input Tax Credit</span>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Truck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <span>Direct Bangalore factory freight dispatch pan-India</span>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Sparkles className="w-4 h-4 text-[#1A175A] shrink-0 mt-0.5" />
-                    <span>Free sample fabric kit on institutional requests</span>
-                  </div>
-                </div>
-
-                
-              </div>
+              {(tiers.length > 0 || tiersError || loadingTiers) && <details open className="mb-4 rounded-2xl bg-white border border-slate-200 px-5">
+                <summary className="cursor-pointer py-4 font-semibold text-[#1a175a]">Volume discounts</summary>
+                {loadingTiers ? <p className="pb-4 text-sm">Loading prices...</p> : tiersError ?
+                  <button type="button" onClick={loadTiers} className="pb-4 text-sm underline">Retry loading discounts</button> :
+                  tiers.map((tier,i)=><div key={tier.id || i} className="flex justify-between gap-3 border-t py-3 text-sm">
+                    <span>{tier.minQty}{tier.maxQty ? ' - '+tier.maxQty : '+'} pieces</span>
+                    <strong className="text-emerald-700">{tier.discountPercent}% off</strong>
+                  </div>)}
+              </details>}
+              {whatsappUrl && <a className="hidden lg:flex items-center gap-2 text-sm text-emerald-800 font-semibold p-2" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={18}/> Ask us on WhatsApp</a>}
             </aside>
-
-            {/* Right Column on Desktop, First on Mobile: Official Requisition Form */}
-            <div className="order-1 lg:order-2 lg:col-span-8 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-9 border border-slate-200/90 shadow-sm space-y-5 sm:space-y-6">
-              <div className="border-b border-slate-200 pb-4 sm:pb-5 space-y-1.5">
-                <span className="text-[11px] uppercase font-extrabold tracking-widest text-[#28B8B5]">
-                  Official Requisition Form
-                </span>
-                <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-[#1A175A]">
-                  Submit Institutional Bulk Requisition
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-600">
-                  Complete the details below. Our Institutional Sales team will prepare a formal GST commercial quotation.
-                </p>
-              </div>
-
+            <div className="min-w-0 lg:col-start-1 lg:row-start-1 space-y-4">
               {successMsg && (
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold flex items-start gap-3">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
@@ -671,17 +392,104 @@ const BulkOrderPage = () => {
               )}
 
               <form onSubmit={handleSubmit} noValidate className="space-y-6">
-                {/* 1. Facility & Contact */}
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 sm:p-5 space-y-4">
-                  <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-full bg-[#1A175A] text-white text-xs font-bold flex items-center justify-center shrink-0">
-                      1
-                    </span>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Healthcare Facility &amp; Contact
-                    </h3>
+                <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+                  <h2 className="flex items-center gap-3 text-base font-bold text-[#1a175a]">
+                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">1</span>Uniforms and quantity
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="bulk-category" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Uniform category
+                      </label>
+                      <SearchableSelect
+                        id="bulk-category"
+                        value={formData.category}
+                        onChange={(val) => setFormData({ ...formData, category: val })}
+                        options={bulkPageConfig.categories}
+                        placeholder="Select Uniform Category"
+                        searchPlaceholder="Search category..."
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="bulk-quantity" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Estimated quantity
+                      </label>
+                      <SearchableSelect
+                        id="bulk-quantity"
+                        value={formData.estimatedQuantity}
+                        onChange={(val) => setFormData({ ...formData, estimatedQuantity: val })}
+                        options={bulkPageConfig.quantityOptions}
+                        placeholder="Select Quantity Tier"
+                        searchPlaceholder="Search tier..."
+                      />
+                    </div>
                   </div>
 
+                  <div>
+                    <label htmlFor="bulk-customizationRequirements" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Embroidery / Logo Details <span className="text-slate-400 font-normal">(optional)</span>
+                    </label>
+                    <input
+                      id="bulk-customizationRequirements"
+                      type="text"
+                      maxLength={200}
+                      value={formData.customizationRequirements}
+                      onChange={(e) => handleFieldChange('customizationRequirements', e.target.value)}
+                      onBlur={() => handleFieldBlur('customizationRequirements')}
+                      aria-invalid={Boolean(fieldErrors.customizationRequirements)}
+                      placeholder="e.g. Logo on left chest"
+                      className={inputCls(fieldErrors.customizationRequirements)}
+                    />
+                    {fieldErrors.customizationRequirements && (
+                      <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.customizationRequirements}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold mb-4">Product name or SKU (optional)
+                      <input placeholder="e.g. Classic scrub set" className={inputCls(false) + " mt-2"} maxLength={150} value={formData.productName || ''} onChange={e=>handleFieldChange('productName',e.target.value)}/>
+                    </label>
+                    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-indigo-200 bg-slate-50 p-3">
+                      <label className="relative flex min-w-0 flex-1 items-center gap-3 text-sm text-[#1a175a] rounded-lg focus-within:ring-2 focus-within:ring-indigo-400">
+                        <Upload size={20} className="shrink-0"/>
+                        <span className="min-w-0"><strong className="block truncate">{formData.reference?.name || 'Attach a reference (optional)'}</strong>
+                          <span className="text-xs text-slate-500">Logo or design &middot; PDF, JPG or PNG up to 2 MB</span>
+                        </span>
+                        <input type="file" className="absolute inset-0 opacity-0 cursor-pointer w-full" accept=".pdf,.jpg,.jpeg,.png" onChange={e=>{
+                          const file=e.target.files[0];
+                          e.target.value='';
+                          if (!file) return;
+                          if (file.size > 2097152 || !/\.(pdf|jpe?g|png)$/i.test(file.name)) return toast.error('Choose a PDF, JPG or PNG up to 2 MB.');
+                          setFormData(prev=>({...prev,reference:file}));
+                        }}/>
+                      </label>
+                      {formData.reference && <button type="button" className="p-2 text-xs font-semibold text-rose-700" onClick={()=>setFormData(prev=>({...prev,reference:null}))}>Remove</button>}
+                    </div>
+                    <label htmlFor="bulk-notes" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Colors, Sizes &amp; Additional Notes <span className="text-slate-400 font-normal">(optional)</span>
+                    </label>
+                    <textarea
+                      id="bulk-notes"
+                      rows={3}
+                      maxLength={1000}
+                      value={formData.notes}
+                      onChange={(e) => handleFieldChange('notes', e.target.value)}
+                      onBlur={() => handleFieldBlur('notes')}
+                      aria-invalid={Boolean(fieldErrors.notes)}
+                      placeholder="e.g. 50 Navy Blue (M: 20, L: 20, XL: 10), 50 Ceil Blue..."
+                      className={textareaCls(fieldErrors.notes)}
+                    />
+                    {fieldErrors.notes && (
+                      <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.notes}</p>
+                    )}
+                  </div>
+                </section>
+
+                <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+                  <h2 className="flex items-center gap-3 text-base font-bold text-[#1a175a]">
+                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">2</span>Contact details
+                  </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="bulk-organizationName" className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -760,7 +568,7 @@ const BulkOrderPage = () => {
 
                     <div>
                       <label htmlFor="bulk-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Official Email <span className="text-rose-500">*</span>
+                        Work email <span className="text-rose-500">*</span>
                       </label>
                       <input
                         id="bulk-email"
@@ -780,9 +588,15 @@ const BulkOrderPage = () => {
                     </div>
                   </div>
 
+                </section>
+
+                <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+                  <h2 className="flex items-center gap-3 text-base font-bold text-[#1a175a]">
+                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">3</span>Delivery address
+                  </h2>
                   <div>
                     <label htmlFor="bulk-addressLine" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Delivery Street Address / Hospital Wing <span className="text-rose-500">*</span>
+                      Street address or hospital wing <span className="text-rose-500">*</span>
                     </label>
                     <input
                       id="bulk-addressLine"
@@ -816,8 +630,30 @@ const BulkOrderPage = () => {
                     />
                   </div>
 
-                  {/* State & District */}
+                  {/* Enter the PIN first to populate the location fields. */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="bulk-pincode" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Pincode <span className="text-rose-500">*</span>
+                        {postcodeLoading && <span className="ml-2 text-[11px] font-normal text-slate-500">Finding location...</span>}
+                      </label>
+                      <input
+                        id="bulk-pincode"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        value={formData.pincode}
+                        onChange={(e) => handleFieldChange('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        onBlur={() => handleFieldBlur('pincode')}
+                        aria-invalid={Boolean(fieldErrors.pincode)}
+                        placeholder="Enter 6 digits to find your city"
+                        className={inputCls(fieldErrors.pincode)}
+                      />
+                      {fieldErrors.pincode && (
+                        <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.pincode}</p>
+                      )}
+                    </div>
                     <div>
                       <label htmlFor="bulk-state" className="block text-xs font-semibold text-slate-700 mb-1.5">
                         State <span className="text-rose-500">*</span>
@@ -846,6 +682,10 @@ const BulkOrderPage = () => {
                       )}
                     </div>
 
+                  </div>
+
+                  {/* District and city */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="bulk-district" className="block text-xs font-semibold text-slate-700 mb-1.5">
                         District <span className="text-rose-500">*</span>
@@ -868,10 +708,6 @@ const BulkOrderPage = () => {
                         <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.district}</p>
                       )}
                     </div>
-                  </div>
-
-                  {/* City & Pincode */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="bulk-city" className="block text-xs font-semibold text-slate-700 mb-1.5">
                         City <span className="text-rose-500">*</span>
@@ -895,128 +731,9 @@ const BulkOrderPage = () => {
                       )}
                     </div>
 
-                    <div>
-                      <label htmlFor="bulk-pincode" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Pincode <span className="text-rose-500">*</span>
-                        {postcodeLoading && <span className="ml-2 text-[11px] font-normal text-slate-500">Fetching via Shiprocket...</span>}
-                      </label>
-                      <input
-                        id="bulk-pincode"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        required
-                        value={formData.pincode}
-                        onChange={(e) => handleFieldChange('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
-                        onBlur={() => handleFieldBlur('pincode')}
-                        aria-invalid={Boolean(fieldErrors.pincode)}
-                        placeholder="6 digits (e.g. 560070)"
-                        className={inputCls(fieldErrors.pincode)}
-                      />
-                      {fieldErrors.pincode && (
-                        <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.pincode}</p>
-                      )}
-                    </div>
                   </div>
 
-                  {/* Country */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Country
-                      </label>
-                      <input
-                        type="text"
-                        value="India"
-                        readOnly
-                        disabled
-                        className="w-full h-11 px-3.5 text-sm bg-slate-100 text-slate-600 border border-slate-200 rounded-xl"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Apparel Requirements */}
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 sm:p-5 space-y-4">
-                  <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-full bg-[#1A175A] text-white text-xs font-bold flex items-center justify-center shrink-0">
-                      2
-                    </span>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Apparel Requirements &amp; Quantities
-                    </h3>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label htmlFor="bulk-category" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Primary Uniform Category
-                      </label>
-                      <SearchableSelect
-                        id="bulk-category"
-                        value={formData.category}
-                        onChange={(val) => setFormData({ ...formData, category: val })}
-                        options={bulkPageConfig.categories}
-                        placeholder="Select Uniform Category"
-                        searchPlaceholder="Search category..."
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="bulk-quantity" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Estimated Total Quantity
-                      </label>
-                      <SearchableSelect
-                        id="bulk-quantity"
-                        value={formData.estimatedQuantity}
-                        onChange={(val) => setFormData({ ...formData, estimatedQuantity: val })}
-                        options={bulkPageConfig.quantityOptions}
-                        placeholder="Select Quantity Tier"
-                        searchPlaceholder="Search tier..."
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="bulk-customizationRequirements" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Embroidery / Logo Details <span className="text-slate-400 font-normal">(optional)</span>
-                    </label>
-                    <input
-                      id="bulk-customizationRequirements"
-                      type="text"
-                      maxLength={200}
-                      value={formData.customizationRequirements}
-                      onChange={(e) => handleFieldChange('customizationRequirements', e.target.value)}
-                      onBlur={() => handleFieldBlur('customizationRequirements')}
-                      aria-invalid={Boolean(fieldErrors.customizationRequirements)}
-                      placeholder="e.g. Hospital logo on left chest, doctor name on right chest"
-                      className={inputCls(fieldErrors.customizationRequirements)}
-                    />
-                    {fieldErrors.customizationRequirements && (
-                      <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.customizationRequirements}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label htmlFor="bulk-notes" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Colors, Sizes &amp; Additional Notes <span className="text-slate-400 font-normal">(optional)</span>
-                    </label>
-                    <textarea
-                      id="bulk-notes"
-                      rows={3}
-                      maxLength={1000}
-                      value={formData.notes}
-                      onChange={(e) => handleFieldChange('notes', e.target.value)}
-                      onBlur={() => handleFieldBlur('notes')}
-                      aria-invalid={Boolean(fieldErrors.notes)}
-                      placeholder="e.g. 50 Navy Blue (M: 20, L: 20, XL: 10), 50 Ceil Blue..."
-                      className={textareaCls(fieldErrors.notes)}
-                    />
-                    {fieldErrors.notes && (
-                      <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.notes}</p>
-                    )}
-                  </div>
-                </div>
+                </section>
 
                 <div className="pt-2 flex flex-col sm:flex-row gap-3 items-center">
                   <button
@@ -1024,11 +741,12 @@ const BulkOrderPage = () => {
                     disabled={loading}
                     className="w-full h-12 px-6 rounded-xl bg-[#1A175A] hover:bg-[#141247] text-white font-bold text-sm shadow-lg shadow-[#1A175A]/15 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-70"
                   >
-                    <span>{loading ? 'Submitting Requisition...' : 'Submit Institutional Requisition'}</span>
+                    <span>{loading ? 'Sending...' : 'Request a quote'}</span>
                     <Send className="w-4 h-4 text-teal-300" />
                   </button>
                 </div>
               </form>
+              {whatsappUrl && <a className="lg:hidden flex justify-center gap-2 py-2 text-sm text-emerald-800" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={17}/> Ask us on WhatsApp</a>}
             </div>
           </div>
         </div>

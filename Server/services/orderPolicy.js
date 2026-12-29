@@ -18,6 +18,7 @@ function hasCustomization(item) {
 
 function customerCancelUntil(order, now = Date.now()) {
   const history = decode(order.statusTimeline);
+  if (history?.cancellation?.state === 'PENDING' || history?.cancellation?.state === 'REJECTED') return null;
   if (history?.SHIPPED || history?.DISPATCHED || history?.OUT_FOR_DELIVERY || history?.DELIVERED) return null;
   if (!cancellable.has(String(order.status).toUpperCase()) || order.shippedAt ||
       /^(dispatched|shipped|in.transit|out.for.delivery|delivered|picked.up)$/i.test(order.shipmentStatus) ||

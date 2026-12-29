@@ -693,7 +693,7 @@ const update = async (req, res) => {
     const removedImages = touchesImages ? oldImages.filter(img => img && !activeImages.has(img)) : [];
     removedImages.forEach(img => deleteLocalFile(img));
 
-    await product.update(data);
+    await require('../services/manualStock')(product, data, req);
 
     // Update variants if supplied
     if (incomingVariants) {
@@ -760,7 +760,7 @@ const update = async (req, res) => {
           const varGst = product.gstRate || '0%';
 
           if (existingVariant) {
-            await existingVariant.update({
+            await require('../services/manualStock')(existingVariant, {
 
               price: varPrice,
               mrp: varMrp,
@@ -772,7 +772,7 @@ const update = async (req, res) => {
               image: mainVarImg,
               images: vImages,
               ...(customEmbroidery !== undefined && { customEmbroidery }),
-            });
+            }, req);
             activeVariantIds.add(existingVariant.id);
           } else {
             const newVar = await ProductVariant.create({

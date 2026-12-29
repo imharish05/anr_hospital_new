@@ -40,7 +40,7 @@ export async function template(categories, subs) {
   const sample = ['[Sample] Classic Scrub', c.name, activeChildren(c)[0]?.name || '', 'Unisex',
     899,1099,25,5,'inclusive',0.45,30,22,4,'M','Navy','Fit=Regular | Sleeve=Short | Neck=V','#102040',5,
     'Soft everyday scrub','Relaxed V-neck scrub top','Cotton','V-neck, Relaxed','Two','Essentials',
-    'Available in two fits','Cold wash','Exchange within 7 days','Fabric=Cotton|Pockets=Two','','Yes','No','No','Yes','Yes','Yes','No'];
+    'Available in two fits','Cold wash','Request cancellation before dispatch within 24 hours','Fabric=Cotton|Pockets=Two','','Yes','No','No','Yes','Yes','Yes','No'];
   const large = [...sample];
   large[headers.indexOf('Size')] = 'L';
   large[headers.indexOf('Stock')] = 15;

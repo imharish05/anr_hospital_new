@@ -198,6 +198,7 @@ const OrderDetailPage = () => {
   const { admin } = useSelector((s) => s.auth);
   const canUpdateOrder = checkPermission(admin, 'update_orders');
 
+  const [remarks, setRemarks] = useState('');
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -289,8 +290,21 @@ const OrderDetailPage = () => {
   const cod = /\bcod\b|cash on delivery/i.test(order.paymentMethod || '');
   const canCollect = cod && canUpdateOrder && order.status === 'DELIVERED' && order.paymentStatus === 'UNPAID';
   const returning = cod && /RTO|RETURN TO ORIGIN|RETURNED/i.test(order.shipmentStatus || '');
-  const nextAction = canUpdateOrder && !isClosedNegative && !returning ? getNextStageAction(order.status) : null;
-  const canCancelOrder = canUpdateOrder && ['PENDING', 'PENDING_PAYMENT', 'PAID', 'CONFIRMED', 'PROCESSING'].includes(order.status);
+  const cancellation = timeline.cancellation;
+  const pending = cancellation?.state === 'PENDING';
+  async function review(decision) {
+    if (updatingStatus || !window.confirm(decision === 'APPROVED' ? 'Cancel this order and release stock? Paid online orders will be submitted for refund.' : 'Decline cancellation?')) return;
+    setUpdatingStatus(true);
+    try {
+      const { data } = await api.post('/orders/' + id + '/cancellation', { decision, remarks });
+      toast.success(data.message);
+      await loadOrder();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to save decision');
+    } finally { setUpdatingStatus(false); }
+  }
+  const nextAction = !pending && canUpdateOrder && !isClosedNegative && !returning ? getNextStageAction(order.status) : null;
+  const canCancelOrder = !pending && canUpdateOrder && ['PENDING', 'PENDING_PAYMENT', 'PAID', 'CONFIRMED', 'PROCESSING'].includes(order.status);
   const showShiprocketPanel =
     ['PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(order.status) ||
     Boolean(order.awbCode || order.trackingNumber || order.shiprocketOrderId);
@@ -303,6 +317,24 @@ const OrderDetailPage = () => {
   return (
     <AdminLayout title={`Order ${order.orderNumber}`}>
       <div className="space-y-6">
+        {cancellation && <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 text-sm">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="font-bold text-base">Cancellation request</h2>
+            <span className="rounded-full bg-indigo-50 text-indigo-900 text-xs capitalize px-3 py-1">{cancellation.state.toLowerCase()}</span>
+          </div>
+          <dl className="grid gap-4 sm:grid-cols-2 border-t pt-3">
+            <div><dt className="text-xs text-slate-500">Customer reason</dt><dd className="break-words mt-1">{cancellation.reason}</dd></div>
+            {cancellation.remarks && <div><dt className="text-xs text-slate-500">Your message</dt><dd className="break-words mt-1">{cancellation.remarks}</dd></div>}
+            {timeline.refundStatus && <div><dt className="text-xs text-slate-500">Refund</dt><dd className="capitalize mt-1">{timeline.refundStatus.replaceAll('_',' ').toLowerCase()}</dd></div>}
+          </dl>
+          {pending && canUpdateOrder && <>
+            <input className="w-full rounded-lg border p-2 bg-white" maxLength={500} value={remarks} onChange={e=>setRemarks(e.target.value)} placeholder="Customer message (required to decline)" />
+            <div className="flex justify-end flex-wrap gap-2">
+              <button disabled={updatingStatus} className="rounded-lg bg-[#1a175a] px-4 py-2 text-white" onClick={()=>review('APPROVED')}>Approve cancellation</button>
+              <button disabled={updatingStatus || !remarks.trim()} className="rounded-lg border bg-white px-4 py-2 disabled:opacity-50" onClick={()=>review('REJECTED')}>Decline</button>
+            </div>
+          </>}
+        </section>}
         {/* Top Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -549,7 +581,7 @@ const OrderDetailPage = () => {
             </section>
 
             {/* Logistics / Shipment Panel (shown once Packing is reached/completed or shipment exists) */}
-            {showShiprocketPanel && (
+            {!pending && showShiprocketPanel && (
               <OrderShipmentPanel order={order} onOrderChange={(updated) => setOrder((prev) => ({ ...prev, ...updated }))} />
             )}
           </div>

@@ -7,6 +7,7 @@ const Coupon = sequelize.define('Coupon', {
   code: { type: DataTypes.STRING(30), allowNull: false, unique: true },
   type: { type: DataTypes.ENUM('PERCENT', 'FLAT', 'FREE_SHIPPING'), allowNull: false },
   value: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+  minQuantity: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
   minOrderValue: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0 },
   maxDiscount: { type: DataTypes.DECIMAL(10, 2) },
   usageLimit: { type: DataTypes.INTEGER, allowNull: true, defaultValue: 1 },

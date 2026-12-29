@@ -130,7 +130,8 @@ const orderItemInclude = {
 const formatOrder = (order, req) => {
   if (!order) return order;
   const json = typeof order.toJSON === 'function' ? order.toJSON() : { ...order };
-  json.customerCancelUntil = customerCancelUntil(json);
+  if (typeof json.statusTimeline === 'string') json.statusTimeline = JSON.parse(json.statusTimeline);
+  json.customerCancelUntil = json.status === 'PENDING_PAYMENT' ? null : customerCancelUntil(json);
   if (Array.isArray(json.items)) {
     json.items = json.items.map(item => {
       // Resolve proper GST rate and type for item
@@ -223,7 +224,9 @@ const getAll = async (req, res) => {
     const validOrderList = validOrderConditions();
 
     if (status) {
-      if (status === 'PENDING' || status === 'New Orders') {
+      if (status === 'CANCELLATION_REQUESTS') {
+        conditions.push({ 'statusTimeline.cancellation.state': 'PENDING' });
+      } else if (status === 'PENDING' || status === 'New Orders') {
         conditions.push({ [Op.or]: validOrderList });
         conditions.push({ status: { [Op.in]: NEW_ORDER_STATUSES } });
       } else {
@@ -264,7 +267,7 @@ const getAll = async (req, res) => {
       distinct: true,
       limit: l,
       offset: (p - 1) * l,
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'],['id','DESC']],
       include: [
         { model: Customer, as: 'customer', attributes: ['id', 'name', 'email', 'phone'], required: false },
         orderItemInclude,
@@ -528,6 +531,7 @@ const placeOrder = async (req, res) => {
     // 4. Lock products/variants inside transaction
     const outOfStockItems = [];
     const lockedStock = {};
+    const requestedStock = new Map();
 
     for (const item of itemsToLock) {
       let currentStock = 0;
@@ -564,12 +568,15 @@ const placeOrder = async (req, res) => {
         lockedStock[`p_${item.productId}`] = product;
       }
 
-      if (currentStock < item.quantity) {
+      const key = item.variantId ? 'v' + item.variantId : 'p' + item.productId;
+      const required = (requestedStock.get(key) || 0) + Number(item.quantity);
+      requestedStock.set(key, required);
+      if (currentStock < required) {
         outOfStockItems.push({
           productId: item.productId,
           productName: item.name,
           availableStock: currentStock,
-          requestedQty: item.quantity
+          requestedQty: required
         });
       }
     }
@@ -592,7 +599,7 @@ const placeOrder = async (req, res) => {
 
     if (couponCode) {
       const coupon = await Coupon.findOne({ where: { code: String(couponCode).trim().toUpperCase(), isActive: true }, transaction });
-      if (coupon && !couponReason(coupon, subtotal)) {
+      if (coupon && itemsToLock.reduce((n, i) => n + Number(i.quantity), 0) >= (coupon.minQuantity || 1) && !couponReason(coupon, subtotal)) {
         // Check per-person redemption limit
         const customerId = req.customer?.id || req.user?.id || req.user?.customerId || null;
         let limitExceeded = false;
@@ -614,6 +621,11 @@ const placeOrder = async (req, res) => {
           if (isCod) await coupon.increment('usageCount', { transaction });
         }
       }
+    }
+
+    if (couponCode && !couponId) {
+      await transaction.rollback();
+      return res.status(400).json({ success: false, message: 'Coupon no longer applies. Review your cart or remove the code.' });
     }
 
     // Live Shiprocket courier rate calculation (defaults to lowest-rate courier, falls back to ₹99)
@@ -916,10 +928,11 @@ const cancelMyOrder = async (req, res) => {
     await sequelize.query('SET SESSION innodb_lock_wait_timeout = 5', { transaction });
 
     const { id } = req.params;
-    const reason = (req.body?.reason && String(req.body.reason).trim()) || 'Customer requested pre-shipment cancellation';
+    const review = Boolean(req.admin);
+    let reason = (req.body?.reason && String(req.body.reason).trim()) || 'Customer requested pre-shipment cancellation';
 
     const order = await Order.findOne({
-      where: { id, customerId: req.customer.id },
+      where: review ? { id } : { id, customerId: req.customer.id },
       include: [{ model: OrderItem, as: 'items' }],
       lock: transaction.LOCK.UPDATE,
       transaction,
@@ -930,7 +943,9 @@ const cancelMyOrder = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    if (!customerCancelUntil(order)) {
+    const history = typeof order.statusTimeline === 'string' ? JSON.parse(order.statusTimeline) : { ...order.statusTimeline };
+    const request = history.cancellation;
+    if (!review && (!customerCancelUntil(order) || order.status === 'PENDING_PAYMENT')) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
@@ -938,6 +953,34 @@ const cancelMyOrder = async (req, res) => {
       });
     }
 
+    if (!review) {
+      const cancellation = { state: 'PENDING', reason: reason.slice(0, 500), requestedAt: new Date().toISOString() };
+      await order.update({ statusTimeline: { ...history, cancellation } }, { transaction });
+      await transaction.commit();
+      return res.json({ success: true, cancellation, message: 'Cancellation requested. Awaiting approval.' });
+    }
+    const { decision } = req.body;
+    const remarks = String(req.body.remarks || '').trim().slice(0, 500);
+    if (request?.state !== 'PENDING' || !['APPROVED', 'REJECTED'].includes(decision) ||
+        (decision === 'REJECTED' && !remarks)) {
+      await transaction.rollback();
+      return res.status(409).json({ message: 'Check the pending request and provide a reason for rejection.' });
+    }
+    history.cancellation = { ...request, state: decision, remarks, reviewedBy: req.admin.id, reviewedAt: new Date().toISOString() };
+    if (decision === 'REJECTED') {
+      await order.update({ statusTimeline: { ...history } }, { transaction });
+      await transaction.commit();
+      Customer.findByPk(order.customerId).then(customer=>{
+        if (customer?.email) return require('../services/emailService').sendCancellationDecision(customer.email,order.orderNumber,remarks);
+      }).catch(err=>console.error('Cancellation notification failed',err.message));
+      return res.json({ success: true, message: 'Cancellation declined.' });
+    }
+    const snapshot = { ...order.toJSON(), statusTimeline: { ...history, cancellation: null } };
+    if (!customerCancelUntil(snapshot, Date.parse(request.requestedAt))) {
+      await transaction.rollback();
+      return res.status(409).json({ message: 'Order is no longer eligible for cancellation.' });
+    }
+    reason = request.reason;
     const wasProcessed = order.inventoryProcessed === true;
     if (wasProcessed) {
       await restockOrderItems(order, `Customer pre-shipment cancellation: ${reason}`, transaction);
@@ -951,6 +994,7 @@ const cancelMyOrder = async (req, res) => {
 
     const updatedTimeline = {
       ...currentTimeline,
+      cancellation: history.cancellation,
       CANCELLED: new Date().toISOString(),
       cancellationReason: reason,
     };
@@ -960,7 +1004,8 @@ const cancelMyOrder = async (req, res) => {
     const paymentId = order.razorpay_payment_id || order.razorpay_order_id || order.paymentGatewayRef;
     const refundAmount = parseFloat(order.totalAmount || 0);
 
-    if (isPaidOnline && paymentId && refundAmount > 0) {
+    if (isPaidOnline) updatedTimeline.refundStatus = 'PENDING_MANUAL';
+    if (isPaidOnline && !isCodMethod(order.paymentMethod) && paymentId && refundAmount > 0) {
       try {
         const gatewayResolver = require('../services/paymentGatewayResolver');
         const gateway = gatewayResolver.getGateway(order.currency || 'INR');
@@ -1046,6 +1091,11 @@ const updateStatus = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
+    const history = typeof order.statusTimeline === 'string' ? JSON.parse(order.statusTimeline) : order.statusTimeline;
+    if (history?.cancellation?.state === 'PENDING') {
+      await transaction.rollback();
+      return res.status(409).json({ message: 'Review the cancellation request first.' });
+    }
     const previousStatus = order.status;
     const previousProcessed = order.inventoryProcessed;
     const isCodOrder = isCodMethod(order.paymentMethod);
@@ -1249,6 +1299,11 @@ const getDashboardStats = async (req, res) => {
       Order.count({ where: { status: 'DELIVERED' } }),
     ]);
 
+    const stages = await Order.findAll({ attributes:['status',[sequelize.fn('COUNT',sequelize.col('id')),'count']],group:['status'],raw:true });
+    const summary = Object.fromEntries(stages.map(row=>[row.status,Number(row.count)]));
+    summary.REFUNDS = await Order.count({where:{paymentStatus:'REFUNDED'}});
+    summary.CANCELLATION_REQUESTS = await Order.count({where:{'statusTimeline.cancellation.state':'PENDING'}});
+    summary.BULK_ENQUIRIES = await require('../models').ContactEnquiry.count({where:require('../services/enquiryScope').scope(true)});
     const totalRevenueINR = parseFloat(await Order.sum('totalAmount', { where: revenueCondition() })) || 0;
 
     const payload = {
@@ -1259,7 +1314,7 @@ const getDashboardStats = async (req, res) => {
         monthOrders,
         totalCustomers,
         pendingOrders,
-        deliveredOrders,
+        deliveredOrders, summary,
         totalRevenue: Math.round(totalRevenueINR)
       },
     };
@@ -1353,6 +1408,7 @@ const getStatusCounts = async (req, res) => {
     });
 
     counts.ALL = totalValidOrders;
+    counts.CANCELLATION_REQUESTS = await Order.count({where:{'statusTimeline.cancellation.state':'PENDING'}});
 
     res.json({ success: true, counts });
   } catch (err) {
