@@ -510,6 +510,11 @@ const DashboardPage = () => {
       {selectedOrderModal && (
         <AdminOrderDetailsModal
           order={selectedOrderModal}
+          onCollected={() => {
+            setSelectedOrderModal(current => current?.id === selectedOrderModal.id
+              ? { ...current, paymentStatus: 'PAID' } : current);
+            fetchDashboardData();
+          }}
           onClose={() => setSelectedOrderModal(null)}
           onStatusUpdate={handleStatusUpdate}
         />

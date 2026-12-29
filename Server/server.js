@@ -74,6 +74,7 @@ const start = async () => {
 
     // 2. Sync all active models
     require('./models/CodReceipt');
+    require('./models/CodEvent');
     await sequelize.sync();
     await require('./services/enquiryScope').ensureEnquiryStatuses(sequelize);
     await require('./services/catalogSku').migrateCatalog();

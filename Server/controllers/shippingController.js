@@ -359,6 +359,9 @@ const cancelShipment = async (req, res) => {
   try {
     const order = await Order.findByPk(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    if (require('../services/cod').deliveryStage(order)) {
+      return res.status(409).json({ success:false, message:'Manage COD delivery exceptions from Payments.' });
+    }
     if (!order.shiprocketOrderId && !order.awbCode) {
       return res.status(400).json({ success: false, code: 'NO_SHIPMENT', message: 'This order has no shipment to cancel.' });
     }

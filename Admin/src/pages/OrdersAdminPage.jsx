@@ -1,4 +1,3 @@
-import CodAction from '../components/CodAction';
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -308,9 +307,6 @@ const OrdersAdminPage = () => {
                   </td>
                   <td className="px-4 py-3 font-semibold">{fmt(order.totalAmount)}</td>
                   <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full ${PAY_COLORS[order.paymentStatus] || 'bg-gray-100'}`}>{order.paymentStatus}</span>
-                    <CodAction order={order} onSaved={() => dispatch(fetchAdminOrders({
-                      page, limit, search: search || undefined, status: activeStatus === 'All' ? undefined : activeStatus
-                    }))} />
                   </td>
                   <td className="px-4 py-3">
                     {(() => {

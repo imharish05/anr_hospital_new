@@ -16,7 +16,8 @@ const ADMIN_SETTABLE_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED'
 const TERMINAL_STATUSES = ['CANCELLED', 'REFUNDED'];
 const PAYMENT_STATUSES = ['UNPAID', 'PAID', 'PARTIAL', 'REFUNDED'];
 
-const { isCod: isCodMethod, paymentError } = require('../services/cod');
+const { isCod: isCodMethod, paymentError, deliveryStage, requireValue } = require('../services/cod');
+const CodEvent = require('../models/CodEvent');
 
 // A "real" order: paid, placed as COD, or already moved into fulfilment.
 // Abandoned online checkouts (PENDING_PAYMENT + UNPAID) are left out.
@@ -848,7 +849,7 @@ const placeOrder = async (req, res) => {
 /**
  * Shared helper: restocks order line items inside an active DB transaction.
  */
-const restockOrderItems = async (order, reason, transaction) => {
+const restockOrderItems = async (order, reason, transaction, verifiedReturn = false) => {
   const sortedItems = [...(order.items || [])].sort((a, b) => {
     if (a.productId !== b.productId) return a.productId - b.productId;
     return (a.variantId || 0) - (b.variantId || 0);
@@ -861,6 +862,7 @@ const restockOrderItems = async (order, reason, transaction) => {
         lock: transaction.LOCK.UPDATE,
         transaction
       });
+      if (verifiedReturn) requireValue(variant && Number(variant.productId) === Number(item.productId), 'Cannot restore missing or changed variant.');
       if (variant) {
         await variant.increment('stock', { by: item.quantity, transaction });
       }
@@ -871,6 +873,7 @@ const restockOrderItems = async (order, reason, transaction) => {
       lock: transaction.LOCK.UPDATE,
       transaction
     });
+    if (verifiedReturn) requireValue(product, 'Cannot restore missing product.');
     if (product) {
       await product.increment('stock', { by: item.quantity, transaction });
     }
@@ -880,7 +883,7 @@ const restockOrderItems = async (order, reason, transaction) => {
       variantId: item.variantId || null,
       orderId: order.id,
       quantity: item.quantity,
-      type: 'ORDER_CANCEL_RESTOCK',
+      type: verifiedReturn ? 'RETURN_RESTOCK' : 'ORDER_CANCEL_RESTOCK',
       reason,
     }, { transaction });
   }
@@ -1046,6 +1049,22 @@ const updateStatus = async (req, res) => {
     const previousStatus = order.status;
     const previousProcessed = order.inventoryProcessed;
     const isCodOrder = isCodMethod(order.paymentMethod);
+    if (isCodOrder && (deliveryStage(order) === 'RTO' ||
+        (['SHIPPED','OUT_FOR_DELIVERY'].includes(previousStatus) &&
+         ![previousStatus, 'DELIVERED', ...(previousStatus === 'SHIPPED' ? ['OUT_FOR_DELIVERY'] : [])].includes(status)))) {
+      await transaction.rollback();
+      return res.status(409).json({ success:false, message:'Manage failed deliveries and returns under Payments → Cash on delivery.' });
+    }
+    if (isCodOrder && status === 'REFUNDED') {
+      const reference = typeof req.body.refundReference === 'string' ? req.body.refundReference.trim() : '';
+      if (previousStatus !== 'DELIVERED' || order.paymentStatus !== 'PAID' || !reference || reference.length > 100 ||
+          req.body.manualRefund !== true || Number(req.body.amount) !== Number(order.totalAmount)) {
+        await transaction.rollback();
+        return res.status(409).json({ success:false, message:'Confirm the completed COD refund and reference in Payments.' });
+      }
+      await CodEvent.create({ orderId:order.id, action:'refund', actor:(req.admin.name || req.admin.email || 'Admin') + ' (#' + req.admin.id + ')',
+        details:{ reference, amount:order.totalAmount } }, { transaction });
+    }
     if (isCodOrder && ((previousStatus === 'DELIVERED' && !['DELIVERED', 'REFUNDED'].includes(status)) ||
         (status === 'REFUNDED' && order.paymentStatus !== 'PAID'))) {
       await transaction.rollback();
@@ -1079,6 +1098,7 @@ const updateStatus = async (req, res) => {
 
     // Put stock back when an order is cancelled or refunded after its stock was deducted
     const isRestockRequired = TERMINAL_STATUSES.includes(status) &&
+      !(isCodOrder && status === 'REFUNDED') &&
       previousStatus !== status &&
       previousProcessed === true;
 
@@ -1125,7 +1145,7 @@ const updateStatus = async (req, res) => {
         resolvedPaymentStatus = 'REFUNDED';
         updatedTimeline.refundStatus = 'MANUAL';
         updatedTimeline.refundAmount = refundAmount;
-        updatedTimeline.refundNote = `Cash on Delivery order: return ${order.currency || 'INR'} ${refundAmount} to the customer directly. Marked refunded by ${adminName}.`;
+        updatedTimeline.refundNote = isCodOrder ? 'Full COD refund confirmed.' : `Manual refund recorded by ${adminName}.`;
       } else if (manualRefund) {
         resolvedPaymentStatus = 'REFUNDED';
         updatedTimeline.refundStatus = 'MANUAL';
@@ -1188,7 +1208,7 @@ const updateStatus = async (req, res) => {
 
     await transaction.commit();
 
-    if (TERMINAL_STATUSES.includes(status)) cancelCourierBooking(order);
+    if (TERMINAL_STATUSES.includes(status) && !(isCodOrder && status === 'REFUNDED')) cancelCourierBooking(order);
 
     // Fetch full order with items and customer details for email notification
     Order.findByPk(order.id, {
@@ -1396,6 +1416,10 @@ const applyShipmentUpdate = async (orderId, { status = null, fields = {}, timeli
     }
 
     const current = order.status;
+    if (deliveryStage(order) === 'RTO' || order.shipmentStatus === 'RETURN_VERIFIED') {
+      delete payload.shipmentStatus;
+      if (deliveryStage(order) === 'RTO') status = null;
+    }
     const isClosed = [...TERMINAL_STATUSES, 'EXPIRED', 'PAYMENT_RECEIVED_STOCK_FAILED'].includes(current);
     const isUnpaidOnline = current === 'PENDING_PAYMENT';
     let statusChanged = false;
@@ -1460,5 +1484,5 @@ const applyShipmentUpdate = async (orderId, { status = null, fields = {}, timeli
   }
 };
 
-module.exports = { uploadEmbroideryLogo, getAll, getOne, getMyOrders, getMyOrderById, trackOrder, placeOrder, cancelMyOrder, updateStatus, getDashboardStats, getStatusCounts, applyShipmentUpdate, formatOrder, orderItemInclude };
+module.exports = { restockOrderItems, releaseCouponUsage, uploadEmbroideryLogo, getAll, getOne, getMyOrders, getMyOrderById, trackOrder, placeOrder, cancelMyOrder, updateStatus, getDashboardStats, getStatusCounts, applyShipmentUpdate, formatOrder, orderItemInclude };
 

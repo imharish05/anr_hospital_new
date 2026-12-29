@@ -286,7 +286,10 @@ const OrderDetailPage = () => {
   const totalUnits = (order.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
   const currentStageIdx = STEPPER_STAGES.findIndex((s) => s.match.includes(order.status));
   const isClosedNegative = ['CANCELLED', 'REFUNDED', 'EXPIRED', 'PAYMENT_RECEIVED_STOCK_FAILED'].includes(order.status);
-  const nextAction = canUpdateOrder && !isClosedNegative ? getNextStageAction(order.status) : null;
+  const cod = /\bcod\b|cash on delivery/i.test(order.paymentMethod || '');
+  const canCollect = cod && canUpdateOrder && order.status === 'DELIVERED' && order.paymentStatus === 'UNPAID';
+  const returning = cod && /RTO|RETURN TO ORIGIN|RETURNED/i.test(order.shipmentStatus || '');
+  const nextAction = canUpdateOrder && !isClosedNegative && !returning ? getNextStageAction(order.status) : null;
   const canCancelOrder = canUpdateOrder && ['PENDING', 'PENDING_PAYMENT', 'PAID', 'CONFIRMED', 'PROCESSING'].includes(order.status);
   const showShiprocketPanel =
     ['PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(order.status) ||
@@ -364,6 +367,7 @@ const OrderDetailPage = () => {
                 {STATUS_LABELS[order.status] || order.status}
               </span>
             </div>
+            <CodAction order={order} onSaved={() => setOrder(prev => ({ ...prev, paymentStatus: 'PAID' }))} />
             {nextAction && (
               <button
                 type="button"
@@ -406,7 +410,7 @@ const OrderDetailPage = () => {
                     key={stage.key}
                     {...(canUpdateOrder ? {
                       type: 'button',
-                      disabled: updatingStatus,
+                      disabled: updatingStatus || returning || (cod && idx <= currentStageIdx),
                       onClick: () => handleStatusUpdate(stage.key),
                       title: `Click to set status to ${stage.label}`,
                     } : {})}
@@ -601,7 +605,11 @@ const OrderDetailPage = () => {
                     {order.paymentStatus || 'UNPAID'}
                   </span>
                 </div>
-                <CodAction order={order} onSaved={() => setOrder(prev => ({ ...prev, paymentStatus: 'PAID' }))} />
+                {cod && checkPermission(admin,'view_payments') && <button type="button"
+                  className="mt-3 block text-xs font-semibold text-indigo-900 underline"
+                  onClick={() => navigate('/payments?codOrder=' + encodeURIComponent(order.orderNumber))}>
+                  Manage COD payment and returns
+                </button>}
                 <div className="flex items-center justify-between">
                   <span className="text-neutral-500 font-medium">Payment Method</span>
                   <span className="font-semibold text-neutral-900">{order.paymentMethod || 'Online Payment'}</span>
@@ -674,15 +682,21 @@ const OrderDetailPage = () => {
         </div>
 
         {/* Bottom Footer */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-brand-light">
-          <button
+        <div className={canCollect
+          ? 'sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-light bg-white p-3 shadow-[0_-4px_18px_rgba(26,23,90,0.10)] sm:px-5'
+          : 'flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-brand-light'}>
+          {canCollect ? <div className="flex items-center gap-2 text-xs text-neutral-600 sm:flex-col sm:items-start sm:gap-0.5">
+            <span>Amount to collect</span>
+            <strong className="text-base text-[#1a175a]">{fmt(order.totalAmount, currency)}</strong>
+          </div> : <button
             type="button"
             onClick={() => navigate('/orders')}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-grey hover:text-[#1a175a] transition-colors"
           >
             <ArrowLeft size={14} /> Back to Orders
-          </button>
-          <div className="flex flex-wrap items-center gap-2.5">
+          </button>}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {canCollect && <CodAction prominent order={order} onSaved={() => setOrder(prev => ({ ...prev, paymentStatus: 'PAID' }))} />}
             {nextAction && (
               <button
                 type="button"
@@ -705,7 +719,7 @@ const OrderDetailPage = () => {
             <button
               type="button"
               onClick={() => navigate('/orders')}
-              className="px-4 py-2 bg-white hover:bg-neutral-50 text-neutral-700 border border-neutral-300 rounded-lg text-xs font-semibold transition-colors"
+              className="h-10 px-4 bg-white hover:bg-neutral-50 text-neutral-700 border border-neutral-300 rounded-lg text-xs font-semibold transition-colors"
             >
               Close
             </button>

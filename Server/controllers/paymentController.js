@@ -1,6 +1,7 @@
 'use strict';
 const CodReceipt = require('../models/CodReceipt');
-const { isCod } = require('../services/cod');
+const { isCod, deliveryStage } = require('../services/cod');
+const CodEvent = require('../models/CodEvent');
 
 const crypto = require('crypto');
 const axios = require('axios');
@@ -733,15 +734,21 @@ const getPaymentSummary = async (req, res) => {
       where: paymentWhere,
       order: [['createdAt', 'DESC']],
       attributes: ['id','orderNumber','totalAmount','currency','paymentMethod','razorpay_payment_id',
-        'paymentGatewayRef','paymentStatus','status','createdAt'],
+        'paymentGatewayRef','paymentStatus','status','createdAt','courierName','awbCode','shipmentStatus','inventoryProcessed','deliveredAt','statusTimeline'],
       include: [
         { model: Customer, as: 'customer', attributes: ['id', 'name', 'email'] }
       ]
     });
 
-    const receipts = new Map((await CodReceipt.findAll({
-      where: { orderId: recentPayments.filter(p => isCod(p.paymentMethod)).map(p => p.id) }, raw: true
-    })).map(r => [r.orderId, r]));
+    const orderIds = recentPayments.filter(p => isCod(p.paymentMethod)).map(p => p.id);
+    const receipts = new Map((await CodReceipt.findAll({ attributes:["orderId","amount","collectedAt","collectedBy"], where:{orderId:orderIds}, raw:true })).map(r => [r.orderId,r]));
+    const events = new Map();
+    for (const event of await CodEvent.findAll({ where:{orderId:orderIds, action:['collect','refund','fail','retry','return','verify']}, order:[['id','ASC']], raw:true })) {
+      const history = events.get(event.orderId) || {};
+      const key = ['collect','refund'].includes(event.action) ? event.action : 'delivery';
+      history[key] = { ...parseTimeline(event.details), action:event.action, actor:event.actor, recordedAt:event.createdAt };
+      events.set(event.orderId,history);
+    }
     res.json({
       success: true,
       summary: summary.map(item => ({
@@ -762,6 +769,9 @@ const getPaymentSummary = async (req, res) => {
         method: p.paymentMethod,
         cod: isCod(p.paymentMethod),
         receipt: receipts.get(p.id) || null,
+        events:events.get(p.id) || {},
+        deliveryStage:deliveryStage(p), courierName:p.courierName, awb:p.awbCode,
+        inventoryProcessed:p.inventoryProcessed, deliveredAt:p.deliveredAt || parseTimeline(p.statusTimeline).DELIVERED || null,
         ref: p.razorpay_payment_id || p.paymentGatewayRef || 'N/A',
         status: p.paymentStatus || p.status,
         paymentStatus: p.paymentStatus,

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, ChevronDown, Check, Eye, Play, Pause, RotateCw, RefreshCw, Sparkles, Box, ShieldCheck, Tag, Camera, Palette, Ruler, Lightbulb, Layers } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
+import ProductBulkUpload from '../components/ProductBulkUpload';
 import Switch from '../components/Switch';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
 import { fetchAdminProducts, createProduct, updateProduct, deleteProduct } from '../redux/slices/productsSlice';
@@ -2232,7 +2233,10 @@ const ProductsAdminPage = () => {
   return (
     <AdminLayout title="Products">
       {canAddProduct && (
-        <div className="mb-6 flex justify-end">
+        <div className="mb-6 flex flex-wrap justify-end gap-2">
+          <ProductBulkUpload onComplete={() => dispatch(fetchAdminProducts({
+            search: search || undefined, category: selectedCategory || undefined, page, limit,
+          }))} />
           <button onClick={() => navigate('/products/new')} className="btn-primary flex items-center gap-2 whitespace-nowrap" id="add-product-btn">
             <Plus size={16} /> Add Product
           </button>

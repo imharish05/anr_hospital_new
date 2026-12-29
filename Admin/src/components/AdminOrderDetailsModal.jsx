@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import CodAction from './CodAction';
 import { X, MapPin, CreditCard, Truck, FileText, Package, Check, Circle, Phone, Mail, Gift, Copy, Printer, AlertTriangle, Ban, Scissors, Download, ExternalLink, Sparkles } from 'lucide-react';
 import currencyJs from 'currency.js';
 import toast from 'react-hot-toast';
@@ -106,7 +107,7 @@ const renderAddress = (rawAddr) => {
   );
 };
 
-const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
+const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate, onCollected }) => {
   if (!order) return null;
 
   const currency = order.currency || 'INR';
@@ -119,7 +120,7 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
   const customerEmail = order.customer?.email || billingObj.email || shippingObj.email || '';
   const customerPhone = order.customer?.phone || billingObj.phone || shippingObj.phone || '';
 
-  
+
 
   const handlePrintInvoice = () => {
     toast.success(`Opening Tax Invoice for Order ${order.orderNumber}...`);
@@ -183,6 +184,7 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
               }`}>
                 {order.paymentStatus || 'UNPAID'}
               </span>
+              <CodAction order={order} onSaved={onCollected} />
             </div>
 
             <div>
@@ -364,11 +366,12 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
         </div>
 
         {/* Modal Footer */}
-        <div className="sticky bottom-0 bg-neutral-50 px-6 py-3.5 border-t border-neutral-200 flex justify-between items-center rounded-b-xl z-20">
+        <div className="sticky bottom-0 flex-wrap gap-2 bg-white px-3 sm:px-6 py-3 border-t border-neutral-200 flex justify-between items-center rounded-b-xl z-20">
           <div className="text-xs text-neutral-500 font-mono">
             Invoice: <strong className="text-neutral-800">INV-{order.orderNumber}</strong>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <CodAction prominent order={order} onSaved={onCollected} />
             {/* <button
               onClick={handlePrintInvoice}
               className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-bold flex items-center gap-2 transition-all shadow-sm"
@@ -379,7 +382,7 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
             </button> */}
             <button
               onClick={onClose}
-              className="px-4 py-2 bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 rounded-lg text-xs font-semibold transition-all"
+              className="h-10 px-4 bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 rounded-lg text-xs font-semibold transition-all"
             >
               Close
             </button>

@@ -1,10 +1,11 @@
+import { ReportSelect, DateRangeSelect, CustomDates } from '../components/ReportDateRange';
 import { stages, parseBulkEnquiry } from '../utils/bulkRequests';
 import { useSelector } from 'react-redux';
 import { checkPermission } from '../utils/rbac';
 import { orderDetails, countsAsRevenue, orderStage, stockRows, stockColumns } from '../utils/reportData';
 import { useState, useEffect, useMemo } from 'react';
 import { 
-  Search, Calendar, Filter, TrendingUp, ShoppingBag, 
+  Search, Filter, TrendingUp, ShoppingBag, 
   Users, BarChart3, RefreshCw, FileSpreadsheet, 
   ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Info, CreditCard, Clock, PackageCheck, AlertCircle, X
 } from 'lucide-react';
@@ -645,14 +646,7 @@ const ReportsAdminPage = () => {
                   {['All', 'In stock', 'Low stock', 'Out of stock'].map(option => <option key={option}>{option}</option>)}
                 </ReportSelect>
               ) : (
-                <ReportSelect label="Date range" value={dateRange} onChange={setDateRange}>
-                  <option value="All Time">All dates</option>
-                  <option>Today</option>
-                  <option value="This Week">This week</option>
-                  <option value="Fortnightly">Last 14 days</option>
-                  <option value="This Month">This month</option>
-                  <option value="Custom">Custom dates</option>
-                </ReportSelect>
+                <DateRangeSelect dateRange={dateRange} setDateRange={setDateRange} />
               )}
               {bulkReport && (
                 <ReportSelect label="Request status" value={selectedOrderStatus} onChange={setSelectedOrderStatus}>
@@ -690,27 +684,7 @@ const ReportsAdminPage = () => {
             </div>
           {/* Custom Date Pickers */}
           {reportType !== 'stock' && dateRange === 'Custom' && (
-            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-neutral-200/60">
-              <div className="flex items-center gap-2 text-xs text-neutral-600">
-                <Calendar size={14} className="text-[#1a175a]" />
-                <span className="font-semibold text-neutral-700">Start Date:</span>
-                <input
-                  type="date"
-                  value={customStartDate}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
-                  className="bg-white border border-neutral-300 rounded px-2.5 py-1 text-xs outline-none focus:border-[#1a175a]"
-                />
-              </div>
-              <div className="flex items-center gap-2 text-xs text-neutral-600">
-                <span className="font-semibold text-neutral-700">End Date:</span>
-                <input
-                  type="date"
-                  value={customEndDate}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
-                  className="bg-white border border-neutral-300 rounded px-2.5 py-1 text-xs outline-none focus:border-[#1a175a]"
-                />
-              </div>
-            </div>
+            <CustomDates customStartDate={customStartDate} customEndDate={customEndDate} setCustomStartDate={setCustomStartDate} setCustomEndDate={setCustomEndDate} />
           )}
             {commerce && expanded && (
               <div className="flex flex-wrap gap-3 border-t pt-3">
@@ -1005,16 +979,4 @@ export default ReportsAdminPage;
 function readable(value) {
   const text = String(value || 'Unknown').replaceAll('_', ' ').toLowerCase();
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function ReportSelect({ label, value, onChange, children }) {
-  return (
-    <label className="block flex-1 min-w-[160px] text-xs font-semibold text-neutral-700">
-      {label}
-      <select value={value} onChange={event => onChange(event.target.value)}
-        className="block mt-1.5 w-full bg-white border border-neutral-300 rounded-lg px-3 py-2 text-xs font-medium text-black shadow-sm">
-        {children}
-      </select>
-    </label>
-  );
 }

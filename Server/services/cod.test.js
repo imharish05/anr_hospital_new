@@ -5,18 +5,11 @@ const delivered = { paymentMethod: 'Cash on Delivery (COD)', status: 'DELIVERED'
 const collected = { ...delivered, paymentStatus: 'PAID' };
 
 test('collection requires an unpaid delivered COD order', () => {
-  assert.equal(receiptError(delivered, null, false), null);
+  assert.equal(receiptError(delivered, null), null);
   for (const order of [collected, { ...delivered, status: 'SHIPPED' }, { ...delivered, paymentMethod: 'Online' }]) {
-    assert.ok(receiptError(order, null, false));
+    assert.ok(receiptError(order, null));
   }
-  assert.ok(receiptError(delivered, { collectedAt: new Date() }, false));
-});
-
-test('settlement requires collection, a reference and no previous settlement', () => {
-  assert.ok(receiptError(delivered, null, true, 'ref'));
-  assert.ok(receiptError(collected, null, true, ''));
-  assert.ok(receiptError(collected, { settledAt: new Date() }, true, 'ref'));
-  assert.equal(receiptError(collected, null, true, 'ref'), null);
+  assert.ok(receiptError(delivered, { collectedAt: new Date() }));
 });
 
 test('payment switches and inclusive COD limits', () => {
@@ -28,4 +21,27 @@ test('payment switches and inclusive COD limits', () => {
   assert.equal(paymentError(settings, true, 2000), null);
   assert.ok(paymentError(settings, true, 2001));
   assert.equal(paymentError({ codMaximumOrder: 0 }, true, 999999), null);
+});
+
+const { paymentDetails, deliveryStage } = require('./cod');
+const order = { ...delivered, totalAmount:'2000.00', createdAt:'2025-01-01' };
+const collection = { amount:2000, collected:'2000', method:'UPI', agent:'Agent', partner:'Courier', time:'2025-01-02T11:00:00Z' };
+
+test('collection requires exact total, method and valid time, with optional courier details', () => {
+  assert.equal(paymentDetails(order,collection).agent,'Agent');
+  const minimal = {...collection,agent:' ',partner:''};
+  assert.equal(paymentDetails(order,minimal).agent,'');
+  assert.throws(()=>paymentDetails(order,minimal,true));
+  for (const invalid of [{method:'Credit'},{time:'2024-12-01'},{time:'invalid'},{time:'2999-01-01'},{collected:100},{amount:0}])
+    assert.throws(()=>paymentDetails(order,{...collection,...invalid}));
+});
+
+test('delivery exceptions are separate from collection', () => {
+  const parcel={...order,status:'SHIPPED'};
+  assert.equal(deliveryStage({...parcel,shipmentStatus:'UNDELIVERED'}),'Delivery failed');
+  assert.equal(deliveryStage({...parcel,shipmentStatus:'RTO DELIVERED'}),'RTO');
+  assert.equal(deliveryStage({...parcel,shipmentStatus:'REATTEMPT REQUESTED'}),null);
+  assert.equal(deliveryStage({...parcel,paymentMethod:'Online',shipmentStatus:'RTO'}),null);
+  const refunded={...order,status:'REFUNDED',paymentStatus:'REFUNDED'};
+  assert.ok(receiptError(refunded,null));
 });
