@@ -96,15 +96,15 @@ export default function StockAdminPage() {
   function change(row,value) {
     setDraft(prev=>({...prev,[row.id]:value}));
   }
-  async function save(group,row,stock) {
+  async function save(group,row,stock,threshold) {
     setSaving(row.id);
     try {
       const path = '/stock-status/products/'+group.id+(row.variantId ? '/variants/'+row.variantId : '');
-      const {data} = await api.put(path,{stock,previous:row.stock});
+      const {data} = await api.put(path,{stock,previous:row.stock,threshold,previousThreshold:row.threshold});
       if (!data.success) throw new Error();
       setProducts(prev=>prev.map(p=>p.id !== group.id ? p : {...p,rows:p.rows.map(r=>r.id !== row.id ? r :
-        {...r,stock,status:stock===0 ? 3 : stock<=r.threshold ? 2 : 1})}));
-      change(row,undefined);
+        {...r,stock,threshold,status:stock===0 ? 3 : stock<=threshold ? 2 : 1})}));
+      setDraft(prev => ({...prev, [row.id]:undefined, ['limit:'+row.id]:undefined}));
       toast.success('Stock updated');
     } catch(err) {toast.error(err.response?.data?.message || 'Unable to update stock.');}
     finally {setSaving('');}
@@ -135,9 +135,9 @@ export default function StockAdminPage() {
         </PaginationTop>
         <div className="p-3 sm:p-4 space-y-3 bg-slate-50/40">
           {loading || error || !filtered.length ? <p className="p-10 text-center text-sm text-slate-500">{loading?'Loading stock...':error?'Stock unavailable. Please refresh.':'No matching products.'}</p> :
-            filtered.slice((current-1)*limit,current*limit).map((p,index)=>{
-              const open = expanded[p.id] ?? (index===0 || !!query.trim() || !!status);
-              return <div key={p.id} className={'rounded-xl border bg-white overflow-hidden transition-all ' + (open ? 'border-[#1a175a]/45 shadow-sm' : 'border-neutral-200/90 hover:border-[#1a175a]/30')}>
+            filtered.slice((current-1)*limit,current*limit).map(p=>{
+              const open = expanded[p.id] ?? false;
+              return <div key={p.id} className={'rounded-xl border bg-white overflow-hidden transition-all ' + (open ? 'border-[#1a175a]/45 shadow-sm' : 'border-neutral-200/90')}>
                 <button className={'flex w-full items-center px-4 py-3.5 gap-3 text-left transition-colors ' + (open ? 'bg-[#1a175a]/[0.05] border-b border-[#1a175a]/15' : 'hover:bg-neutral-50/80')} aria-expanded={open} onClick={()=>setExpanded({...expanded,[p.id]:!open})}>
                   <span className={'grid size-7 shrink-0 place-items-center rounded-full ' + (open ? 'bg-[#1a175a]/10 text-[#1a175a]' : 'text-brand-grey')}>
                     <ChevronDown size={15} className={open ? '' : '-rotate-90'}/>
@@ -147,10 +147,13 @@ export default function StockAdminPage() {
                   </div><span className="text-xs font-semibold px-2.5 py-1 rounded-lg">{p.rows.length} {p.rows.length===1?'variant':'variants'}</span>
                 </button>
                 {open && <div className="overflow-x-auto"><table className="w-full text-left text-xs min-w-[820px]">
-                  <thead className="bg-slate-50 text-slate-500 uppercase"><tr>{['#','Image','SKU','Attributes','Threshold','Status','Stock','Update'].map(h=><th key={h} className="px-4 py-2.5 text-[11px] font-bold tracking-wider">{h}</th>)}</tr></thead>
+                  <thead className="bg-slate-50 text-slate-500 uppercase"><tr>{['#','Image','SKU','Attributes','Low stock limit','Status','Stock','Update'].map(h=><th key={h} className="px-4 py-2.5 text-[11px] font-bold tracking-wider">{h}</th>)}</tr></thead>
                   <tbody>{p.visible.map((r,i)=>{
                     const value = draft[r.id] ?? r.stock;
                     const n = Number(value);
+                    const limitKey = 'limit:'+r.id;
+                    const limitValue = draft[limitKey] ?? r.threshold;
+                    const threshold = Number(limitValue);
                     const canEdit = checkPermission(admin,r.variantId ? 'edit_variant' : 'edit_product');
                     const disabled = !canEdit || !!saving;
                     const [title,,color,bg] = states[r.status];
@@ -158,14 +161,19 @@ export default function StockAdminPage() {
                       <td className="px-4 py-3">{i+1}</td><td className="px-4 py-3"><Photo src={r.image}/></td>
                       <td className="px-4 py-3"><span className="inline-flex whitespace-nowrap px-2 py-0.5 rounded-md bg-neutral-100 border border-neutral-200 font-mono font-bold text-[#1a175a]">{r.sku || '-'}</span></td>
                       <td className="px-4 py-3 min-w-48 max-w-xs"><VariantBadges variant={r.variant} groupOptionKeys={p.optionKeys}/></td>
-                      <td className="px-4 py-3">&le; {r.threshold}</td><td className="px-4 py-3"><span className={'whitespace-nowrap rounded-full px-2 py-1 '+color+' '+bg}>{title}</span></td>
+                      <td className="px-4 py-3"><input className="w-20 text-center border rounded-lg py-2" inputMode="numeric"
+                        aria-label={'Low stock limit for '+(r.sku || p.name)} disabled={disabled} value={limitValue}
+                        onChange={e=>{
+                          const next = e.target.value;
+                          if (/^\d*$/.test(next)) setDraft(prev=>({...prev,[limitKey]:next}));
+                        }}/></td><td className="px-4 py-3"><span className={'whitespace-nowrap rounded-full px-2 py-1 '+color+' '+bg}>{title}</span></td>
                       <td className="px-4 py-3"><div className="inline-flex items-center rounded-lg border">
                         <button className="p-2 disabled:opacity-30" disabled={disabled || n<=0} onClick={()=>change(r,n-1)} aria-label="Decrease stock"><Minus size={14}/></button>
                         <input className="text-center w-16 py-2" inputMode="numeric" aria-label={'Stock for '+(r.sku || p.name)} disabled={disabled} value={value}
                           onChange={e=>{if(/^\d*$/.test(e.target.value))change(r,e.target.value);}}/>
                         <button className="p-2 disabled:opacity-30" disabled={disabled || n>=2147483647} onClick={()=>change(r,n+1)} aria-label="Increase stock"><Plus size={14}/></button>
                       </div></td>
-                      <td className="px-4 py-3">{canEdit ? <button disabled={disabled || value==='' || n===r.stock || n>2147483647} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 bg-[#1a175a] text-white disabled:bg-slate-100 disabled:text-slate-400" onClick={()=>save(p,r,n)}><Check size={14}/>{saving===r.id?'Saving...':'Save'}</button> : 'View only'}</td>
+                      <td className="px-4 py-3">{canEdit ? <button disabled={disabled || value==='' || limitValue==='' || threshold>2147483647 || (n===r.stock && threshold===r.threshold) || n>2147483647} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 bg-[#1a175a] text-white disabled:bg-slate-100 disabled:text-slate-400" onClick={()=>save(p,r,n,threshold)}><Check size={14}/>{saving===r.id?'Saving...':'Save'}</button> : 'View only'}</td>
                     </tr>;
                   })}</tbody>
                 </table></div>}

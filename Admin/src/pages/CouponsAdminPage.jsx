@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, X, Copy, Edit, Trash2, RefreshCw } from 'lucide-react';
+import { Plus, X, Copy, Edit, Trash2, RefreshCw, Package } from 'lucide-react';
+import { getImageUrl } from '../utils/imageUrl';
 import { toast } from 'react-hot-toast';
 import AdminLayout from '../components/AdminLayout';
 import Switch from '../components/Switch';
@@ -10,6 +11,17 @@ import api from '../services/api';
 import { checkPermission } from '../utils/rbac';
 import { safeBackdropProps } from '../utils/modalBackdrop';
 import { useFormValidation, ERROR_INPUT_CLASS } from '../utils/formValidation';
+
+function ProductThumbnail({ product }) {
+  const [failed, setFailed] = useState('');
+  const image = product?.defaultProductImage || product?.images?.[0] ||
+    product?.variants?.find(v => v.image)?.image;
+  const src = image && getImageUrl(image);
+  const style = 'size-11 shrink-0 rounded-lg border border-slate-200 bg-slate-50';
+  return src && failed !== src
+    ? <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} className={style + ' object-contain'} />
+    : <Package aria-hidden="true" className={style + ' p-2.5 text-slate-400'} />;
+}
 
 const getTodayDateStr = () => {
   const d = new Date();
@@ -52,6 +64,30 @@ const CouponsAdminPage = () => {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ code: '', type: 'PERCENT', value: '', minOrderValue: 0, maxDiscount: '', usageLimit: 1, validFrom: '', validTo: '', isActive: true });
 
+  const [products, setProducts] = useState([]);
+  const [productSearch, setProductSearch] = useState('');
+  const [catalogue, setCatalogue] = useState('loading');
+  const selected = form.eligibleProductIds;
+  const restricted = Array.isArray(selected);
+  useEffect(() => {
+    if (!modalOpen || !restricted) return;
+    const controller = new AbortController();
+    setCatalogue('loading');
+    setProductSearch('');
+    (async () => {
+      const rows = [];
+      for (let page = 1; ; page++) {
+        const {data} = await api.get('/products', {params:{admin:true,page,limit:100},signal:controller.signal});
+        if (!data.success) throw new Error();
+        rows.push(...data.products);
+        if (page >= (data.totalPages || 1) || !data.products.length) break;
+      }
+      setProducts(rows);
+      setCatalogue('ready');
+    })().catch(() => { if (!controller.signal.aborted) setCatalogue('error'); });
+    return () => controller.abort();
+  }, [modalOpen, restricted]);
+
   const todayStr = getTodayDateStr();
 
   const load = async () => {
@@ -70,6 +106,7 @@ const CouponsAdminPage = () => {
   const openAddModal = () => {
     setForm({ code: '', type: 'PERCENT', value: '', minOrderValue: 0, maxDiscount: '', usageLimit: 1, validFrom: todayStr, validTo: '', isActive: true });
     setEditingId(null);
+    setPreviewOpen(false);
     setModalOpen(true);
   };
 
@@ -78,6 +115,8 @@ const CouponsAdminPage = () => {
       code: coupon.code,
       type: coupon.type,
       value: coupon.value,
+      eligibleProductIds: coupon.eligibleProductIds ?? null,
+      sameProductOnly: Boolean(coupon.sameProductOnly),
       minQuantity: coupon.minQuantity || 1,
       minOrderValue: coupon.minOrderValue || 0,
       maxDiscount: Number(coupon.maxDiscount) > 0 ? coupon.maxDiscount : '',
@@ -87,6 +126,7 @@ const CouponsAdminPage = () => {
       isActive: coupon.isActive ?? true
     });
     setEditingId(coupon.id);
+    setPreviewOpen(false);
     setModalOpen(true);
   };
 
@@ -151,12 +191,20 @@ const CouponsAdminPage = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setPreviewOpen(false);
+    if (restricted && !selected.length && form.isActive) {
+      toast.error('Select at least one product before activating this coupon.');
+      document.getElementById('coupon-products')?.focus();
+      return;
+    }
     const code = String(form.code || '').trim().toUpperCase();
     const value = Number(form.value);
     const minOrderValue = form.minOrderValue === '' || form.minOrderValue === null ? 0 : Number(form.minOrderValue);
     const hasCap = form.type === 'PERCENT' && form.maxDiscount !== '' && form.maxDiscount !== null && Number(form.maxDiscount) > 0;
 
+    const units = Number(form.minQuantity ?? 1);
     const isValid = validateFields([
+      { key: 'minQuantity', id: 'coup-qty', invalid: !Number.isInteger(units) || units < 1 || units > 100000, message: 'Enter 1 to 100,000 whole items.' },
       { key: 'code', id: 'coup-code', invalid: !code, message: 'Enter a coupon code.' },
       { key: 'value', id: 'coup-val', invalid: !Number.isFinite(value) || value <= 0, message: 'Coupon value must be greater than 0.' },
       { key: 'value', id: 'coup-val', invalid: form.type === 'PERCENT' && value > 100, message: 'A percentage coupon cannot be more than 100%.' },
@@ -202,6 +250,40 @@ const CouponsAdminPage = () => {
       setSaving(false);
     }
   };
+
+  const fieldStyle = 'mt-1 block w-full min-w-0 rounded-lg border bg-white px-3 h-10 text-sm font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-700';
+  const field = (key, id, label, props = {}) => (
+    <label className="block min-w-0 text-xs font-semibold text-slate-700" htmlFor={id}>
+      {label}
+      <input id={id} type="number" value={form[key] ?? (key === 'minQuantity' ? 1 : '')}
+        className={fieldStyle + ' ' + (fieldErrors[key] ? ERROR_INPUT_CLASS : 'border-slate-300')}
+        onChange={e => {
+          const value = key === 'code' ? e.target.value.toUpperCase() : e.target.value;
+          setForm(prev => ({...prev, [key]:value}));
+          clearFieldError(key);
+        }} {...props} />
+      {fieldErrors[key] && <span role="alert" className="block mt-1 text-red-600">{fieldErrors[key]}</span>}
+    </label>
+  );
+  const percent = form.type === 'PERCENT';
+  const money = value => '₹' + Number(value).toLocaleString('en-IN');
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const original = editingId ? coupons.find(c => c.id === editingId) : null;
+  const start = form.validFrom || toDateInput(original?.validFrom) || todayStr;
+  const end = form.validTo || toDateInput(original?.validUntil || original?.validTo)
+    || new Date(Date.parse(start) + 30 * 86400000).toISOString().slice(0,10);
+  const formatDay = day => new Date(day+'T00:00:00').toLocaleDateString('en-GB', {
+    day:'numeric', month:'short', year:'numeric'
+  });
+  const status = !form.isActive ? 'Disabled' : end < start ? 'Check dates' : end < todayStr ? 'Expired'
+    : start > todayStr ? 'Scheduled' : 'Active';
+  const units = Number(form.minQuantity ?? 1);
+  const uses = Number(form.usageLimit);
+  const terms = [
+    ['Minimum order', Number(form.minOrderValue) > 0 ? money(form.minOrderValue) : 'No minimum'],
+    [form.sameProductOnly ? 'Per product' : 'Minimum items', units === 1 ? '1 item' : units > 1 && Number.isInteger(units) ? units+' items' : 'Check quantity'],
+    ['Per customer', uses === 1 ? 'Once' : uses > 1 ? uses+' uses' : 'Unlimited'],
+  ];
 
   return (
     <AdminLayout title="Coupons">
@@ -250,7 +332,10 @@ const CouponsAdminPage = () => {
                     </td>
                     <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full ${coupon.type === 'PERCENT' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'}`}>{coupon.type}</span></td>
                     <td className="px-4 py-3 font-semibold">{coupon.type === 'PERCENT' ? `${coupon.value}%` : `₹${coupon.value}`}</td>
-                    <td className="px-4 py-3 text-brand-grey">₹{coupon.minOrderValue || 0} &middot; {coupon.minQuantity || 1}+ items</td>
+                    <td className="px-4 py-3 text-brand-grey">₹{coupon.minOrderValue || 0} &middot; {coupon.minQuantity || 1}+ {coupon.sameProductOnly ? "per product" : "items"}
+                      {Array.isArray(coupon.eligibleProductIds) && <div className="text-xs text-indigo-800">
+                        {coupon.eligibleProductIds.length ? coupon.eligibleProductIds.length+' selected' : 'Select products to activate'}
+                      </div>}</td>
                     <td className="px-4 py-3 font-medium text-brand-text">
                       {coupon.usageLimit ? (
                         <span className="bg-blue-50 text-[#1a175a] border border-blue-200/60 px-2 py-0.5 rounded text-xs font-semibold">
@@ -309,68 +394,84 @@ const CouponsAdminPage = () => {
 
       <AnimatePresence>
         {modalOpen && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" {...safeBackdropProps(() => setModalOpen(false))}>
-            <motion.div initial={{opacity:0,scale:0.96}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:0.96}} className="bg-white rounded-xl w-full max-w-3xl overflow-hidden shadow-2xl">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-brand-light">
-                <h2 className="font-playfair text-lg font-semibold">{editingId ? 'Edit Coupon' : 'Add Coupon'}</h2>
-                <button onClick={()=>setModalOpen(false)} className="p-1.5 hover:text-[#1a175a]"><X size={18}/></button>
+          <div className="fixed inset-0 bg-slate-950/50 z-50 flex items-center justify-center p-2 sm:p-4" {...safeBackdropProps(() => !saving && setModalOpen(false))}>
+            <motion.div initial={{opacity:0,scale:0.98}} animate={{opacity:1,scale:1}} exit={{opacity:0}}
+              role="dialog" aria-modal="true" aria-labelledby="coupon-heading"
+              onKeyDown={e => { if (e.key === 'Escape' && !saving) setModalOpen(false); }}
+              className="bg-white rounded-2xl w-full max-w-2xl lg:max-w-5xl overflow-hidden shadow-2xl flex flex-col max-h-[94dvh]">
+              <div className="flex shrink-0 items-center justify-between px-5 py-3 border-b border-brand-light">
+                <h2 id="coupon-heading" className="text-lg font-semibold">{editingId ? 'Edit Coupon' : 'Add Coupon'}</h2>
+                <button type="button" aria-controls="offer-preview" aria-expanded={previewOpen}
+                  onClick={()=>setPreviewOpen(open=>!open)}
+                  className="lg:hidden ml-auto mr-2 rounded-lg bg-indigo-50 text-indigo-950 text-sm font-semibold px-3 py-2">
+                  {previewOpen ? 'Back to form' : 'Preview'}
+                </button>
+                <button aria-label="Close"  disabled={saving} onClick={()=>setModalOpen(false)} className="p-2 rounded-lg hover:bg-slate-100"><X size={18}/></button>
               </div>
-              <div className="flex flex-col md:flex-row">
-                <form onSubmit={handleSave} noValidate className="flex-1 p-6 space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-code">Coupon Code *</label>
-                    <input id="coup-code" type="text" value={form.code} onChange={e=>{setForm(p=>({...p,code:e.target.value.toUpperCase()})); clearFieldError('code');}} required className={`w-full border px-3 py-2 text-sm focus:outline-none focus:border-[#1a175a] uppercase font-mono ${fieldErrors.code ? ERROR_INPUT_CLASS : 'border-brand-light'}`} placeholder="WELCOME20"/>
-                    {fieldErrors.code && <p className="text-xs font-semibold text-red-600 mt-1">{fieldErrors.code}</p>}
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-type">Type</label>
-                      <select id="coup-type" value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value}))} className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-[#1a175a]">
+              <form onSubmit={handleSave} noValidate className="flex flex-col min-h-0">
+                <div className="min-h-0 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] flex flex-col">
+                <div className={`overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 lg:block ${previewOpen ? 'hidden' : ''}`}>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {field('code','coup-code','Coupon code *',{type:'text',placeholder:'WELCOME20',required:true,autoFocus:true})}
+                    <label className="text-xs font-semibold text-slate-700">Discount type
+                      <select id="coup-type" value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value}))} className={fieldStyle + ' border-slate-300'}>
                         <option value="PERCENT">Percentage</option>
-                        <option value="FLAT">Flat Amount</option>
+                        <option value="FLAT">Fixed amount</option>
                       </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-val">Value *</label>
-                      <input id="coup-val" type="number" min="0.01" step="any" max={form.type === 'PERCENT' ? 100 : undefined} value={form.value} onChange={e=>{setForm(p=>({...p,value:e.target.value})); clearFieldError('value');}} required className={`w-full border px-3 py-2 text-sm focus:outline-none focus:border-[#1a175a] ${fieldErrors.value ? ERROR_INPUT_CLASS : 'border-brand-light'}`}/>
-                      {fieldErrors.value && <p className="text-xs font-semibold text-red-600 mt-1">{fieldErrors.value}</p>}
-                    </div>
+                    </label>
+                    {field('value','coup-val',percent ? 'Discount (%) *' : 'Discount (₹) *',{min:0.01,step:'any',max:percent ? 100 : undefined,required:true})}
                   </div>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-min">Min Order (₹)</label>
-                      <input id="coup-min" type="number" min="0" step="any" value={form.minOrderValue} onChange={e=>{setForm(p=>({...p,minOrderValue:e.target.value})); clearFieldError('minOrderValue');}} className={`w-full border px-2.5 py-2 text-xs focus:outline-none focus:border-[#1a175a] ${fieldErrors.minOrderValue ? ERROR_INPUT_CLASS : 'border-brand-light'}`}/>
-                      <label className="block mt-3 text-xs font-semibold">Minimum items
-                        <input type="number" min="1" max="100000" required className="block border rounded p-2 w-full mt-1" value={form.minQuantity ?? 1} onChange={e=>setForm({...form,minQuantity:e.target.value})}/>
-                      </label>
-                      {fieldErrors.minOrderValue && <p className="text-xs font-semibold text-red-600 mt-1">{fieldErrors.minOrderValue}</p>}
+                  <fieldset className="min-w-0">
+                    <legend className="text-sm font-bold mb-2">Order requirements</legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {field('minOrderValue','coup-min','Minimum order (₹)',{min:0,step:'any'})}
+                      {field('minQuantity','coup-qty','Minimum items',{min:1,max:100000,required:true})}
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-brand-grey mb-1.5 text-ellipsis overflow-hidden whitespace-nowrap" htmlFor="coup-max">Max Disc (₹)</label>
-                      <input id="coup-max" type="number" min="0" step="any" value={form.maxDiscount} onChange={e=>setForm(p=>({...p,maxDiscount:e.target.value}))} disabled={form.type === 'FLAT'} className="w-full border border-brand-light px-2.5 py-2 text-xs focus:outline-none focus:border-[#1a175a] disabled:bg-neutral-100 disabled:text-neutral-400" placeholder="N/A"/>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-brand-grey mb-1" htmlFor="coup-limit">
-                        Per Person Limit
-                      </label>
-                      <input
-                        id="coup-limit"
-                        type="number"
-                        min="1"
-                        value={form.usageLimit}
-                        onChange={e=>setForm(p=>({...p,usageLimit:e.target.value}))}
-                        className="w-full border border-brand-light px-2.5 py-2 text-xs focus:outline-none focus:border-[#1a175a]"
-                        step="1"
-                        placeholder="Infinite"
-                      />
-                      <span className="block text-[10px] text-neutral-400 mt-1 font-medium italic">
-                        (Leave blank for infinite)
-                      </span>
-                    </div>
+                    <label className="block mt-3 text-xs font-semibold text-slate-700">Eligible products
+                      <select className={fieldStyle + ' border-slate-300'} value={restricted ? 'selected' : 'all'}
+                        onChange={e => setForm({...form,eligibleProductIds:e.target.value==='selected' ? [] : null,
+                          sameProductOnly:e.target.value==='selected'})}>
+                        <option value="all">All products</option>
+                        <option value="selected">Selected products only</option>
+                      </select>
+                    </label>
+                    {restricted && <div className="mt-2 border rounded-lg overflow-hidden">
+                      <div className="flex gap-2 items-center px-3 border-b">
+                        <input id="coupon-products" aria-label="Search products" className="py-2 text-sm flex-1 min-w-0" placeholder="Search by product or SKU"
+                          value={productSearch} onKeyDown={e=>{if(e.key==='Enter') e.preventDefault();}}
+                          onChange={e=>setProductSearch(e.target.value)}/>
+                        <span className="text-xs font-semibold text-indigo-800">{selected.length} selected</span>
+                      </div>
+                      <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 text-xs">
+                        {catalogue !== 'ready' ? <p className="p-3">{catalogue==='loading' ? 'Loading products...' : 'Unable to load products. Reopen to retry.'}</p> :
+                          products.filter(p=>[p.name,p.sku,...(p.variants||[]).map(v=>v.sku)].join(' ').toLowerCase().includes(productSearch.trim().toLowerCase())).map(p=>(
+                            <label key={p.id} className="flex items-center gap-3 px-3 py-2.5 hover:bg-indigo-50 cursor-pointer">
+                              <input type="checkbox" checked={selected.includes(p.id)}
+                                onChange={e=>setForm({...form,eligibleProductIds:e.target.checked ? [...selected,p.id] : selected.filter(id=>id!==p.id)})}/>
+                              <ProductThumbnail product={p}/>
+                              <span className="min-w-0 break-words font-medium">{p.name}
+                                {p.sku && <span className="block mt-1 text-slate-500 font-mono">{p.sku}</span>}
+                              </span>
+                            </label>
+                          ))}
+                        {catalogue==='ready' && <p className="hidden only:block p-3">No matching products.</p>}
+                      </div>
+                    </div>}
+                    {!restricted && <label className="flex items-center gap-2 mt-3 text-xs font-semibold">
+                      <input type="checkbox" checked={!!form.sameProductOnly} onChange={e=>setForm({...form,sameProductOnly:e.target.checked})}/>
+                      Count items separately for each product
+                    </label>}
+                    <p className="mt-1 text-xs text-slate-600">{form.sameProductOnly
+                      ? 'Only qualifying products get the discount. Sizes and colours can be mixed.'
+                      : 'Both minimums apply. Three of the same product count as three items.'}</p>
+                  </fieldset>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {percent && field('maxDiscount','coup-max','Maximum discount (₹)',{min:0,step:'any',placeholder:'No cap'})}
+                    {field('usageLimit','coup-limit','Uses per customer',{min:1,placeholder:'Unlimited'})}
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-from">Valid From</label>
+                      <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-from">Start date</label>
                       <input
                         id="coup-from"
                         type="date"
@@ -384,25 +485,26 @@ const CouponsAdminPage = () => {
                             validTo: p.validTo && p.validTo < newFrom ? '' : p.validTo
                           }));
                         }}
-                        className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-[#1a175a]"
+                        className={fieldStyle + " border-slate-300"}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-to">Valid To</label>
+                      <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-to">End date</label>
                       <input
                         id="coup-to"
                         type="date"
                         min={form.validFrom ? (form.validFrom > todayStr ? form.validFrom : todayStr) : todayStr}
                         value={form.validTo}
                         onChange={e => setForm(p => ({ ...p, validTo: e.target.value }))}
-                        className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-[#1a175a]"
+                        className={fieldStyle + " border-slate-300"}
                       />
                     </div>
                   </div>
+                  {!editingId && !form.validTo && <p className="text-xs text-slate-600">Leave the end date blank for a 30-day offer.</p>}
                   <div className="flex items-center justify-between p-3 bg-brand-light/30 rounded-lg border border-brand-light">
                     <div>
-                      <span className="block text-xs font-semibold text-brand-text">Active Status</span>
-                      <span className="block text-[11px] text-brand-grey">Enable or disable coupon for checkout</span>
+                      <span className="block text-xs font-semibold text-brand-text">Available at checkout</span>
+
                     </div>
                     <div className="flex items-center gap-2">
                       <Switch
@@ -415,9 +517,64 @@ const CouponsAdminPage = () => {
                       </span>
                     </div>
                   </div>
-                  <div className="flex gap-3 pt-2 border-t border-brand-light">
-                    <button type="button" onClick={()=>setModalOpen(false)} disabled={saving} className="btn-outline flex-1" id="coup-cancel">Cancel</button>
-                    <button type="submit" disabled={saving} className="btn-primary flex-1 flex items-center justify-center gap-2" id="coup-save">
+                </div>
+                <aside id="offer-preview" aria-label="Live coupon preview"
+                  className={`min-h-0 overflow-y-auto overscroll-contain bg-slate-50 p-4 sm:p-6 lg:border-l border-slate-200 lg:block ${previewOpen ? '' : 'hidden'}`}>
+                  <div className="max-w-sm mx-auto">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="font-semibold text-sm text-slate-800">Offer preview</h3>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>{status}</span>
+                    </div>
+                    <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+                      <div className="bg-[#1a175a] text-white text-center p-5">
+                        <p className="text-xs text-indigo-100 mb-2">Use code</p>
+                        <strong className="inline-block break-all font-mono text-lg tracking-wide rounded-lg border border-dashed border-indigo-300 px-4 py-1.5">
+                          {(form.code || '').trim() || 'YOUR CODE'}
+                        </strong>
+                        <p className="mt-4 text-3xl font-bold break-words">
+                          {Number(form.value)>0 && (!percent || Number(form.value)<=100)
+                            ? (percent ? Number(form.value)+'%' : money(form.value))+' off' : 'Set discount'}
+                        </p>
+                        {percent && Number(form.maxDiscount)>0 &&
+                          <p className="mt-1 text-sm text-indigo-100">Save up to {money(form.maxDiscount)}</p>}
+                      </div>
+                      <dl className="px-5 py-4 space-y-3 text-sm">
+                        {restricted && <div>
+                          <dt className="font-semibold">Eligible products ({selected.length})</dt>
+                          <dd className="mt-1 max-h-28 overflow-y-auto text-xs text-slate-600">
+                            {selected.length===0 ? 'Choose products to activate' : selected.map(id=>{
+                              const product = products.find(p=>p.id===id);
+                              const name = product?.name || 'Product #'+id;
+                              return (
+                                <div className="flex items-center py-1 gap-2" key={id}>
+                                  <ProductThumbnail product={product}/>
+                                  <span className="flex-1 min-w-0 break-words">{name}</span>
+                                  <button type="button" className="p-1.5" aria-label={'Remove '+name} onClick={()=>setForm({...form,eligibleProductIds:selected.filter(x=>x!==id)})}><X size={15}/></button>
+                                </div>
+                              );
+                            })}
+                          </dd>
+                        </div>}
+                        {terms.map(([label,value])=>(
+                          <div key={label} className="flex justify-between gap-2">
+                            <dt className="text-slate-600">{label}</dt>
+                            <dd className="text-right font-semibold text-slate-900 break-all">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <div className="relative border-t border-dashed border-slate-300 mx-5 py-4 text-center">
+                        <span className="absolute -left-7 -top-2 rounded-full size-4 bg-slate-50"/>
+                        <span className="absolute -right-7 -top-2 rounded-full size-4 bg-slate-50"/>
+                        <p className="text-xs text-slate-500 mb-1">Valid from</p>
+                        <p className="text-sm font-semibold">{formatDay(start)} to {formatDay(end)}</p>
+                      </div>
+                    </div>
+                  </div>
+                </aside>
+                </div>
+                  <div className="shrink-0 flex gap-3 px-4 py-3 border-t border-brand-light">
+                    <button type="button" onClick={()=>setModalOpen(false)} disabled={saving} className="btn-outline flex-1 sm:flex-none sm:ml-auto" id="coup-cancel">Cancel</button>
+                    <button type="submit" disabled={saving} className="btn-primary flex-1 sm:flex-none flex items-center justify-center gap-2" id="coup-save">
                       {saving ? (
                         <>
                           <RefreshCw size={14} className="animate-spin" />
@@ -428,34 +585,7 @@ const CouponsAdminPage = () => {
                       )}
                     </button>
                   </div>
-                </form>
-
-                <div className="w-full md:w-[320px] bg-brand-light/35 p-6 border-t md:border-t-0 md:border-l border-brand-light flex flex-col justify-center items-center min-h-[260px] md:min-h-auto select-none">
-                  <div className="w-full max-w-[280px] bg-white border border-brand-light shadow-md rounded-xl flex relative overflow-hidden transition-all duration-300 hover:shadow-lg">
-                    <div className="w-3.5 bg-[#E55B32] flex-shrink-0" />
-                    <div className="flex-1 p-5 flex flex-col">
-                      <span className="text-[10px] font-bold text-[#E55B32] tracking-widest uppercase block mb-1">
-                        Offer Preview
-                      </span>
-                      <h4 className="font-playfair text-2xl font-bold text-[#0F2942] tracking-wide mb-2 uppercase select-all font-bold">
-                        {form.code || 'WELCOME10'}
-                      </h4>
-                      <p className="text-2xl font-bold text-[#E55B32]">
-                        {form.value ? (form.type === 'PERCENT' ? `${Number(form.value).toFixed(2)}% OFF` : `₹${Number(form.value).toFixed(2)} OFF`) : '10.00% OFF'}
-                      </p>
-                      {form.type === 'PERCENT' && (
-                        <p className="text-xs text-green-600 font-medium mt-1">
-                          {form.maxDiscount ? `Up to ₹${Number(form.maxDiscount).toFixed(2)}` : 'No Max Discount'}
-                        </p>
-                      )}
-                      <div className="border-t border-dashed border-neutral-200 my-4" />
-                      <p className="text-xs text-neutral-500">
-                        Min Order: ₹{form.minOrderValue ? Number(form.minOrderValue).toFixed(2) : '0.00'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </form>
             </motion.div>
           </div>
         )}

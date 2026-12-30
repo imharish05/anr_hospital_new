@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import CartLine, { money } from '../components/CartLine';
+import ProductOffers from '../components/ProductOffers';
 import { validateCouponApi } from '../services/api';
 import Layout from '../components/Layout';
 import { useCart } from '../context/CartContext';
@@ -34,14 +35,14 @@ const CartPage = () => {
   const discount = Number(validOffer?.discountAmount || 0);
   const shippingCharge = validOffer?.freeShipping ? 0 : getShippingCharge(subtotal);
   const total = money(subtotal + shippingCharge - discount);
-  async function applyCode(event) {
-    event.preventDefault();
-    if (applying || !code.trim()) return;
+  async function applyCode(selectedCode) {
+    if (applying || !selectedCode.trim()) return;
+    setCode(selectedCode);
     setApplying(true);
     setCouponError('');
     setOffer(null);
     try {
-      const result = await validateCouponApi(code,subtotal,totalItems);
+      const result = await validateCouponApi(selectedCode,subtotal,totalItems,cartItems);
       if (!result.valid) throw new Error(result.message || 'Invalid coupon');
       setOffer({...result,key:offerKey});
     } catch (err) {setCouponError(err.message);}
@@ -114,6 +115,7 @@ const CartPage = () => {
               </header>
               <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
                 <div className="min-w-0 border-t border-slate-200">
+                  {!validOffer && <ProductOffers cartItems={cartItems} subtotal={subtotal} customerId={currentUser?.id} applying={applying} onApply={applyCode}/>}
                   {cartItems.map((item,index)=><CartLine key={[item.id,item.variantId,index].join('-')} item={item} onEdit={()=>setEditIndex(index)}/>)}
                   {cartItems.length > 1 && <button type="button" onClick={()=>{if(window.confirm('Remove all items from your cart?')) clearCart();}}
                     className="inline-flex items-center gap-2 p-2 text-sm text-slate-500 hover:text-rose-700"><Trash2 size={15}/> Clear cart</button>}
@@ -130,15 +132,15 @@ const CartPage = () => {
                     <button type="button" className="underline text-xs" onClick={()=>{setOffer(null);setCode('');}}>Remove</button>
                   </div> : <details className="group">
                     <summary className="flex cursor-pointer items-center gap-2 py-2 text-sm font-semibold text-[#1a175a]"><TicketPercent size={17}/> Apply coupon<ChevronRight size={17} className="ml-auto group-open:rotate-90"/></summary>
-                    <form className="mt-2" onSubmit={applyCode}>
+                    <form className="mt-2" onSubmit={event=>{event.preventDefault();applyCode(code);}}>
                     <label htmlFor="cart-coupon" className="sr-only">Coupon code</label>
                     <div className="flex gap-2">
                       <input id="cart-coupon" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base focus:ring-2 focus:ring-indigo-200"
                         disabled={applying} placeholder="Enter code" value={code} onChange={e=>{setCode(e.target.value.toUpperCase());setCouponError('');}}/>
                       <button type="submit" className="bg-indigo-50 text-[#1a175a] font-semibold rounded-lg border border-indigo-200 px-4 text-sm disabled:opacity-50" disabled={applying || !code.trim()}>{applying ? 'Checking...' : 'Apply'}</button>
                     </div>
-                    {couponError && <p role="alert" className="text-xs text-rose-700 mt-2">{couponError}</p>}
                   </form></details>}
+                  {couponError && <p role="alert" className="text-xs text-rose-700 mt-2">{couponError}</p>}
                   <div className="flex items-center justify-between font-bold text-[#1a175a]" aria-live="polite">
                     <span>Estimated total</span><span className="text-xl">{total}</span>
                   </div>

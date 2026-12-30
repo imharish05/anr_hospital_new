@@ -16,9 +16,9 @@ function setup(t) {
     assert.equal(options.transaction,tx);
     logs.push(entry);
   });
-  async function save(stock,previous,variantId='2'){
+  async function save(stock,previous,variantId='2',extra={}){
     const res={status(code){this.code=code;return this;},json(data){this.data=data;}};
-    await adjustStock({params:{id:'1',variantId},body:{stock,previous},admin:{id:7}},res);
+    await adjustStock({params:{id:'1',variantId},body:{stock,previous,...extra},admin:{id:7}},res);
     return res.code;
   }
   return {product,variants,logs,save};
@@ -45,4 +45,17 @@ test('reject invalid, unrelated or aggregated edits and allow simple products',a
   assert.equal(await save(18,15,null),200);
   assert.equal(product.stock,18);
   assert.equal(logs[0].variantId,null);
+});
+
+test('limit edits reject conflicts and never log a stock movement', async t => {
+  const {product,variants,logs,save}=setup(t);
+  assert.equal(await save(10,10,'2',{threshold:12,previousThreshold:10}),200);
+  assert.equal(variants[0].lowStockThreshold,12);
+  assert.equal(await save(8,10,'2',{threshold:5,previousThreshold:10}),409);
+  assert.equal(variants[0].stock,10);
+  assert.equal(await save(10,10,'2',{threshold:-1,previousThreshold:12}),400);
+  variants.length=0;
+  assert.equal(await save(15,15,null,{threshold:4,previousThreshold:10}),200);
+  assert.equal(product.lowStockThreshold,4);
+  assert.equal(logs.length,0);
 });

@@ -9,6 +9,7 @@ const { couponLimiter } = require('../middleware/rateLimiter');
 const PUBLIC_COUPON_FIELDS = [
   'id', 'code', 'type', 'value', 'minOrderValue', 'maxDiscount',
   'validFrom', 'validUntil', 'description',
+  'eligibleProductIds', 'sameProductOnly', 'minQuantity',
 ];
 
 /**

@@ -12,8 +12,13 @@ export function salesRows(order, category) {
       : total ? money(order.discount * runningGross / total) : 0;
     const discount = money(cumulative - allocated);
     allocated = cumulative;
+    const variant = item.variant || item.product?.variants?.find(v => item.variantId && String(v.id) === String(item.variantId));
+    const attributes = {...variant?.attributes, ...item.selectedVariant};
+    const option = pattern => Object.entries(attributes).find(([key]) => pattern.test(key))?.[1] || '-';
     return {
       Order: order.id, Date: order.date, ProductID: item.productId || '', Product: item.productName,
+      SKU: variant?.sku || item.product?.sku || '-',
+      Size: option(/size/i), Colour: option(/colou?r/i),
       Category: item.product?.category?.name || '-', Units: Number(item.quantity),
       Currency: order.currency, Gross: gross, Discount: discount, Merchandise: money(gross - discount),
       Payment: order.paymentStatus, Revenue: order.isRevenue ? money(gross - discount) : 0,
@@ -27,11 +32,11 @@ export function detailedSales(rows, inventory, category, period) {
   const lines = [];
   const sold = new Set();
   for (const row of rows) {
-    lines.push(...row.lines);
+    for (const {ProductID, ...visible} of row.lines) lines.push(visible);
     if (!row.isRevenue) continue;
     for (const line of row.lines) {
       const key = (line.ProductID || line.Product) + ':' + row.currency;
-      const entry = products.get(key) || { ProductID: line.ProductID, Product: line.Product, Currency: row.currency, Units: 0, Revenue: 0 };
+      const entry = products.get(key) || { Product: line.Product, Currency: row.currency, Units: 0, Revenue: 0 };
       entry.Units += line.Units;
       entry.Revenue = money(entry.Revenue + line.Revenue);
       products.set(key,entry);
@@ -50,11 +55,11 @@ export function detailedSales(rows, inventory, category, period) {
   for (const item of inventory) {
     const id = item.id.split(':')[0];
     if (sold.has(id) || (category !== 'All Categories' && item.category !== category)) continue;
-    products.set(id,{ProductID:id, Product:item.name, Currency:'-', Units:0, Revenue:0});
+    products.set(id,{Product:item.name, Currency:'-', Units:0, Revenue:0});
   }
   return {
     'Product sales': [...products.values()].sort((a,b)=>b.Units-a.Units),
     'Order items': lines,
-    'Period revenue': [...periods.values()].sort((a,b)=>String(b[period]).localeCompare(a[period])),
+    'Sales Over Time': [...periods.values()].sort((a,b)=>String(b[period]).localeCompare(a[period])),
   };
 }

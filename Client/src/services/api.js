@@ -864,13 +864,14 @@ export const fetchAvailableCoupons = async () => {
   return Array.isArray(res?.coupons) ? res.coupons : [];
 };
 
-export const validateCouponApi = async (code, orderTotal, quantity = 1) => {
+export const validateCouponApi = async (code, orderTotal, quantity = 1, items = []) => {
   const total = Number(orderTotal) || 0;
   return apiRequest('/coupons/validate', {
     method: 'POST',
     body: JSON.stringify({
       code: String(code || '').trim().toUpperCase(),
       quantity, subtotal: total,
+      items: items.map(item => ({productId:item.productId || item.id, quantity:item.quantity, price:item.price})),
       orderTotal: total,
     }),
   });

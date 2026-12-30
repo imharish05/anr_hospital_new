@@ -44,20 +44,16 @@ const CartDrawer = () => {
     setIsCartOpen(false);
   }, [location.pathname, location.search, setIsCartOpen]);
 
-  // Lock background scroll when drawer is open and handle ESC key
+  // The page scroll lock is handled in CSS so sticky content keeps its position.
   useEffect(() => {
     if (isCartOpen) {
-      document.body.style.overflow = 'hidden';
       const handleKeyDown = (e) => {
         if (e.key === 'Escape' && !document.querySelector('[data-embroidery-studio], [data-cart-editor]')) setIsCartOpen(false);
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => {
-        document.body.style.overflow = '';
         window.removeEventListener('keydown', handleKeyDown);
       };
-    } else {
-      document.body.style.overflow = '';
     }
   }, [isCartOpen, setIsCartOpen]);
 
@@ -81,6 +77,7 @@ const CartDrawer = () => {
         isCartOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
       }`}
       aria-hidden={!isCartOpen}
+      data-cart-drawer
     >
       {/* Backdrop with smooth fade */}
       <div

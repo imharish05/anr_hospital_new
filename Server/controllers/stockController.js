@@ -180,8 +180,10 @@ const getLowStockAlerts = async (req, res) => {
 };
 
 const adjustStock = async (req, res) => {
-  const { stock, previous } = req.body || {};
-  if (![stock, previous].every(n=>Number.isInteger(n) && n >= 0 && n <= 2147483647)) {
+  const { stock, previous, threshold, previousThreshold } = req.body || {};
+  const editingLimit = threshold !== undefined || previousThreshold !== undefined;
+  const values = editingLimit ? [stock, previous, threshold, previousThreshold] : [stock, previous];
+  if (!values.every(n=>Number.isInteger(n) && n >= 0 && n <= 2147483647)) {
     return res.status(400).json({message:'Enter a non-negative whole number.'});
   }
   try {
@@ -195,8 +197,15 @@ const adjustStock = async (req, res) => {
       if (!row || Number(row.stock) !== previous) {
         return {status:409,message:'Stock changed since you opened this page. Refresh and check the new quantity.'};
       }
+      const currentLimit = row.lowStockThreshold ?? product.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD;
+      if (editingLimit && currentLimit !== previousThreshold) {
+        return {status:409,message:'Low stock limit changed. Refresh and check the new limit.'};
+      }
+      const changes = {};
+      if (editingLimit && threshold !== currentLimit) changes.lowStockThreshold = threshold;
+      if (stock !== previous) changes.stock = stock;
+      if (Object.keys(changes).length) await row.update(changes,{transaction});
       if (stock !== previous) {
-        await row.update({stock},{transaction});
         if (variantId) {
           const total = variants.reduce((sum,v)=>sum+Number(v.stock),0);
           await product.update({stock:total},{transaction});

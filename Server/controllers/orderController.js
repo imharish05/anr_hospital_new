@@ -1,4 +1,4 @@
-const { couponReason, couponDiscount, couponUsageWhere } = require('../services/couponRules');
+const { couponBase, couponReason, couponDiscount, couponUsageWhere } = require('../services/couponRules');
 'use strict';
 const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category } = require('../models');
 const { Op } = require('sequelize');
@@ -594,6 +594,7 @@ const placeOrder = async (req, res) => {
     // 6. Calculate amounts
     let subtotal = itemsToLock.reduce((sum, item) => sum + (item.price * item.quantity), 0);
     let discountAmount = 0;
+    let base = { amount: subtotal, productIds: null };
     let couponId = null;
     let couponFreeShipping = false;
 
@@ -612,9 +613,10 @@ const placeOrder = async (req, res) => {
           if (priorUsageCount >= Number(coupon.usageLimit)) limitExceeded = true;
         }
 
-        if (!limitExceeded) {
+        base = couponBase(coupon, subtotal, itemsToLock);
+        if (!limitExceeded && base.productIds?.length !== 0) {
           couponId = coupon.id;
-          discountAmount = couponDiscount(coupon, subtotal);
+          discountAmount = couponDiscount(coupon, base.amount);
           couponFreeShipping = coupon.type === 'FREE_SHIPPING';
           // COD orders are final at placement. Online orders are counted when the
           // payment is confirmed (paymentController), not for every unpaid attempt.
@@ -679,7 +681,8 @@ const placeOrder = async (req, res) => {
     let weightedTaxSum = 0;
     for (const item of itemsToLock) {
       const itemLineTotal = item.price * item.quantity;
-      const itemDiscount = subtotal > 0 ? (totalDiscount * itemLineTotal) / subtotal : 0;
+      const eligible = !base.productIds || base.productIds.includes(Number(item.productId));
+      const itemDiscount = eligible && base.amount > 0 ? (totalDiscount * itemLineTotal) / base.amount : 0;
       const itemTaxable = Math.max(0, itemLineTotal - itemDiscount);
 
       const variantRec = item.variantId ? lockedStock[`v_${item.variantId}`] : null;

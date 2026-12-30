@@ -2,7 +2,7 @@
 const { Coupon, Order } = require('../models');
 const { Op } = require('sequelize');
 
-const { couponDiscount, couponDate, startOfTodayIST, couponUsageWhere } = require('../services/couponRules');
+const { couponBase, couponDiscount, couponDate, startOfTodayIST, couponUsageWhere } = require('../services/couponRules');
 
 const normalizeCode = (code = '') => String(code).trim().toUpperCase();
 
@@ -48,6 +48,7 @@ const sanitizeCoupon = (input, current = null) => {
     values.value = value;
   }
 
+  if (has('sameProductOnly')) values.sameProductOnly = input.sameProductOnly === true;
   if (has('minQuantity')) {
     values.minQuantity = Number(input.minQuantity);
     if (!Number.isInteger(values.minQuantity) || values.minQuantity < 1 || values.minQuantity > 100000) return {error:'Enter a valid minimum quantity.'};
@@ -108,6 +109,17 @@ const sanitizeCoupon = (input, current = null) => {
     return { error: 'Valid Until date cannot be earlier than Valid From date' };
   }
 
+  const selected = has('eligibleProductIds') ? input.eligibleProductIds : current?.eligibleProductIds;
+  if (selected != null) {
+    if (!Array.isArray(selected) || selected.some(id => !Number.isSafeInteger(id) || id < 1)) {
+      return {error:'Choose products from the catalogue.'};
+    }
+    if (!selected.length && (values.isActive ?? current?.isActive ?? true)) {
+      return {error:'Edit the coupon and select products before activating it.'};
+    }
+    values.sameProductOnly = true;
+  }
+  if (has('eligibleProductIds')) values.eligibleProductIds = selected == null ? null : [...new Set(selected)];
   return { values };
 };
 
@@ -285,8 +297,12 @@ const validate = async (req, res) => {
     }
 
     // Same calculation the order itself uses, so the preview always matches the charge
-    const discountAmount = couponDiscount(coupon, subtotal);
-    res.json({ success: true, valid: true, coupon, discountAmount, freeShipping: coupon.type === 'FREE_SHIPPING' });
+    const base = couponBase(coupon, subtotal, req.body.items);
+    if (base.productIds?.length === 0) {
+      return res.status(400).json({success:false, valid:false, message:'Add at least '+coupon.minQuantity+' of the same eligible product.'});
+    }
+    const discountAmount = couponDiscount(coupon, base.amount);
+    res.json({ success: true, valid: true, coupon, discountAmount, discountBase: base.amount, discountedProducts: base.productIds, freeShipping: coupon.type === 'FREE_SHIPPING' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

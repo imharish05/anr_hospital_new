@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import Breadcrumbs from '../components/Breadcrumbs';
 import ProductImage from '../components/ProductImage';
 import ProductCard from '../components/ProductCard';
+import ProductOffers from '../components/ProductOffers';
 import { ProductDetailSkeleton } from '../components/SkeletonLoaders';
 import { useCart } from '../context/CartContext';
 import { CustomEmbroideryWidget } from '../components/embroidery/CustomEmbroideryWidget';
@@ -1585,6 +1586,9 @@ const ProductDetailPage = () => {
                   )}
                 </div>
               )}
+
+              <ProductOffers key={product.id} productId={product.id} customerId={currentUser?.id}
+                quantity={quantity} onQuantityChange={setQuantity} stock={activeStock} />
 
               {/* 4. Custom Computerized Tajima Embroidery Studio Widget */}
               {isEmbroideryAvailableForSelection && (

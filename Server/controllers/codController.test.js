@@ -128,3 +128,28 @@ test('quantity coupon checks whole units before applying discount',async t=>{
     if (res.data.valid) assert.equal(res.data.discountAmount,100);
   }
 });
+
+test('same-product offers combine variants and exclude unrelated lines', async t=>{
+  const {Coupon} = require('../models');
+  const {validate} = require('./couponController');
+  const coupon={sameProductOnly:true,type:'PERCENT',isActive:true,validFrom:new Date(0),validUntil:new Date(Date.now()+60000)};
+  t.mock.method(Coupon,'findOne',async()=>coupon);
+  for (const [minQuantity,value,qty,expected] of [[2,25,0,null],[2,25,1,500],[3,30,1,null],[3,30,2,900],[3,30,3,1200]]) {
+    Object.assign(coupon,{minQuantity,value});
+    const items=[{productId:1,quantity:1,price:1000},{productId:2,quantity:1,price:500}];
+    if(qty) items.push({productId:'1',quantity:qty,price:1000});
+    const res={status(){return this;},json(data){this.data=data;}};
+    await validate({body:{code:'TEST',items,quantity:2+qty,subtotal:1500+1000*qty}},res);
+    assert.equal(res.data.valid,expected!==null);
+    assert.equal(res.data.discountAmount ?? null,expected);
+  }
+});
+
+test('restricted coupons never discount unselected products', ()=>{
+  const {couponBase} = require('../services/couponRules');
+  const items = [{productId:1,quantity:2,price:100},{productId:2,quantity:3,price:500}];
+  const coupon = {minQuantity:2, sameProductOnly:true, eligibleProductIds:[1]};
+  assert.deepEqual(couponBase(coupon,1700,items),{amount:200,productIds:[1]});
+  assert.equal(couponBase({...coupon,minQuantity:3},1700,items).amount,0);
+  assert.equal(couponBase({...coupon,eligibleProductIds:[]},1700,items).amount,0);
+});

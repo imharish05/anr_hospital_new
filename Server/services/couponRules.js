@@ -76,4 +76,28 @@ const couponUsageWhere = (customerId, couponId) => {
   return where;
 };
 
-module.exports = { couponReason, couponDiscount, couponDate, startOfTodayIST, couponUsageWhere };
+// Group variants by their parent product. Final checkout supplies server-priced lines.
+function couponBase(coupon, subtotal, items) {
+  const selected = coupon.eligibleProductIds;
+  if (selected != null && !Array.isArray(selected)) return {amount:0, productIds:[]};
+  if (!selected && !coupon.sameProductOnly) return { amount: subtotal, productIds: null };
+  const groups = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = Number(item?.productId);
+    const quantity = Number(item?.quantity);
+    const price = Number(item?.price);
+    if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isFinite(price) || price < 0) continue;
+    if (selected && !selected.includes(id)) continue;
+    const group = groups.get(id) || { quantity: 0, amount: 0 };
+    group.quantity += quantity;
+    group.amount += price * quantity;
+    groups.set(id, group);
+  }
+  const eligible = [...groups].filter(([, group]) => group.quantity >= coupon.minQuantity);
+  return {
+    productIds: eligible.map(([id]) => id),
+    amount: Math.min(subtotal, eligible.reduce((sum, [, group]) => sum + group.amount, 0)),
+  };
+}
+
+module.exports = { couponBase, couponReason, couponDiscount, couponDate, startOfTodayIST, couponUsageWhere };

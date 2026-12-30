@@ -50,7 +50,7 @@ const NEW_ORDER_STATUSES = ['PENDING', 'PENDING_PAYMENT', 'PAID', 'PAYMENT_RECEI
 const ReportsAdminPage = () => {
   // State for Controls (Only Sales, Orders, Customers)
   const [period, setPeriod] = useState('Month');
-  const [breakdown, setBreakdown] = useState('Product sales');
+  const [breakdown, setBreakdown] = useState('Transactions');
   const [rank, setRank] = useState('Highest first');
   const [reportType, setReportType] = useState('sales');
   const canViewBulk = useSelector(state => checkPermission(state.auth.admin, 'view_orders'));
@@ -377,15 +377,20 @@ const ReportsAdminPage = () => {
   // Pagination logic
   useEffect(() => {
     setCurrentPage(1);
-  }, [reportType, stockFilter, dateRange, customStartDate, customEndDate, category, selectedOrderStatus, selectedPaymentStatus, paymentType, nameSort, searchQuery, rowsPerPage]);
+  }, [reportType, stockFilter, dateRange, customStartDate, customEndDate, category, selectedOrderStatus, selectedPaymentStatus, paymentType, nameSort, searchQuery, rowsPerPage, breakdown, rank, period]);
 
   const detail = useMemo(()=>reportType === 'sales' && ordersReady ? detailedSales(filteredData, searchQuery.trim() ? [] : inventory, category, period) : {}, [reportType,filteredData,inventory,category,period,searchQuery,ordersReady]);
   const details = detail[breakdown] || [];
   const shown = breakdown !== 'Product sales' ? details : rank === 'Lowest first' ? [...details].reverse() : rank === 'Unsold' ? details.filter(row=>!row.Units) : details;
-  const totalItems = filteredData.length;
+  const isDetail = reportType === 'sales' && breakdown !== 'Transactions';
+  const tableRows = isDetail ? shown : filteredData;
+  const totalItems = tableRows.length;
   const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
+  useEffect(() => {
+    setCurrentPage(page => Math.min(page, totalPages));
+  }, [totalPages]);
   const startIndex = (currentPage - 1) * rowsPerPage;
-  const paginatedData = filteredData.slice(startIndex, startIndex + rowsPerPage);
+  const paginatedData = tableRows.slice(startIndex, startIndex + rowsPerPage);
 
   // Compute REAL Dynamic KPI Metric Cards strictly from backend state & active filters
   const summaryMetrics = useMemo(() => {
@@ -592,7 +597,7 @@ const ReportsAdminPage = () => {
       <div className="space-y-6">
         
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div>
             <h1 className="font-playfair text-2xl sm:text-[32px] font-bold text-brand-text tracking-tight">Reports & Analytics</h1>
           </div>
@@ -745,28 +750,6 @@ const ReportsAdminPage = () => {
             {bulkReport && <p className="text-xs text-neutral-600">Requests submitted through the Bulk Order form. Quantities are estimates. Delivery status does not confirm payment.</p>}
           </div>
         </section>
-        {reportType === 'sales' && <section className="bg-white border rounded-xl p-4 space-y-3 text-sm">
-          <div className="flex gap-3 flex-wrap items-center">
-            <strong>Sales breakdown</strong>
-            <select aria-label="Report detail" value={breakdown} onChange={e=>setBreakdown(e.target.value)} className="border rounded-lg p-2">
-              {Object.keys(detail).map(v=><option key={v}>{v}</option>)}
-            </select>
-            {breakdown === 'Product sales' && <select aria-label="Sales rank" className="border rounded-lg p-2" value={rank} onChange={e=>setRank(e.target.value)}>
-              {['Highest first','Lowest first','Unsold'].map(v=><option key={v}>{v}</option>)}
-            </select>}
-            {breakdown === 'Period revenue' && <select aria-label="Period" className="border rounded-lg p-2" value={period} onChange={e=>setPeriod(e.target.value)}>
-              {['Day','Week','Month','Year'].map(v=><option key={v}>{v}</option>)}
-            </select>}
-          </div>
-          <p className="text-xs text-neutral-600">Product revenue excludes shipping and added tax. Category filters use merchandise totals. Weeks start Monday. Clear search to include unsold products.</p>
-          {stockState === 'error' && <p>Catalogue unavailable. Refresh to include unsold products.</p>}
-          <div className="overflow-auto max-h-72">
-            {shown.length ? <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="sticky top-0 bg-slate-100"><tr>{Object.keys(shown[0]).map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead>
-              <tbody>{shown.map((row,i)=><tr key={i} className="border-b">{Object.entries(row).map(([k,v])=><td className="p-2" key={k}>{v}</td>)}</tr>)}</tbody>
-            </table> : 'No matching records'}
-          </div>
-        </section>}
         {/* Dynamic Metric Cards */}
         <div
           className={`grid grid-cols-1 gap-4 ${
@@ -804,8 +787,39 @@ const ReportsAdminPage = () => {
         {/* Dynamic Main Data Table Container */}
         <div className="bg-white rounded-2xl border border-brand-light shadow-sm overflow-hidden">
           
-          {/* Table Header */}
-          <div className="px-5 py-4 border-b border-brand-light flex items-center justify-between">
+          {reportType === 'sales' ? (
+            <div className="px-4 sm:px-5 py-4 border-b border-brand-light space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div role="group" aria-label="Sales view" className="grid grid-cols-2 sm:flex w-full sm:w-auto rounded-xl bg-slate-100 p-1 gap-1">
+                  {['Transactions', 'Product sales', 'Order items', 'Sales Over Time'].map(view => (
+                    <button key={view} type="button" aria-pressed={breakdown === view}
+                      onClick={() => setBreakdown(view)}
+                      className={`rounded-lg px-2 sm:px-4 py-2 text-sm font-semibold focus-visible:outline-indigo-600 ${
+                        breakdown === view ? 'bg-[#1a175a] text-white' : 'text-slate-600 hover:bg-white'
+                      }`}>
+                      {view}
+                    </button>
+                  ))}
+                </div>
+            {breakdown === 'Product sales' && <select aria-label="Sales rank" className="border border-neutral-300 rounded-lg px-3 py-2 text-sm bg-white" value={rank} onChange={e=>setRank(e.target.value)}>
+              {['Highest first','Lowest first','Unsold'].map(v=><option key={v}>{v}</option>)}
+            </select>}
+            {breakdown === 'Sales Over Time' && <select aria-label="Period" className="border border-neutral-300 rounded-lg px-3 py-2 text-sm bg-white" value={period} onChange={e=>setPeriod(e.target.value)}>
+              {['Day','Week','Month','Year'].map(v=><option key={v}>{v}</option>)}
+            </select>}
+              </div>
+              {isDetail && (
+                <p className="text-sm text-slate-600">
+                  {breakdown !== 'Sales Over Time' && 'Product revenue excludes shipping and added tax. '}
+                  {category !== 'All Categories' && 'Revenue reflects merchandise totals for this category. '}
+                  {breakdown === 'Sales Over Time' && ('Paid orders grouped by order date. ' + (period === 'Week' ? 'Weeks start on Monday.' : ''))}
+                  {breakdown === 'Product sales' && searchQuery.trim() && 'Clear search to include unsold products.'}
+                  {breakdown === 'Product sales' && stockState === 'error' && 'Catalogue unavailable. Refresh to include unsold products.'}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="px-5 py-4 border-b border-brand-light flex items-center justify-between">
             <h3 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900 capitalize">
               {reportType === 'stock' ? 'Current Stock' : bulkReport ? 'Bulk Orders' : reportType}
             </h3>
@@ -813,8 +827,41 @@ const ReportsAdminPage = () => {
               Showing {filteredData.length} records
             </span>
           </div>
+          )}
 
-          {/* Scrollable Table View */}
+          {isDetail ? (
+            <div className="overflow-x-auto" key={breakdown}>
+              {paginatedData.length ? (
+                <table aria-label={breakdown} className="w-full text-sm whitespace-nowrap text-left">
+                  <thead className="bg-slate-50 text-slate-600 text-xs">
+                    <tr>{Object.entries(paginatedData[0]).map(([key, value]) => (
+                      <th scope="col" key={key} className={`px-4 py-3 ${typeof value === 'number' ? 'text-right' : ''}`}>
+                        {key}
+                      </th>
+                    ))}</tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedData.map((row, index) => (
+                      <tr key={index} className="hover:bg-slate-50">
+                        {Object.entries(row).map(([key, value]) => {
+                          const numeric = typeof value === 'number';
+                          return (
+                            <td key={key} className={`px-4 py-3 ${numeric ? 'text-right tabular-nums' : ''} ${key === 'Revenue' ? 'font-semibold text-emerald-800' : ''}`}>
+                              {numeric ? value.toLocaleString('en-IN') : value}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="p-8 text-center text-sm text-slate-600">
+                  {loading ? 'Loading sales?' : !ordersReady ? 'Unable to load orders. Refresh reports.' : 'No matching records.'}
+                </p>
+              )}
+            </div>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse" aria-label="Reports Data Table">
               
@@ -858,7 +905,7 @@ const ReportsAdminPage = () => {
                       <th className="px-5 py-3 text-xs font-semibold text-black">Email</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Phone</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Total Orders</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-black">Total Spent (LTV)</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-black">Total Spent</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black text-right">Status</th>
                     </>
                   )}
@@ -979,13 +1026,15 @@ const ReportsAdminPage = () => {
             </table>
           </div>
 
+          )}
+
           {/* Footer Bar: Showing Count & Pagination */}
-          <div className="px-5 py-3.5 border-t border-brand-light bg-[#F9FAFB] flex items-center justify-between text-xs text-brand-grey">
+          <div className="px-5 py-3.5 border-t border-brand-light bg-[#F9FAFB] flex flex-wrap gap-3 items-center justify-between text-xs text-brand-grey">
             <div>
               Showing {totalItems === 0 ? 0 : startIndex + 1}–{Math.min(startIndex + rowsPerPage, totalItems)} of {totalItems} items
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto shrink-0 max-w-full [&>button]:shrink-0">
               <button
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                 disabled={currentPage === 1}

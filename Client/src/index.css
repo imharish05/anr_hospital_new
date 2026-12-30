@@ -333,15 +333,15 @@
 }
 
 /* Lock background page scrolling whenever any popup / modal / drawer is open */
-html.modal-scroll-locked,
-html.modal-scroll-locked body {
+/* Lock the viewport only. A scrolling body would re-anchor sticky galleries. */
+html:has([data-cart-drawer][aria-hidden="false"]),
+html.modal-scroll-locked {
   overflow: hidden !important;
   overscroll-behavior: none !important;
 }
 
 /* The cart editor can open over either the document or the scrolling drawer. */
 html:has(dialog[data-cart-editor][open]),
-body:has(dialog[data-cart-editor][open]),
 [data-cart-list]:has(dialog[data-cart-editor][open]) {
   overflow: hidden;
   overscroll-behavior: none;

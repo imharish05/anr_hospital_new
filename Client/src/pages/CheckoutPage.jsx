@@ -141,6 +141,8 @@ const CheckoutPage = () => {
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState('');
   const [availableCoupons, setAvailableCoupons] = useState([]);
+  const visibleCoupons = availableCoupons.filter(c => !c.eligibleProductIds ||
+    cartItems.some(item => c.eligibleProductIds.includes(Number(item.productId || item.id))));
 
   // Policy checkbox
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -267,7 +269,7 @@ const CheckoutPage = () => {
   // Calculate discounts (supports both admin schema type/value and calculated server discountAmount)
   const discountAmount = appliedCoupon ? (
     appliedCoupon.calculatedDiscount !== undefined
-      ? Math.min(subtotal, Math.round(Number(appliedCoupon.calculatedDiscount) || 0))
+      ? Math.min(subtotal, Number(appliedCoupon.calculatedDiscount) || 0)
       : (appliedCoupon.type || appliedCoupon.discountType) === 'PERCENT'
         ? Math.min(
             Math.round((subtotal * Number(appliedCoupon.value ?? appliedCoupon.discountValue ?? 0)) / 100),
@@ -435,8 +437,10 @@ const CheckoutPage = () => {
 
     for (const item of cartItems) {
       const qty = Number(item.quantity) || 1;
-      const itemLineTotal = (Number(item.price) || 0) * qty;
-      const itemDiscount = subtotal > 0 ? (discountAmount * itemLineTotal) / subtotal : 0;
+      const itemLineTotal = (Number(item.price) + (usingBuyNow ? Number(item.embroidery?.price || 0) : 0)) * qty;
+      const base = appliedCoupon?.discountBase ?? subtotal;
+      const eligible = !appliedCoupon?.discountedProducts || appliedCoupon.discountedProducts.includes(Number(item.productId || item.id));
+      const itemDiscount = eligible && base > 0 ? (discountAmount * itemLineTotal) / base : 0;
       const itemTaxable = Math.max(0, itemLineTotal - itemDiscount);
 
       const live = liveGstMap[String(item.id)];
@@ -466,7 +470,7 @@ const CheckoutPage = () => {
       hasInclusive,
       exclusiveRates: Array.from(exclusiveRates).sort((a, b) => a - b),
     };
-  }, [cartItems, subtotal, discountAmount, liveGstMap]);
+  }, [cartItems, subtotal, discountAmount, liveGstMap, appliedCoupon, usingBuyNow]);
 
   const finalPayable = Math.max(0, subtotal - discountAmount) + shippingCharge + gstSummary.exclusiveGstAmount;
   const codMin = Number(paymentSettings.codMinimumOrder ?? 0);
@@ -487,11 +491,15 @@ const CheckoutPage = () => {
     setCouponCode(trimmed);
 
     try {
-      const res = await validateCouponApi(trimmed, subtotal, cartItems.reduce((n, i) => n + Number(i.quantity), 0));
+      const res = await validateCouponApi(trimmed, subtotal, totalItems, usingBuyNow
+        ? cartItems.map(item => ({...item, price:Number(item.price) + Number(item.embroidery?.price || 0)}))
+        : cartItems);
       if (res?.valid && res?.coupon) {
         setAppliedCoupon({
           ...res.coupon,
           calculatedDiscount: res.discountAmount,
+          discountBase: res.discountBase,
+          discountedProducts: res.discountedProducts,
         });
       } else {
         setAppliedCoupon(null);
@@ -1633,13 +1641,13 @@ const CheckoutPage = () => {
                         </button>
                       </div>
                       {couponError && <p className="text-xs text-rose-600">{couponError}</p>}
-                      {availableCoupons.length > 0 && (
+                      {visibleCoupons.length > 0 && (
                         <div className="space-y-2 pt-0.5">
                           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                             AVAILABLE OFFERS:
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            {availableCoupons.map((c) => (
+                            {visibleCoupons.map((c) => (
                               <button
                                 key={c.id || c.code}
                                 type="button"
@@ -1647,7 +1655,7 @@ const CheckoutPage = () => {
                                 title={c.description || `Apply ${c.code}`}
                                 className="px-3 py-1.5 rounded-lg border border-dashed border-amber-600/60 bg-amber-50/30 text-xs font-semibold uppercase tracking-wide text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer"
                               >
-                                + {c.code}{c.minQuantity > 1 && ' ('+c.minQuantity+'+ items)'}
+                                + {c.code}{c.minQuantity > 1 && ' ('+c.minQuantity+(c.sameProductOnly ? '+ of same product)' : '+ items)')}
                               </button>
                             ))}
                           </div>

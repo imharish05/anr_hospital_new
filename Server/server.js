@@ -85,6 +85,12 @@ const start = async () => {
     if (!(await schema.describeTable(Coupon.getTableName())).minQuantity) {
       await schema.addColumn(Coupon.getTableName(), 'minQuantity', { type: require('sequelize').DataTypes.INTEGER, allowNull: false, defaultValue: 1 });
     }
+    if (!(await schema.describeTable(Coupon.getTableName())).sameProductOnly) {
+      await schema.addColumn(Coupon.getTableName(), 'sameProductOnly', Coupon.rawAttributes.sameProductOnly);
+    }
+    if (!(await schema.describeTable(Coupon.getTableName())).eligibleProductIds) {
+      await schema.addColumn(Coupon.getTableName(), 'eligibleProductIds', Coupon.rawAttributes.eligibleProductIds);
+    }
     await require('./services/enquiryScope').ensureEnquiryStatuses(sequelize);
     await require('./services/catalogSku').migrateCatalog();
     console.log('✅ Models synced');

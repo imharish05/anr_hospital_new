@@ -7,6 +7,15 @@ const Coupon = sequelize.define('Coupon', {
   code: { type: DataTypes.STRING(30), allowNull: false, unique: true },
   type: { type: DataTypes.ENUM('PERCENT', 'FLAT', 'FREE_SHIPPING'), allowNull: false },
   value: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+  eligibleProductIds: {
+    type: DataTypes.JSON, allowNull: true,
+    get() {
+      // MariaDB returns JSON columns as text through the MySQL driver.
+      const ids = this.getDataValue('eligibleProductIds');
+      return typeof ids === 'string' ? JSON.parse(ids) : ids;
+    },
+  },
+  sameProductOnly: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   minQuantity: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
   minOrderValue: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0 },
   maxDiscount: { type: DataTypes.DECIMAL(10, 2) },
