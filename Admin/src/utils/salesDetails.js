@@ -16,12 +16,12 @@ export function salesRows(order, category) {
     const attributes = {...variant?.attributes, ...item.selectedVariant};
     const option = pattern => Object.entries(attributes).find(([key]) => pattern.test(key))?.[1] || '-';
     return {
-      Order: order.id, Date: order.date, ProductID: item.productId || '', Product: item.productName,
+      'Order ID': order.id, Date: order.date, ProductID: item.productId || '', Product: item.productName,
       SKU: variant?.sku || item.product?.sku || '-',
       Size: option(/size/i), Colour: option(/colou?r/i),
-      Category: item.product?.category?.name || '-', Units: Number(item.quantity),
-      Currency: order.currency, Gross: gross, Discount: discount, Merchandise: money(gross - discount),
-      Payment: order.paymentStatus, Revenue: order.isRevenue ? money(gross - discount) : 0,
+      Category: item.product?.category?.name || '-', Subcategory: item.product?.subcategory?.name || '-', Units: Number(item.quantity),
+      Currency: order.currency, Gross: gross, Discount: discount, 'Net Sales': money(gross - discount),
+      'Payment Status': order.paymentStatus, Revenue: order.isRevenue ? money(gross - discount) : 0,
     };
   }).filter(line=>category === 'All Categories' || line.Category === category);
 }
@@ -60,6 +60,6 @@ export function detailedSales(rows, inventory, category, period) {
   return {
     'Product sales': [...products.values()].sort((a,b)=>b.Units-a.Units),
     'Order items': lines,
-    'Sales Over Time': [...periods.values()].sort((a,b)=>String(b[period]).localeCompare(a[period])),
+    'Sales Overview': [...periods.values()].sort((a,b)=>String(b[period]).localeCompare(a[period])),
   };
 }

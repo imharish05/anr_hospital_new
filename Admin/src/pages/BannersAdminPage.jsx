@@ -45,7 +45,7 @@ const checkImageDimensions = (fileOrUrl) => {
 const BANNER_SPECS = {
   HERO: {
     label: 'HERO',
-    recommended: '1920 Ã— 1080 px',
+    recommended: '1920 × 1080 px',
     width: 1920,
     height: 1080,
     aspectRatio: 16 / 9,
@@ -53,7 +53,7 @@ const BANNER_SPECS = {
   },
   COUNTDOWN: {
     label: 'COUNTDOWN',
-    recommended: '800 Ã— 800 px',
+    recommended: '800 × 800 px',
     width: 800,
     height: 800,
     aspectRatio: 1.0,
@@ -61,7 +61,7 @@ const BANNER_SPECS = {
   },
   EXCLUSIVE_DEAL: {
     label: 'EXCLUSIVE DEAL',
-    recommended: '1920 Ã— 1080 px',
+    recommended: '1920 × 1080 px',
     width: 1920,
     height: 1080,
     aspectRatio: 16 / 9,
@@ -69,7 +69,7 @@ const BANNER_SPECS = {
   },
   PROMO: {
     label: 'PROMO',
-    recommended: '1200 Ã— 800 px',
+    recommended: '1200 × 800 px',
     width: 1200,
     height: 800,
     aspectRatio: 3 / 2,
@@ -77,7 +77,7 @@ const BANNER_SPECS = {
   },
   ABOUT: {
     label: 'ABOUT',
-    recommended: '1200 Ã— 1400 px',
+    recommended: '1200 × 1400 px',
     width: 1200,
     height: 1400,
     aspectRatio: 6 / 7,
@@ -89,7 +89,7 @@ const validateBannerImageDimensions = (dims, bannerType, file = null) => {
   if (file && file.size > 5 * 1024 * 1024) {
     return {
       isValid: false,
-      message: `File size exceeds 5MB limit (${(file.size / (1024 * 1024)).toFixed(1)}MB). Maximum allowed file size is 5MB.`
+      message: `File size exceeds 5 MB limit (${(file.size / (1024 * 1024)).toFixed(1)}MB). Maximum allowed file size is 5 MB.`
     };
   }
 
@@ -101,7 +101,7 @@ const validateBannerImageDimensions = (dims, bannerType, file = null) => {
   const actualRatio = width / height;
   const targetRatio = spec.aspectRatio;
 
-  // Allow aspect ratio tolerance of Â±0.08 (e.g. 1.70 to 1.85 for 16:9)
+  // Allow aspect ratio tolerance of ±0.08 (e.g. 1.70 to 1.85 for 16:9)
   const ratioDiff = Math.abs(actualRatio - targetRatio);
   const allowedTolerance = bannerType === 'COUNTDOWN' ? 0.35 : 0.08;
   const isRatioValid = ratioDiff <= allowedTolerance;
@@ -116,12 +116,12 @@ const validateBannerImageDimensions = (dims, bannerType, file = null) => {
     if (!isRatioValid) {
       reason = `Aspect ratio mismatch (Current: ${actualRatio.toFixed(2)}, Recommended: ${targetRatio.toFixed(2)})`;
     } else {
-      reason = `Image resolution too low (${width}Ã—${height} px, minimum required: ${minWidth}Ã—${minHeight} px)`;
+      reason = `Image resolution too low (${width}×${height} px, minimum required: ${minWidth}×${minHeight} px)`;
     }
 
     return {
       isValid: false,
-      message: `Image dimensions (${width} Ã— ${height} px) do not match recommended dimensions for ${spec.label}. Recommended size is ${spec.recommended} (${spec.aspectLabel}, max 5MB). ${reason}`
+      message: `Image dimensions (${width} × ${height} px) do not match recommended dimensions for ${spec.label}. Recommended size is ${spec.recommended} (${spec.aspectLabel}, max 5 MB). ${reason}`
     };
   }
 
@@ -157,7 +157,7 @@ const renderFieldCounter = (value, config) => {
 
   return (
     <span className={`text-[11px] font-mono tracking-tight ${textColor}`}>
-      {config.maxWords ? `${wordCount}/${config.maxWords} words Â· ` : ''}{charCount}/{config.maxChars} chars
+      {config.maxWords ? `${wordCount}/${config.maxWords} words · ` : ''}{charCount}/{config.maxChars} chars
     </span>
   );
 };
@@ -198,7 +198,7 @@ const BannersAdminPage = () => {
         if (!val.isValid) {
           setUploadError(val.message);
         } else {
-          setUploadError(prev => (prev && (prev.includes('Recommended') || prev.includes('dimensions') || prev.includes('File size') || prev.includes('5MB')) ? null : prev));
+          setUploadError(prev => (prev && (prev.includes('Recommended') || prev.includes('dimensions') || prev.includes('File size') || prev.includes('5 MB')) ? null : prev));
         }
       } else {
         setDimValidation({ isValid: true, message: null });
@@ -252,7 +252,7 @@ const BannersAdminPage = () => {
     const file = eOrFile instanceof File ? eOrFile : eOrFile.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      const errMsg = `File size exceeds 5MB limit. Your image is ${(file.size / (1024 * 1024)).toFixed(1)}MB.`;
+      const errMsg = `File size exceeds 5 MB limit. Your image is ${(file.size / (1024 * 1024)).toFixed(1)}MB.`;
       setDimValidation({
         isValid: false,
         message: errMsg
@@ -275,7 +275,7 @@ const BannersAdminPage = () => {
       if (!val.isValid) {
         setUploadError(val.message);
       } else {
-        setUploadError(prev => (prev && (prev.includes('dimensions') || prev.includes('Recommended') || prev.includes('File size') || prev.includes('5MB')) ? null : prev));
+        setUploadError(prev => (prev && (prev.includes('dimensions') || prev.includes('Recommended') || prev.includes('File size') || prev.includes('5 MB')) ? null : prev));
       }
     }
   };
@@ -288,7 +288,7 @@ const BannersAdminPage = () => {
 
     // Image dimension & size validation check
     if (imageFile && imageFile.size > 5 * 1024 * 1024) {
-      const errMsg = `File size exceeds 5MB limit. Your image is ${(imageFile.size / (1024 * 1024)).toFixed(1)}MB.`;
+      const errMsg = `File size exceeds 5 MB limit. Your image is ${(imageFile.size / (1024 * 1024)).toFixed(1)}MB.`;
       setDimValidation({ isValid: false, message: errMsg });
       setUploadError(errMsg);
       setSaving(false); setUploadProgress(null); return;
@@ -711,9 +711,9 @@ const BannersAdminPage = () => {
                       <div className="py-4">
                         <Upload size={28} className="mx-auto text-brand-grey mb-2" />
                         <p className="text-sm text-brand-grey font-medium">Drag & drop image here, or click to upload</p>
-                        <p className="text-xs text-brand-grey mt-1">JPEG, PNG, WebP â€” max 5MB</p>
+                        <p className="text-xs text-brand-grey mt-1">JPEG, PNG, WebP — max 5 MB</p>
                         <p className="text-xs text-red-500 mt-1">
-                          (Recommended size {BANNER_SPECS[form.type]?.width} Ã— {BANNER_SPECS[form.type]?.height} px, max 5MB)
+                          (Recommended size {BANNER_SPECS[form.type]?.width} × {BANNER_SPECS[form.type]?.height} px, max 5 MB)
                         </p>
                       </div>
                     )}
@@ -727,14 +727,14 @@ const BannersAdminPage = () => {
                       <div>
                         <p className="font-semibold text-red-700">Improper Image Size Detected</p>
                         <p className="text-xs text-red-700 font-medium mt-1">
-                          Please upload a proper image matching the recommended dimensions: {BANNER_SPECS[form.type]?.width} Ã— {BANNER_SPECS[form.type]?.height} px (max file size: 5 MB).
+                          Please upload a proper image matching the recommended dimensions: {BANNER_SPECS[form.type]?.width} × {BANNER_SPECS[form.type]?.height} px (max file size: 5 MB).
                         </p>
                       </div>
                     </div>
                   )}
                   {dimValidation.isValid && imageDims && (
                     <div className="mt-2.5 p-2.5 rounded-lg border bg-green-50/60 border-green-200 text-xs text-green-900 flex items-center justify-between font-medium">
-                      <span>Current Image Size: <strong>{imageDims.width} Ã— {imageDims.height} px</strong></span>
+                      <span>Current Image Size: <strong>{imageDims.width} × {imageDims.height} px</strong></span>
                       <span className="flex items-center gap-1 text-green-700 font-bold bg-white px-2 py-0.5 rounded border border-green-200 text-[10px]">
                         <CheckCircle2 size={12} /> Dimensions Valid
                       </span>

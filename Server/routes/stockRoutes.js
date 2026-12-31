@@ -4,7 +4,7 @@ const { getStockStatus, getLowStockAlerts, adjustStock } = require('../controlle
 const { optionalCustomer, verifyAdmin } = require('../middleware/auth');
 const { hasPermission } = require('../middleware/rbac');
 
-// Admin: products and variants at or below their low-stock threshold
+// Admin: products and variants at reorder or danger levels
 router.get('/low-stock', verifyAdmin, hasPermission('view_stock_alerts'), getLowStockAlerts);
 
 router.put('/products/:id', verifyAdmin, hasPermission('edit_product'), adjustStock);

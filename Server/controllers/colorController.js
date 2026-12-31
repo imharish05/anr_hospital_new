@@ -21,29 +21,38 @@ const handleDBError = (err, res, type = 'color') => {
   return res.status(500).json({ success: false, message: err.message || 'Internal Server Error' });
 };
 
+const shopLink = (name = '') => {
+  const query = new URLSearchParams();
+  for (const color of name.split('/')) {
+    if (color.trim()) query.append('color', color.trim());
+  }
+  return query.toString() ? '/products?' + query : '/products';
+};
+
 const formatColor = (item, req) => {
   if (!item) return item;
   const json = typeof item.toJSON === 'function' ? item.toJSON() : { ...item };
   if (json.image) {
     json.image = toAbsoluteUrl(json.image, req);
   }
+  json.link = shopLink(json.name);
   return json;
 };
 
 const DEFAULT_COLORS = [
-  { name: "Royal Blue", hex: "#1E40AF", description: "Top Seller for Surgery & OT", badge: "Most ordered", link: "#scrubs-collection", sortOrder: 0, isActive: true },
-  { name: "Ceil / Sky Blue", hex: "#60A5FA", description: "Standard Clinical Ward Pastel", badge: "Most ordered", link: "#scrubs-collection", sortOrder: 1, isActive: true },
-  { name: "Navy Blue", hex: "#1A175A", description: "ANR Signature Deep Navy", badge: "Most ordered", link: "#scrubs-collection", sortOrder: 2, isActive: true },
-  { name: "Teal Blue", hex: "#0D9488", description: "Dental & Modern Clinic Tone", badge: "", link: "#scrubs-collection", sortOrder: 3, isActive: true },
-  { name: "Hunter Green", hex: "#15803D", description: "Operation Theatre Glare-Free", badge: "Most ordered", link: "#scrubs-collection", sortOrder: 4, isActive: true },
-  { name: "Forest Green", hex: "#14532D", description: "Critical Care Specialist", badge: "", link: "#scrubs-collection", sortOrder: 5, isActive: true },
-  { name: "Lavender", hex: "#A855F7", description: "Pediatrics & Wellness", badge: "", link: "#scrubs-collection", sortOrder: 6, isActive: true },
-  { name: "Wine / Burgundy", hex: "#831843", description: "Consultant & Dermatology", badge: "", link: "#scrubs-collection", sortOrder: 7, isActive: true },
-  { name: "Blush Pink", hex: "#F472B6", description: "Maternity & Nursing", badge: "", link: "#scrubs-collection", sortOrder: 8, isActive: true },
-  { name: "Beige / Khaki", hex: "#D4B996", description: "Admin & Executive Staff", badge: "", link: "#scrubs-collection", sortOrder: 9, isActive: true },
-  { name: "Slate Grey", hex: "#64748B", description: "Lab & Diagnostics", badge: "", link: "#scrubs-collection", sortOrder: 10, isActive: true },
-  { name: "Midnight Black", hex: "#0F172A", description: "Aesthetic Medicine & Surgery", badge: "", link: "#scrubs-collection", sortOrder: 11, isActive: true },
-  { name: "Doctor White", hex: "#FFFFFF", description: "Lab Coats & Consultation Aprons", badge: "Most ordered", link: "#scrubs-collection", sortOrder: 12, isActive: true },
+  { name: "Royal Blue", hex: "#1E40AF", description: "Top Seller for Surgery & OT", badge: "Most ordered", sortOrder: 0, isActive: true },
+  { name: "Ceil / Sky Blue", hex: "#60A5FA", description: "Standard Clinical Ward Pastel", badge: "Most ordered", sortOrder: 1, isActive: true },
+  { name: "Navy Blue", hex: "#1A175A", description: "ANR Signature Deep Navy", badge: "Most ordered", sortOrder: 2, isActive: true },
+  { name: "Teal Blue", hex: "#0D9488", description: "Dental & Modern Clinic Tone", badge: "", sortOrder: 3, isActive: true },
+  { name: "Hunter Green", hex: "#15803D", description: "Operation Theatre Glare-Free", badge: "Most ordered", sortOrder: 4, isActive: true },
+  { name: "Forest Green", hex: "#14532D", description: "Critical Care Specialist", badge: "", sortOrder: 5, isActive: true },
+  { name: "Lavender", hex: "#A855F7", description: "Pediatrics & Wellness", badge: "", sortOrder: 6, isActive: true },
+  { name: "Wine / Burgundy", hex: "#831843", description: "Consultant & Dermatology", badge: "", sortOrder: 7, isActive: true },
+  { name: "Blush Pink", hex: "#F472B6", description: "Maternity & Nursing", badge: "", sortOrder: 8, isActive: true },
+  { name: "Beige / Khaki", hex: "#D4B996", description: "Admin & Executive Staff", badge: "", sortOrder: 9, isActive: true },
+  { name: "Slate Grey", hex: "#64748B", description: "Lab & Diagnostics", badge: "", sortOrder: 10, isActive: true },
+  { name: "Midnight Black", hex: "#0F172A", description: "Aesthetic Medicine & Surgery", badge: "", sortOrder: 11, isActive: true },
+  { name: "Doctor White", hex: "#FFFFFF", description: "Lab Coats & Consultation Aprons", badge: "Most ordered", sortOrder: 12, isActive: true },
 ];
 
 /**
@@ -53,7 +62,7 @@ const autoSeedIfEmpty = async () => {
   try {
     const count = await ColorCollection.count();
     if (count === 0) {
-      await ColorCollection.bulkCreate(DEFAULT_COLORS);
+      await ColorCollection.bulkCreate(DEFAULT_COLORS.map(c => ({ ...c, link: shopLink(c.name) })));
       console.log('[ColorCollection] Successfully auto-seeded 13 hospital department colors.');
     }
   } catch (err) {
@@ -125,7 +134,7 @@ const getById = async (req, res) => {
  */
 const create = async (req, res) => {
   try {
-    const { name, hex, link, badge, description, isActive } = req.body;
+    const { name, hex, badge, description, isActive } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Color name is required.' });
@@ -148,7 +157,7 @@ const create = async (req, res) => {
       name: name.trim(),
       hex: hex.trim(),
       image: imagePath,
-      link: link ? link.trim() : '#scrubs-collection',
+      link: shopLink(name),
       badge: badge ? badge.trim() : null,
       description: description ? description.trim() : null,
       sortOrder,
@@ -175,11 +184,11 @@ const update = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Color not found' });
     }
 
-    const { name, hex, link, badge, description, isActive, removeImage } = req.body;
+    const { name, hex, badge, description, isActive, removeImage } = req.body;
 
     if (name !== undefined) color.name = name.trim();
     if (hex !== undefined) color.hex = hex.trim();
-    if (link !== undefined) color.link = link ? link.trim() : null;
+    color.link = shopLink(color.name);
     if (badge !== undefined) color.badge = badge ? badge.trim() : null;
     if (description !== undefined) color.description = description ? description.trim() : null;
     if (isActive !== undefined) color.isActive = (isActive === 'true' || isActive === true);

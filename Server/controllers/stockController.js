@@ -1,5 +1,5 @@
 'use strict';
-const { sequelize, Product, ProductVariant, Cart, CartItem } = require('../models');
+const { sequelize, SiteSetting, Product, ProductVariant, Cart, CartItem } = require('../models');
 const { Op } = require('sequelize');
 
 const getStockStatus = async (req, res) => {
@@ -116,27 +116,33 @@ const variantLabel = (attributes) => {
 
 /**
  * GET /api/stock-status/low-stock  (admin)
- * Everything at or below its own low-stock threshold, lowest stock first:
+ * Active sellable items below the global reorder level or at their danger limit:
  *  - each variant of an active product
  *  - each active product that has no variants (its own stock is what is sold)
  */
 const getLowStockAlerts = async (req, res) => {
   try {
-    const atOrBelowThreshold = (table) =>
-      sequelize.where(
-        sequelize.col(`${table}.stock`),
-        Op.lte,
-        sequelize.fn('COALESCE', sequelize.col(`${table}.lowStockThreshold`), DEFAULT_LOW_STOCK_THRESHOLD)
-      );
+    const setting = await SiteSetting.findByPk('inventory');
+    const configured = Number(JSON.parse(setting?.value || '{}')?.globalLowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD);
+    const reorderLevel = Number.isInteger(configured) && configured >= 0 ? configured : DEFAULT_LOW_STOCK_THRESHOLD;
+    const needsAlert = (table) => ({
+      [Op.or]: [
+        { stock: { [Op.lt]: reorderLevel } },
+        sequelize.where(sequelize.col(`${table}.stock`), Op.lte,
+          sequelize.fn('COALESCE', sequelize.col(`${table}.lowStockThreshold`),
+            ...(table === 'ProductVariant' ? [sequelize.col('product.lowStockThreshold')] : []),
+            DEFAULT_LOW_STOCK_THRESHOLD))
+      ]
+    });
 
     const [variants, products] = await Promise.all([
       ProductVariant.findAll({
-        where: atOrBelowThreshold('ProductVariant'),
+        where: needsAlert('ProductVariant'),
         attributes: ['id', 'productId', 'sku', 'stock', 'lowStockThreshold', 'attributes'],
-        include: [{ model: Product, as: 'product', attributes: ['id', 'name'], where: { isActive: true }, required: true }],
+        include: [{ model: Product, as: 'product', attributes: ['id', 'name', 'lowStockThreshold'], where: { isActive: true }, required: true }],
       }),
       Product.findAll({
-        where: { [Op.and]: [{ isActive: true }, atOrBelowThreshold('Product')] },
+        where: { [Op.and]: [{ isActive: true }, needsAlert('Product')] },
         attributes: ['id', 'name', 'sku', 'stock', 'lowStockThreshold'],
         include: [{ model: ProductVariant, as: 'variants', attributes: ['id'], required: false }],
       }),
@@ -151,7 +157,7 @@ const getLowStockAlerts = async (req, res) => {
         sku: v.sku || '',
         variant: variantLabel(v.attributes),
         stock: Number(v.stock) || 0,
-        threshold: v.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
+        threshold: v.lowStockThreshold ?? v.product?.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
       })),
       ...products
         .filter((p) => !p.variants || p.variants.length === 0)
@@ -165,14 +171,18 @@ const getLowStockAlerts = async (req, res) => {
           stock: Number(p.stock) || 0,
           threshold: p.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
         })),
-    ].sort((a, b) => a.stock - b.stock || String(a.name).localeCompare(String(b.name)));
+    ].map(item => ({
+      ...item, reorderLevel, reorder: item.stock < reorderLevel, danger: item.stock <= item.threshold
+    })).sort((a, b) => Number(b.danger) - Number(a.danger) || a.stock - b.stock || String(a.name).localeCompare(String(b.name)));
 
     const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 100));
     res.json({
       success: true,
       total: alerts.length,
+      reorderCount: alerts.filter(a => a.reorder).length,
+      dangerCount: alerts.filter(a => a.danger).length,
       outOfStock: alerts.filter((a) => a.stock <= 0).length,
-      alerts: alerts.slice(0, limit),
+      alerts: req.query.all === 'true' ? alerts : alerts.slice(0, limit),
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

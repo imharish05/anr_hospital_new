@@ -339,7 +339,7 @@ const add = async (req, res) => {
       price: toNullableNumber(price),
       mrp: toNullableNumber(mrp),
       stock: stock === '' || stock === undefined ? 0 : parseInt(stock, 10),
-      lowStockThreshold: lowStockThreshold ? parseInt(lowStockThreshold, 10) : 10,
+      lowStockThreshold: lowStockThreshold != null && lowStockThreshold !== '' ? parseInt(lowStockThreshold, 10) : 10,
       gstRate: inheritedGstRate,
       attributes: parsedAttributes,
       colorHex: req.body.colorHex || null,

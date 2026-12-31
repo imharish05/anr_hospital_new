@@ -23,7 +23,7 @@ export default function CodPaymentRow({ payment: p, date, onSaved }) {
     style:'currency', currency:p.currency || 'INR', minimumFractionDigits:0
   });
   const details = [
-    ['Order status', p.orderStatus.replaceAll('_',' ')],
+    ['Reference ID', collect?.reference || '?'],
     ['Courier', join(collect?.partner || p.courierName, p.awb && 'AWB ' + p.awb)],
     ['Delivery agent', collect?.agent],
     ['Collection', join(collect?.method, when(receipt?.collectedAt)) ||
@@ -50,6 +50,9 @@ export default function CodPaymentRow({ payment: p, date, onSaved }) {
         </div>
       </td>
       <td className="text-xs text-slate-600 xl:px-4"><span className="xl:hidden">Ordered </span>{date}</td>
+      <td className="text-right text-xs text-slate-600 xl:px-4 xl:text-left">
+        <span className="block xl:hidden">Order Status</span>{p.orderStatus.replaceAll('_',' ')}
+      </td>
       <td className="text-right xl:px-4 xl:text-left">
         <span className={'inline-block rounded-full px-2.5 py-1 text-xs font-semibold ' + tone}>{stage}</span>
       </td>
@@ -64,7 +67,7 @@ export default function CodPaymentRow({ payment: p, date, onSaved }) {
         </div>
       </td>
     </tr>
-    {expanded && <tr className="block bg-slate-50 xl:table-row"><td colSpan={5} className="block border-b p-5 xl:table-cell">
+    {expanded && <tr className="block bg-slate-50 xl:table-row"><td colSpan={6} className="block border-b p-5 xl:table-cell">
       <dl className="grid gap-4 text-xs sm:grid-cols-2 xl:grid-cols-4">
         {details.map(([label,value])=><div key={label} className="min-w-0">
           <dt className="text-slate-500">{label}</dt>

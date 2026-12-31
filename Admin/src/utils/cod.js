@@ -5,7 +5,8 @@
     if (p.status === 'PAID') return 'Paid';
     if (p.status === 'UNPAID') return 'Ready to collect';
   }
-  return p.orderStatus.replaceAll('_',' ');
+  if (['CANCELLED','EXPIRED'].includes(p.orderStatus)) return 'Not applicable';
+  return p.status === 'UNPAID' ? 'Awaiting delivery' : p.status;
 }
 
 export function codActions(p) {
@@ -26,12 +27,12 @@ export function codExportRow(p) {
   const {collect, refund, delivery} = p.events || {};
   const receipt = p.receipt;
   return {
-    'Order number':p.orderNo, Customer:p.customerName, 'Order date':p.date, 'Order status':p.orderStatus,
-    'Payment status':p.status, 'COD stage':codStage(p), Currency:p.currency, 'Order amount':p.amount,
+    'Order ID':p.orderNo, Customer:p.customerName, 'Order date':p.date, 'Order status':p.orderStatus,
+    'Payment status':p.status, 'COD Collection Status':codStage(p), Currency:p.currency, 'Order amount':p.amount,
     AWB:p.awb, Courier:collect?.partner || p.courierName, Agent:collect?.agent, Method:collect?.method,
     'Collected amount':receipt?.collectedAt ? Number(receipt.amount) : undefined,
     'Collection confirmed by':receipt?.collectedBy, 'Collected at':receipt?.collectedAt,
-    'Collection notes':collect?.notes,
+    'Reference ID':collect?.reference, 'Collection notes':collect?.notes,
     'Refund reference':refund?.reference,'Refund confirmed by':refund?.actor,'Refund recorded at':refund?.recordedAt,
     'Delivery action':delivery?.action,'Delivery notes':delivery?.reason,'Delivery confirmed by':delivery?.actor
   };

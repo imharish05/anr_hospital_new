@@ -130,7 +130,7 @@ const ReportsAdminPage = () => {
           const details = parseBulkEnquiry(item);
           rows.push({
             id: item.id, date: localDateKey(item.createdAt), facility: details.organization || item.name,
-            name: item.name, phone: item.phone, email: item.email, category: details.category || item.subject,
+            name: item.name, phone: item.phone, email: item.email, category: details.category || item.subject, subcategory: details.subcategory, product: details.product, uniforms: details.uniforms.join('\n'),
             quantity: details.estimatedUnits, status: item.status, stage: stages[item.status] || item.status
           });
         }
@@ -225,6 +225,7 @@ const ReportsAdminPage = () => {
         id: o.id,
         orderNumber: o.orderNumber || o.id,
         customerName: o.customer?.name || 'Guest / Customer',
+        email: o.customer?.email || o.billingAddress?.email || o.shippingAddress?.email || '',
         date: o.createdAt ? localDateKey(o.createdAt) : '—',
         totalAmount: parseFloat(o.totalAmount || 0),
         currency: o.currency || 'INR',
@@ -321,7 +322,7 @@ const ReportsAdminPage = () => {
         if (category === 'All Categories') return [{...row,lines}];
         if (!lines.length) return [];
         const sum = key=>Math.round(lines.reduce((n,l)=>n+l[key],0)*100)/100;
-        return [{...row,lines,itemsCount:lines.length,units:sum('Units'),gross:sum('Gross'),discount:sum('Discount'),net:sum('Merchandise')}];
+        return [{...row,lines,itemsCount:lines.length,units:sum('Units'),gross:sum('Gross'),discount:sum('Discount'),net:sum('Net Sales')}];
       });
     }
 
@@ -475,7 +476,7 @@ const ReportsAdminPage = () => {
       if (bulkReport) {
         exportRows = filteredData.map(row => ({
           'Request ID': row.id, Date: row.date, Facility: row.facility, Contact: row.name,
-          Phone: row.phone, Email: row.email, Category: row.category, 'Estimated quantity': row.quantity, Status: row.stage
+          Phone: row.phone, Email: row.email, Category: row.category, Subcategory: row.subcategory, Product: row.product, 'Sizes and embroidery': row.uniforms, 'Estimated quantity': row.quantity, Status: row.stage
         }));
       }
 
@@ -508,6 +509,7 @@ const ReportsAdminPage = () => {
           'S.No': i + 1,
           'Order Number': r.orderNumber,
           'Customer Name': r.customerName,
+          'Email': r.email,
           'Order Date': r.date,
           'Total Amount': Math.round(Number(r.totalAmount || 0) * 100) / 100,
           'Currency': r.currency,
@@ -525,7 +527,7 @@ const ReportsAdminPage = () => {
           'Email': r.email,
           'Phone': r.phone,
           'Total Orders Placed': r.ordersCount,
-          'Total Spent (INR)': Math.round(Number(r.totalSpent || 0) * 100) / 100,
+          'Total Amount Received (INR)': Math.round(Number(r.totalSpent || 0) * 100) / 100,
           'Joined Date': r.joinedDate,
           'Account Status': r.status
         }));
@@ -690,7 +692,7 @@ const ReportsAdminPage = () => {
                 </ReportSelect>
               )}
               {reportType === 'orders' && (
-                <ReportSelect label="Order stage" value={selectedOrderStatus} onChange={setSelectedOrderStatus}>
+                <ReportSelect label="Order Status" value={selectedOrderStatus} onChange={setSelectedOrderStatus}>
                   <option value="ALL">All stages</option>
                   <option value="PENDING">New orders</option>
                   {['CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED','REFUNDED'].map(stage =>
@@ -791,7 +793,7 @@ const ReportsAdminPage = () => {
             <div className="px-4 sm:px-5 py-4 border-b border-brand-light space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div role="group" aria-label="Sales view" className="grid grid-cols-2 sm:flex w-full sm:w-auto rounded-xl bg-slate-100 p-1 gap-1">
-                  {['Transactions', 'Product sales', 'Order items', 'Sales Over Time'].map(view => (
+                  {['Transactions', 'Product sales', 'Order items', 'Sales Overview'].map(view => (
                     <button key={view} type="button" aria-pressed={breakdown === view}
                       onClick={() => setBreakdown(view)}
                       className={`rounded-lg px-2 sm:px-4 py-2 text-sm font-semibold focus-visible:outline-indigo-600 ${
@@ -804,15 +806,15 @@ const ReportsAdminPage = () => {
             {breakdown === 'Product sales' && <select aria-label="Sales rank" className="border border-neutral-300 rounded-lg px-3 py-2 text-sm bg-white" value={rank} onChange={e=>setRank(e.target.value)}>
               {['Highest first','Lowest first','Unsold'].map(v=><option key={v}>{v}</option>)}
             </select>}
-            {breakdown === 'Sales Over Time' && <select aria-label="Period" className="border border-neutral-300 rounded-lg px-3 py-2 text-sm bg-white" value={period} onChange={e=>setPeriod(e.target.value)}>
+            {breakdown === 'Sales Overview' && <select aria-label="Period" className="border border-neutral-300 rounded-lg px-3 py-2 text-sm bg-white" value={period} onChange={e=>setPeriod(e.target.value)}>
               {['Day','Week','Month','Year'].map(v=><option key={v}>{v}</option>)}
             </select>}
               </div>
               {isDetail && (
                 <p className="text-sm text-slate-600">
-                  {breakdown !== 'Sales Over Time' && 'Product revenue excludes shipping and added tax. '}
+                  {breakdown !== 'Sales Overview' && 'Product revenue excludes shipping and added tax. '}
                   {category !== 'All Categories' && 'Revenue reflects merchandise totals for this category. '}
-                  {breakdown === 'Sales Over Time' && ('Paid orders grouped by order date. ' + (period === 'Week' ? 'Weeks start on Monday.' : ''))}
+                  {breakdown === 'Sales Overview' && ('Paid orders grouped by order date. ' + (period === 'Week' ? 'Weeks start on Monday.' : ''))}
                   {breakdown === 'Product sales' && searchQuery.trim() && 'Clear search to include unsold products.'}
                   {breakdown === 'Product sales' && stockState === 'error' && 'Catalogue unavailable. Refresh to include unsold products.'}
                 </p>
@@ -876,13 +878,13 @@ const ReportsAdminPage = () => {
                   {reportType === 'sales' && (
                     <>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Order ID / Date</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-black">Customer</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-black">Customer Name</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Units</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-black">Method</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-black">Payment Method</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Gross Amount</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Discount</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Net Sales</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-black text-right">Payment</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-black text-right">Payment Status</th>
                     </>
                   )}
 
@@ -893,9 +895,9 @@ const ReportsAdminPage = () => {
                       <th className="px-5 py-3 text-xs font-semibold text-black">Date</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Total Amount</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Units</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-black">Method</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-black">Payment</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-black text-right">Order stage</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-black">Payment Method</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-black">Payment Status</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-black text-right">Order Status</th>
                     </>
                   )}
 
@@ -905,7 +907,7 @@ const ReportsAdminPage = () => {
                       <th className="px-5 py-3 text-xs font-semibold text-black">Email</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Phone</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black">Total Orders</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-black">Total Spent</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-black">Total Amount Received</th>
                       <th className="px-5 py-3 text-xs font-semibold text-black text-right">Status</th>
                     </>
                   )}
@@ -916,7 +918,7 @@ const ReportsAdminPage = () => {
               <tbody className="divide-y divide-brand-light/60 text-[13px] font-medium text-black">
                 {paginatedData.length === 0 ? (
                   <tr>
-                    <td colSpan={bulkReport ? 7 : reportType === 'customers' ? 6 : reportType === 'stock' ? 7 : 8} className="px-5 py-8 text-center text-black">
+                    <td colSpan={bulkReport ? 7 : reportType === 'customers' ? 6 : reportType === 'stock' ? Object.keys(stockColumns).length : 8} className="px-5 py-8 text-center text-black">
                       {bulkReport && bulkState !== 'ready' ? (bulkState === 'loading' ? 'Loading bulk orders...' : 'Unable to load bulk orders. Please refresh.') :
                         reportType === 'stock' && stockState !== 'ready' ? (stockState === 'loading' ? 'Loading stock...' : 'Stock unavailable. Please refresh.') : 'No matching records.'}
                     </td>
@@ -932,7 +934,7 @@ const ReportsAdminPage = () => {
                         <td className="px-3 py-4 whitespace-nowrap">{row.date}</td>
                         <td className="px-3 py-4"><strong>{row.facility}</strong>{row.name !== row.facility && <div>{row.name}</div>}</td>
                         <td className="px-3 py-4">{row.phone}<div className="text-xs break-all text-neutral-600">{row.email}</div></td>
-                        <td className="px-3 py-4">{row.category}</td>
+                        <td className="px-3 py-4">{[row.category,row.subcategory].filter(Boolean).join(" / ")}<div className="text-xs text-neutral-600">{row.product}</div></td>
                         <td className="px-3 py-4">{row.quantity || '-'}</td>
                         <td className="px-3 py-4 font-semibold">{row.stage}</td>
                       </>}
@@ -976,7 +978,10 @@ const ReportsAdminPage = () => {
                       {reportType === 'orders' && (
                         <>
                           <td className="px-5 py-3.5 font-semibold text-black">{row.orderNumber}</td>
-                          <td className="px-5 py-3.5 font-medium text-black">{row.customerName}</td>
+                          <td className="px-5 py-3.5 font-medium text-black">
+                            {row.customerName}
+                            {row.email && <div className="mt-1 text-xs font-normal text-neutral-600">{row.email}</div>}
+                          </td>
                           <td className="px-5 py-3.5 text-black">{row.date}</td>
                           <td className="px-5 py-3.5 font-bold text-black">
                             {fmtINR(row.totalAmount)}

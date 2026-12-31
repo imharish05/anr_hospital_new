@@ -58,13 +58,25 @@ exports.submitContactEnquiry = async (req, res) => {
       referenceType = prefix === '89504e470d0a1a0a' ? 'png' : prefix.startsWith('ffd8ff') ? 'jpg' : prefix.startsWith('255044462d') ? 'pdf' : null;
       if (!referenceType || referenceFile.length > 2097152) return res.status(400).json({message:'Attach a PNG, JPEG or PDF up to 2 MB.'});
     }
+    let savedMessage = message.trim();
+    if (req.body.catalogSelection && savedMessage.startsWith('[BULK INSTITUTIONAL ENQUIRY]')) {
+      const selection = await require('../services/bulkCatalog').quote(req.body.catalogSelection);
+      if (!selection) return res.status(400).json({ success:false, message:'This product selection has changed. Please select the product again.' });
+      const items = selection.items;
+      if (items) {
+        const total = items.reduce((sum,item) => sum + item.quantity, 0);
+        savedMessage = savedMessage.replace(/^Estimated Units:.*$/m, 'Estimated Units: '+total+' pcs')
+          .replace(/^Embroidery Required:.*$/m, 'Embroidery Required: '+(items.some(i=>i.embroidery) ? 'Yes' : 'No'));
+      }
+      savedMessage = savedMessage.replace(/^Apparel Category:.*$/m, () => selection.message);
+    }
     const enquiry = await ContactEnquiry.create({
       referenceFile, referenceType,
       name: cleanName,
       email: cleanEmail,
       phone: formattedPhone,
       subject: subject ? subject.trim() : 'General Inquiry',
-      message: message.trim(),
+      message: savedMessage,
       status: 'PENDING',
     });
 

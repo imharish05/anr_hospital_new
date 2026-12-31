@@ -105,6 +105,7 @@ export default function StockAdminPage() {
       setProducts(prev=>prev.map(p=>p.id !== group.id ? p : {...p,rows:p.rows.map(r=>r.id !== row.id ? r :
         {...r,stock,threshold,status:stock===0 ? 3 : stock<=threshold ? 2 : 1})}));
       setDraft(prev => ({...prev, [row.id]:undefined, ['limit:'+row.id]:undefined}));
+      window.dispatchEvent(new Event('adminStockChanged'));
       toast.success('Stock updated');
     } catch(err) {toast.error(err.response?.data?.message || 'Unable to update stock.');}
     finally {setSaving('');}
@@ -147,7 +148,7 @@ export default function StockAdminPage() {
                   </div><span className="text-xs font-semibold px-2.5 py-1 rounded-lg">{p.rows.length} {p.rows.length===1?'variant':'variants'}</span>
                 </button>
                 {open && <div className="overflow-x-auto"><table className="w-full text-left text-xs min-w-[820px]">
-                  <thead className="bg-slate-50 text-slate-500 uppercase"><tr>{['#','Image','SKU','Attributes','Low stock limit','Status','Stock','Update'].map(h=><th key={h} className="px-4 py-2.5 text-[11px] font-bold tracking-wider">{h}</th>)}</tr></thead>
+                  <thead className="bg-slate-50 text-slate-500 uppercase"><tr>{['#','Image','SKU','Attributes','Danger level (low stock threshold)','Status','Stock','Update'].map(h=><th key={h} className="px-4 py-2.5 text-[11px] font-bold tracking-wider">{h}</th>)}</tr></thead>
                   <tbody>{p.visible.map((r,i)=>{
                     const value = draft[r.id] ?? r.stock;
                     const n = Number(value);
@@ -162,7 +163,7 @@ export default function StockAdminPage() {
                       <td className="px-4 py-3"><span className="inline-flex whitespace-nowrap px-2 py-0.5 rounded-md bg-neutral-100 border border-neutral-200 font-mono font-bold text-[#1a175a]">{r.sku || '-'}</span></td>
                       <td className="px-4 py-3 min-w-48 max-w-xs"><VariantBadges variant={r.variant} groupOptionKeys={p.optionKeys}/></td>
                       <td className="px-4 py-3"><input className="w-20 text-center border rounded-lg py-2" inputMode="numeric"
-                        aria-label={'Low stock limit for '+(r.sku || p.name)} disabled={disabled} value={limitValue}
+                        aria-label={'Danger level (low stock threshold) for '+(r.sku || p.name)} disabled={disabled} value={limitValue}
                         onChange={e=>{
                           const next = e.target.value;
                           if (/^\d*$/.test(next)) setDraft(prev=>({...prev,[limitKey]:next}));

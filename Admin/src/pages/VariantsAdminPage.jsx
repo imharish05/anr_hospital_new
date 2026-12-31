@@ -862,7 +862,7 @@ const VariantModal = ({ variant, defaultProductId = '', variants = [], onClose, 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-bold text-neutral-700 uppercase tracking-wider" htmlFor="var-threshold">
-                    Low Stock Threshold
+                    Low Stock Threshold (Danger)
                   </label>
                   <span className="text-[10px] text-neutral-400 font-mono">Default: 10</span>
                 </div>

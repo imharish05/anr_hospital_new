@@ -24,7 +24,7 @@ const ColorCollection = sequelize.define('ColorCollection', {
   link: {
     type: DataTypes.STRING(300),
     allowNull: true,
-    defaultValue: '#scrubs-collection',
+    defaultValue: '/products',
   },
   badge: {
     type: DataTypes.STRING(80),

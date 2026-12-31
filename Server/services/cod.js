@@ -56,6 +56,7 @@ function paymentDetails(order, body, historical = false) {
   requireValue(cents(body.collected) === total, 'Only full collection can be confirmed. Verify the amount.');
   requireValue(['Cash','UPI'].includes(body.method), 'Select Cash or UPI.');
   return { method: body.method,
+    reference: body.reference?.trim?.() ? text(body.reference,'reference ID',100) : '',
     agent: historical || body.agent?.trim?.() ? text(body.agent,'delivery agent') : '',
     partner: historical || body.partner?.trim?.() ? text(body.partner,'delivery partner',120) : '',
     collectedAt: eventTime(body.time,order.createdAt), notes };

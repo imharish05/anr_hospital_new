@@ -510,7 +510,7 @@ const ProductsPage = () => {
           }
           const attrs = v?.attributes && typeof v.attributes === 'object' ? v.attributes : {};
           if (activeColors.length > 0) {
-            const rawColor = attrs.Color || attrs.color || v?.color;
+            const rawColor = attrs.Color || attrs.color || attrs.Colour || attrs.colour || v?.color;
             const normColor = normalizeColorOption(rawColor);
             if (!normColor) return false;
             const vName = lower(normColor.name);

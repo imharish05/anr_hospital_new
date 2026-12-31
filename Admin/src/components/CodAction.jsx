@@ -141,6 +141,9 @@ export default function CodAction({order, action = 'collect', onSaved, prominent
         {['retry','return'].includes(action) && <p>Arrange this with the courier first. This records the action locally.</p>}
         </>}
         </div>
+        {collecting && <label className="block px-5 pb-3">Reference ID (optional)
+          <input className={field} name="reference" maxLength={100} placeholder="UPI transaction ID or cash receipt number"/>
+        </label>}
         {error && <p role="alert" className="px-5 py-2 text-red-700">{error}</p>}
         <div className="flex shrink-0 items-center justify-end gap-4 border-t px-5 py-3">
           <button type="button" disabled={busy} onClick={()=>dialog.current.close()}>Cancel</button>

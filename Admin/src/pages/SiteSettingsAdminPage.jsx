@@ -2173,6 +2173,10 @@ const SiteSettingsAdminPage = () => {
                 transition={{ duration: 0.2 }}
                 className="space-y-6"
               >
+                <p className="text-sm text-brand-grey">
+                  These settings control the About page.{' '}
+                  <a href="/settings?tab=Bulk+Order+Tiers" className="font-semibold text-indigo-800 underline">Edit the bulk order form and pricing</a>
+                </p>
                 {/* Left Dark Card Content */}
                 <div className="bg-white rounded-2xl border border-brand-light shadow-sm p-6 space-y-4">
                   <div className="border-b border-brand-light pb-3">

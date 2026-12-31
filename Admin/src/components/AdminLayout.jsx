@@ -1,3 +1,4 @@
+import StockAlertLabels from './StockAlertLabels';
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { NavLink, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -603,28 +604,36 @@ const AdminLayout = ({ children, title = '' }) => {
 
   const lastMaxOrderIdRef = useRef(null);
 
+  const stockRequest = useRef(0);
   const loadNotifications = useCallback(async () => {
+    const request = ++stockRequest.current;
     try {
-      const res = await api.get('/stock-status/low-stock', { params: { limit: 20 } });
+      const res = await api.get('/stock-status/low-stock', { params: { all: true } });
+      if (request !== stockRequest.current) return;
       if (res.data.success) {
+        window.dispatchEvent(new CustomEvent('adminStockAlerts', { detail: res.data }));
         const stockAlerts = (res.data.alerts || []).map(a => ({
           // The stock level is part of the id, so a dismissed alert comes back if stock drops further
-          id: `stock-${a.id}-${a.stock}`,
+          id: `stock-${a.id}-${a.stock}-${a.danger ? a.threshold : "-"}-${a.reorder ? a.reorderLevel : "-"}`,
+          item: a,
           type: 'stock',
-          text: `${a.stock > 0 ? 'Low stock' : 'Out of stock'}: ${a.name}${a.variant ? ` (${a.variant})` : ''}`,
-          stockTarget: a.variantId ? '/variants' : '/products',
+          text: `${a.stock > 0 ? '' : 'Out of stock: '}${a.name}${a.variant ? ` (${a.variant})` : ''}`,
+          stockTarget: '/stock',
           time: `Stock: ${a.stock} ${a.stock === 1 ? 'unit' : 'units'} · SKU ${a.sku || 'N/A'}`,
           read: false
         }));
-        // Filter out notifications the user has already dismissed or marked read
+        // Forget resolved alerts so a later drop to the same stock can notify again.
+        const active = new Set(stockAlerts.map(n => n.id));
         setDismissedIds(prev => {
-          const filtered = stockAlerts.filter(n => !prev.has(n.id));
-          setNotifications(prevNotifs => {
-            const orderNotifs = prevNotifs.filter(n => n.type === 'order' && !prev.has(n.id));
-            const merged = [...orderNotifs, ...filtered.filter(s => !orderNotifs.some(o => o.id === s.id))];
-            return merged;
-          });
-          return prev;
+          const kept = new Set([...prev].filter(id => !id.startsWith('stock-') || active.has(id)));
+          if (kept.size !== prev.size) {
+            try { localStorage.setItem('admin_dismissed_notifs', JSON.stringify([...kept])); } catch {}
+          }
+          setNotifications(current => [
+            ...current.filter(n => n.type === 'order' && !kept.has(n.id)),
+            ...stockAlerts.filter(n => !kept.has(n.id))
+          ]);
+          return kept.size === prev.size ? prev : kept;
         });
       }
     } catch (err) {
@@ -713,9 +722,13 @@ const AdminLayout = ({ children, title = '' }) => {
       loadNotifications();
     };
 
+    const stockTimer = setInterval(() => { if (!document.hidden) loadNotifications(); }, 30000);
+    window.addEventListener('adminStockChanged', loadNotifications);
     window.addEventListener('adminOrderStatusChanged', handleOrderStatusChange);
     return () => {
       clearInterval(interval);
+      clearInterval(stockTimer);
+      window.removeEventListener('adminStockChanged', loadNotifications);
       window.removeEventListener('adminOrderStatusChanged', handleOrderStatusChange);
     };
   }, [loadNotifications, loadOrderCounts, checkNewOrders]);
@@ -944,6 +957,7 @@ const AdminLayout = ({ children, title = '' }) => {
                 onClick={() => {
                   if (document.querySelector('[role="dialog"][aria-modal="true"], main .fixed.inset-0')) return;
                   setSearchOpen(false);
+                  if (!notificationsOpen) loadNotifications();
                   setNotificationsOpen(!notificationsOpen);
                 }}
                 className="p-1.5 text-brand-grey hover:text-[#1a175a] transition-colors focus-visible:outline-[#1a175a] relative flex items-center justify-center"
@@ -1005,6 +1019,7 @@ const AdminLayout = ({ children, title = '' }) => {
                               }`}
                             >
                               <div className="flex-1">
+                                {n.item && <StockAlertLabels item={n.item} />}
                                 <p className={`text-neutral-800 text-left ${!n.read ? 'font-medium' : ''}`}>{n.text}</p>
                                 <p className="text-[10px] text-brand-grey text-left mt-0.5">{n.time}</p>
                               </div>

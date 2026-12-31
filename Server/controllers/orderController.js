@@ -1,6 +1,6 @@
 const { couponBase, couponReason, couponDiscount, couponUsageWhere } = require('../services/couponRules');
 'use strict';
-const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category } = require('../models');
+const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category, SubCategory } = require('../models');
 const { Op } = require('sequelize');
 const { v4: uuidv4 } = require('uuid');
 const { sendOrderStatusNotification } = require('../services/emailService');
@@ -121,6 +121,7 @@ const orderItemInclude = {
       required: false,
       include: [
         { model: Category, as: 'category', attributes: ['id', 'name'], required: false },
+        { model: SubCategory, as: 'subcategory', attributes: ['id', 'name'], required: false },
         { model: ProductVariant, as: 'variants', attributes: ['id', 'sku', 'image', 'attributes', 'gstRate'], required: false }
       ]
     }

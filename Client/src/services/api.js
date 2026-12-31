@@ -959,6 +959,9 @@ export const submitContactEnquiry = async (enquiryData) => {
   });
 };
 
+export const fetchBulkProducts = (params, signal) =>
+  apiRequest('/products/bulk-options?' + new URLSearchParams(params), { signal });
+
 export const submitBulkEnquiry = async (bulkData) => {
   const messageBody = [
     `[BULK INSTITUTIONAL ENQUIRY]`,
@@ -977,6 +980,7 @@ export const submitBulkEnquiry = async (bulkData) => {
   });
   return submitContactEnquiry({
     reference,
+    catalogSelection: bulkData.catalogSelection,
     name: bulkData.contactName || bulkData.hospitalName,
     email: bulkData.email,
     phone: bulkData.phone,

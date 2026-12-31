@@ -1,3 +1,4 @@
+import BulkPageText from '../components/BulkPageText';
 import { useState, useEffect } from 'react';
 import {
   Save,
@@ -79,6 +80,7 @@ const SettingsAdminPage = () => {
     { id: 'tier-3', minQty: 500, maxQty: '', discountPercent: 20, label: 'Tier 3 (Enterprise Hospital Chains)' },
   ]);
 
+  const [bulkLoadFailed, setBulkLoadFailed] = useState(false);
   const [bulkPageConfig, setBulkPageConfig] = useState({
     categories: [
       'Scrub Suits',
@@ -117,6 +119,7 @@ const SettingsAdminPage = () => {
         api.get('/settings/bulk_page').catch(() => null),
       ]);
 
+      setBulkLoadFailed(!tiersRes?.data?.success || !bulkPageRes?.data?.success);
       if (payRes?.data?.success && payRes?.data?.data) {
         setPaymentSettings(s => ({ ...s, ...payRes.data.data }));
       }
@@ -136,6 +139,7 @@ const SettingsAdminPage = () => {
         setBulkPageConfig((prev) => ({
           categories: Array.isArray(bp.categories) && bp.categories.length > 0 ? bp.categories : prev.categories,
           quantityOptions: Array.isArray(bp.quantityOptions) && bp.quantityOptions.length > 0 ? bp.quantityOptions : prev.quantityOptions,
+          content: bp.content || {},
           whatsappNumber: bp.whatsappNumber || '',
         }));
       }
@@ -181,6 +185,7 @@ const SettingsAdminPage = () => {
   // Save Bulk Tiers
   const handleSaveBulkTiers = async (e) => {
     e.preventDefault();
+    if (bulkLoadFailed) return;
     for (let i = 0; i < bulkTiers.length; i++) {
       const t = bulkTiers[i];
       const minQty = Number(t.minQty);
@@ -211,13 +216,14 @@ const SettingsAdminPage = () => {
           }))
         }),
         api.put('/settings/bulk_page', {
+          content: Object.fromEntries(Object.entries(bulkPageConfig.content || {}).map(([key, text]) => [key, text.trim()])),
           categories: bulkPageConfig.categories.map((c) => String(c || '').trim()).filter(Boolean),
           quantityOptions: bulkPageConfig.quantityOptions.map((q) => String(q || '').trim()).filter(Boolean),
           whatsappNumber: String(bulkPageConfig.whatsappNumber || '').replace(/\D/g, ''),
         }),
       ]);
       setSaved(true);
-      toast.success('Bulk Order tiers & form dropdowns saved live!');
+      toast.success('Bulk order settings saved!');
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save bulk discount tiers');
@@ -239,8 +245,9 @@ const SettingsAdminPage = () => {
       await api.put('/settings/inventory', {
         globalLowStockThreshold: threshold
       });
+      window.dispatchEvent(new Event('adminStockChanged'));
       setSaved(true);
-      toast.success('Global Inventory Stock Alert Threshold saved!');
+      toast.success('Global reorder level saved!');
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save inventory settings');
@@ -420,6 +427,7 @@ const SettingsAdminPage = () => {
             {/* 3. BULK ORDER TIERS TAB */}
             {tab === 'Bulk Order Tiers' && (
               <form onSubmit={handleSaveBulkTiers} className="space-y-6">
+                {bulkLoadFailed && <p role="alert" className="text-sm text-red-700">Bulk order settings could not load. Refresh before editing to preserve existing settings.</p>}
                 <div className="flex items-start justify-between pb-4 border-b border-neutral-100 flex-wrap gap-3">
                   <div className="flex items-start gap-3">
                     <div className="w-9 h-9 rounded-xl bg-[#1a175a]/8 text-[#1a175a] flex items-center justify-center shrink-0 mt-0.5">
@@ -531,12 +539,16 @@ const SettingsAdminPage = () => {
                   ))}
                 </div>
 
+                <BulkPageText value={bulkPageConfig.content} onChange={(key, text) =>
+                  setBulkPageConfig(prev => ({ ...prev, content: { ...prev.content, [key]: text } }))
+                } />
+
                 {/* Bulk Page Form Dropdowns & WhatsApp */}
                 <div className="pt-4 border-t border-neutral-200 space-y-5">
                   <div>
                     <h3 className="text-sm font-bold text-neutral-900">Bulk Order Form Dropdowns &amp; Contact</h3>
                     <p className="text-xs text-neutral-500 mt-0.5">
-                      Customize the dropdown options shown on the public Bulk Order page.
+                      Shop selections use active categories, subcategories and products automatically. These categories are for custom requests.
                     </p>
                   </div>
 
@@ -544,7 +556,7 @@ const SettingsAdminPage = () => {
                     {/* Primary Uniform Categories */}
                     <div className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-neutral-800">Primary Uniform Categories</span>
+                        <span className="text-xs font-bold text-neutral-800">Custom enquiry categories</span>
                         <button
                           type="button"
                           onClick={() => setBulkPageConfig((prev) => ({ ...prev, categories: [...prev.categories, ''] }))}
@@ -651,12 +663,12 @@ const SettingsAdminPage = () => {
                   <div className="text-xs text-brand-grey flex items-center gap-1.5">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     <span>
-                      {saved ? 'Bulk tiers updated live!' : 'All changes reflect immediately on the website upon saving.'}
+                      {saved ? 'Bulk order settings saved!' : 'All changes reflect immediately on the website upon saving.'}
                     </span>
                   </div>
-                  <button type="submit" disabled={saving} className="btn-primary flex items-center gap-2 px-6 py-2.5 font-semibold text-sm shadow-md disabled:opacity-50">
+                  <button type="submit" disabled={saving || bulkLoadFailed} className="btn-primary flex items-center gap-2 px-6 py-2.5 font-semibold text-sm shadow-md disabled:opacity-50">
                     {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
-                    {saving ? 'Saving...' : 'Save Bulk Discount Tiers'}
+                    {saving ? 'Saving...' : 'Save Bulk Order Settings'}
                   </button>
                 </div>
               </form>
@@ -671,16 +683,16 @@ const SettingsAdminPage = () => {
                   </div>
                   <div>
                     <h2 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900">
-                      Global Inventory Stock Alert Threshold
+                      Inventory Alerts
                     </h2>
                     <p className="text-xs text-neutral-500 mt-0.5">
-                      Global default limit to trigger low stock warnings in the top notification bell.
+                      Reorder alerts apply to all products and variants. Set each danger level under Stock.
                     </p>
                   </div>
                 </div>
 
                 <Field
-                  label="Global Low Stock Threshold (units)"
+                  label="Global Reorder Level (units)"
                   id="inv-global-threshold"
                   type="number"
                   min="0"
@@ -688,7 +700,7 @@ const SettingsAdminPage = () => {
                   onKeyDown={e => { if (['-', '+', 'e', 'E', '.'].includes(e.key)) e.preventDefault(); }}
                   value={inventorySettings.globalLowStockThreshold}
                   onChange={e => setInventorySettings(s => ({ ...s, globalLowStockThreshold: e.target.value.replace(/[^\d]/g, '') }))}
-                  helpText="When stock falls to or below this unit limit, an alert triggers in the admin header notification bell."
+                  helpText="Reorder appears below this level. Danger appears at or below the item's low stock threshold. Both alerts can apply."
                 />
 
                 <div className="bg-white rounded-2xl border border-brand-light p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 sticky bottom-4 z-10">
@@ -700,7 +712,7 @@ const SettingsAdminPage = () => {
                   </div>
                   <button type="submit" disabled={saving} className="btn-primary flex items-center gap-2 px-6 py-2.5 font-semibold text-sm shadow-md disabled:opacity-50">
                     {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
-                    {saving ? 'Saving...' : 'Save Inventory Threshold'}
+                    {saving ? 'Saving...' : 'Save Reorder Level'}
                   </button>
                 </div>
               </form>

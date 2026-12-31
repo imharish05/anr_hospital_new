@@ -18,10 +18,11 @@ test('COD ends at payment and keeps refunds and verified returns',()=>{
 });
 
 test('legacy payout data does not affect collection status or Excel columns',()=>{
-  const order={...paid,receipt:{...paid.receipt,settledAt:'2025-02-01'},events:{payout:{action:'review'},collect:{method:'UPI'}}};
+  const order={...paid,receipt:{...paid.receipt,settledAt:'2025-02-01'},events:{payout:{action:'review'},collect:{method:'UPI',reference:'00123'}}};
   assert.equal(codStage(order),'Paid');
   assert.deepEqual(codActions(order),['refund']);
   const row=codExportRow(order);
+  assert.equal(row['Reference ID'],'00123');
   assert.equal(row.Method,'UPI');
   assert.equal(row['Collected amount'],100);
   assert.doesNotMatch(Object.keys(row).join(','),/settl|payout|charges|difference/i);

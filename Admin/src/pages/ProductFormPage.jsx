@@ -1023,7 +1023,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
           price: Number(v.price) || 0,
           mrp: numOrNull(v.mrp),
           stock: Number(v.stock) || 0,
-          lowStockThreshold: Number(v.lowStockThreshold) || 10,
+          lowStockThreshold: Number(v.lowStockThreshold ?? 10),
           gstRate: formatGstPercent(parsedGst),
           attributes: v.attributes || {},
           colorHex: v.colorHex || null,
@@ -1735,7 +1735,7 @@ const ProductFormInner = ({ product, categories, subCategories, saving, uploadPr
                           )}
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">LOW STOCK THRESHOLD</label>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">LOW STOCK THRESHOLD (DANGER)</label>
                           <input type="number" min={1} step={1} value={v.lowStockThreshold ?? ''} onKeyDown={e => handleMinOneKeyDown(e, v.lowStockThreshold)} onChange={e => updateVariantRow(v.id, 'lowStockThreshold', sanitizeMinOne(e.target.value))} placeholder="e.g. 10" className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-medium text-neutral-800 focus:outline-none focus:border-[#1a175a] bg-white" />
                         </div>
                       </div>

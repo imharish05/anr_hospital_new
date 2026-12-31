@@ -59,3 +59,43 @@ test('limit edits reject conflicts and never log a stock movement', async t => {
   assert.equal(product.lowStockThreshold,4);
   assert.equal(logs.length,0);
 });
+
+test('reorder and danger alerts use independent limits and exclude grouped parent stock', async t => {
+  const { SiteSetting } = require('../models');
+  const { getLowStockAlerts } = require('./stockController');
+  let level = 20;
+  t.mock.method(SiteSetting, 'findByPk', async key => {
+    assert.equal(key, 'inventory');
+    return {value: JSON.stringify({globalLowStockThreshold: level})};
+  });
+  const sql = [];
+  t.mock.method(sequelize, 'query', async (query, options) => {
+    sql.push(query);
+    const rows = options.model === ProductVariant ? [
+      {id: 3, productId: 1, stock: 5, lowStockThreshold: null, product:{name:'Cap',lowStockThreshold:5}},
+      {id: 4, productId: 1, stock: 0, lowStockThreshold: 0, product:{name:'Cap'}}
+    ] : [
+      {id:1, stock:5, variants:[{id:3}]},
+      {id:2, name:'Gown', stock:20, lowStockThreshold:20},
+      ...(level > 12 ? [{id:5,name:'Apron',stock:12,lowStockThreshold:4}] : [])
+    ];
+    return rows.map(row => ({ ...row, get(key) { return row[key]; } }));
+  });
+  async function load(query) {
+    let data;
+    await getLowStockAlerts({query},{json(result){data=result;},status(){return this;}});
+    assert.ok(data.success,data.message);
+    return data;
+  }
+  const result = await load({limit:'1',all:'true'});
+  assert.ok(sql.every(q=>q.includes('stock` < 20') && q.includes('<= COALESCE') && q.includes('isActive')),sql.join('\n'));
+  assert.deepEqual(result.alerts.map(a=>[a.id,a.reorder,a.danger]),[
+    ['variant-4',true,true],['variant-3',true,true],['product-2',false,true],['product-5',true,false]
+  ]);
+  assert.deepEqual([result.total,result.dangerCount,result.reorderCount,result.outOfStock],[4,3,3,1]);
+  level = 0;
+  const limited = await load({limit:'1'});
+  assert.equal(limited.reorderCount,0);
+  assert.equal(limited.alerts.length,1);
+  assert.equal(limited.alerts[0].threshold,0);
+});

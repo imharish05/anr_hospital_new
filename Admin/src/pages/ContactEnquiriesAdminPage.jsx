@@ -1,3 +1,4 @@
+import { getImageUrl as bulkImageUrl } from '../utils/imageUrl';
 import { stages, parseBulkEnquiry } from '../utils/bulkRequests';
 import { useEffect, useState, useRef } from 'react';
 import { useSelector } from 'react-redux';
@@ -284,6 +285,7 @@ const ContactEnquiriesAdminPage = ({ bulk = false }) => {
                         <span className="rounded-md bg-indigo-50 text-indigo-900 px-2 py-1">{details.estimatedUnits}</span>
                         {item.referenceType && <span className="rounded-md px-2 py-1 bg-emerald-50 text-emerald-800">Reference attached</span>}
                       </div>
+                      {details.subcategory && <p>{details.subcategory}</p>}
                       {details.product && <p className="break-words">{details.product}</p>}
                       {details.embroidery && <div>Embroidery &middot; {details.embroidery}</div>}
                     </> : <p className="line-clamp-2 break-words">{item.message}</p>}
@@ -418,7 +420,15 @@ const ContactEnquiriesAdminPage = ({ bulk = false }) => {
                           </div>
                         </div>
 
+                        {bulkInfo.subcategory && <p className="text-sm"><strong>Subcategory</strong> &middot; {bulkInfo.subcategory}</p>}
                         {bulkInfo.product && <p className="text-sm break-words"><strong>Product or SKU</strong> &middot; {bulkInfo.product}</p>}
+                        {bulkInfo.uniforms.map((text,i) => {
+                          const logo = text.match(/ \| (\/uploads\/embroidery\/[a-zA-Z0-9_.-]+\.(?:png|jpe?g|webp))$/i);
+                          return <div key={i} className="rounded-lg border border-slate-200 bg-white p-3 text-sm break-words">
+                            {logo ? text.slice(0,logo.index) : text}
+                            {logo && <a className="block mt-2 underline" target="_blank" rel="noopener noreferrer" href={bulkImageUrl(logo[1])}>View embroidery logo</a>}
+                          </div>;
+                        })}
                         {bulkInfo.deliveryAddress && (
                           <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5">
                             <span className="text-neutral-900 font-bold text-xs flex items-center gap-1.5">

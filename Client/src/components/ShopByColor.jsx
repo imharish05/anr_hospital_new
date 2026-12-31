@@ -218,7 +218,7 @@ const ShopByColor = () => {
           className="mt-12 sm:mt-16 grid lg:grid-cols-[1.05fr_1fr] items-center gap-8 lg:gap-14"
         >
           {/* Image stage: no circles, image keeps its own shape */}
-          <div className="relative mx-auto w-full max-w-md h-[20rem] sm:h-[26rem] flex items-center justify-center">
+          <Link to={selected.link} aria-label={`Shop ${selected.name}`} className="relative mx-auto w-full max-w-md h-[20rem] sm:h-[26rem] flex items-center justify-center">
             {selected.image && !failedImages[selected.id || selected.image] ? (
               <img
                 key={selected.image}
@@ -236,7 +236,7 @@ const ShopByColor = () => {
                 <ScrubTop hex={selected.hex} />
               </div>
             )}
-          </div>
+          </Link>
 
           {/* Info card */}
           <div className="text-center lg:text-left">
@@ -283,16 +283,15 @@ const ShopByColor = () => {
               {colors.map((color, i) => {
                 const active = i === safeIdx;
                 return (
-                  <button
+                  <Link
+                    to={color.link}
                     key={`${color.id || color.name}-${i}`}
                     ref={(el) => (chipRefs.current[i] = el)}
-                    type="button"
                     role="option"
                     aria-selected={active}
                     aria-label={color.name}
                     title={color.name}
                     tabIndex={active ? 0 : -1}
-                    onClick={() => pick(i)}
                     onMouseEnter={() => canHover() && pick(i)}
                     className={`h-8 w-8 rounded-full bg-white flex items-center justify-center p-[2.5px] outline-none transition-all duration-300 cursor-pointer ${
                       active
@@ -307,14 +306,14 @@ const ShopByColor = () => {
                         boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.1)',
                       }}
                     />
-                  </button>
+                  </Link>
                 );
               })}
             </div>
 
             <div className="mt-6 flex items-center justify-center lg:justify-start gap-3">
               <Link
-                to={selected.link && selected.link.startsWith('/') ? selected.link : `/products?color=${encodeURIComponent(selected.name || '')}`}
+                to={selected.link}
                 className="group inline-flex items-center gap-2 bg-[#1A175A] hover:bg-[#282479] text-white text-sm font-semibold pl-6 pr-5 py-3.5 rounded-full transition-colors shadow-lg shadow-[#1A175A]/20"
               >
                 Order in {shortName(selected.name)}

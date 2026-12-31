@@ -1,3 +1,4 @@
+import StockAlertLabels from '../components/StockAlertLabels';
 import { useEffect, useState, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
@@ -96,6 +97,12 @@ const DashboardPage = () => {
   const [revenueRange, setRevenueRange] = useState('7_days'); // '7_days' | '30_days' | 'this_month' | 'this_year'
   const [lowStockAlerts, setLowStockAlerts] = useState([]);
   const [lowStockTotal, setLowStockTotal] = useState(0);
+  const [alertCounts, setAlertCounts] = useState(null);
+  const showStockAlerts = data => {
+    setLowStockAlerts((data.alerts || []).slice(0, 4));
+    setLowStockTotal(data.total || 0);
+    setAlertCounts({ danger: data.dangerCount, reorder: data.reorderCount });
+  };
   // Revenue per day from the server (same rule as the Total Revenue card, no row cap)
   const [dailyRevenue, setDailyRevenue] = useState([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -107,8 +114,7 @@ const DashboardPage = () => {
     try {
       const res = await api.get('/stock-status/low-stock', { params: { limit: 4 } });
       if (res.data?.success) {
-        setLowStockAlerts((res.data.alerts || []).slice(0, 4));
-        setLowStockTotal(res.data.total || 0);
+        showStockAlerts(res.data);
       }
     } catch (err) {
       console.warn('Low stock fetch warning:', err);
@@ -132,6 +138,9 @@ const DashboardPage = () => {
   // Fetch real data on mount
   useEffect(() => {
     fetchDashboardData();
+    const updateAlerts = ({ detail }) => showStockAlerts(detail);
+    window.addEventListener('adminStockAlerts', updateAlerts);
+    return () => window.removeEventListener('adminStockAlerts', updateAlerts);
   }, [dispatch]);
 
   const handleRefresh = async () => {
@@ -384,29 +393,36 @@ const DashboardPage = () => {
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <AlertTriangle size={17} className="text-orange-500" strokeWidth={1.5} />
-                <h2 className="font-playfair text-xl sm:text-2xl font-semibold text-neutral-900">Low Stock Alert</h2>
+                <h2 className="font-playfair text-xl sm:text-2xl font-semibold text-neutral-900">Stock Alerts</h2>
               </div>
               
               <div className="space-y-3">
+                {alertCounts && (
+                  <div className="flex gap-3 text-xs font-semibold">
+                    <span className="text-red-800">Danger ({alertCounts.danger})</span>
+                    <span className="text-amber-900">Reorder ({alertCounts.reorder})</span>
+                  </div>
+                )}
                 {lowStockAlerts.length === 0 ? (
                   <p className="text-xs text-brand-grey p-3 bg-neutral-50 rounded-lg text-center">
-                    No critical low stock alerts. All inventory healthy!
+                    {alertCounts ? 'No reorder or danger alerts.' : 'Stock alerts unavailable.'}
                   </p>
                 ) : (
                   lowStockAlerts.map((item, idx) => (
                     <Link
                       key={item.id || idx}
-                      to={item.variantId ? '/variants' : '/products'}
+                      to="/stock"
                       className="flex items-center gap-3 p-3 bg-orange-50/60 hover:bg-orange-100/60 transition-colors rounded-lg group cursor-pointer"
                     >
                       <Package size={16} className="text-orange-600 flex-shrink-0" strokeWidth={1.5} />
                       <div className="flex-1 min-w-0">
+                        <StockAlertLabels item={item} />
                         <p className="text-xs font-semibold line-clamp-1 text-neutral-800 group-hover:text-orange-900">{item.name || item.message || 'Low Stock Product'}</p>
                         <p className="text-[10px] text-brand-grey line-clamp-1">
                           {item.variant ? `${item.variant} · ` : ''}SKU: {item.sku || 'N/A'}
                         </p>
                       </div>
-                      <span className="flex-shrink-0 text-[11px] font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">
+                      <span className="flex-shrink-0 text-[11px] font-bold text-neutral-800">
                         {Number(item.stock) > 0 ? `${item.stock} left` : 'Out of stock'}
                       </span>
                     </Link>
@@ -415,8 +431,8 @@ const DashboardPage = () => {
               </div>
             </div>
 
-            <Link to="/variants" className="mt-4 text-xs text-[#1a175a] hover:underline flex items-center gap-1 font-semibold" id="low-stock-manage">
-              {lowStockTotal > lowStockAlerts.length ? `View all ${lowStockTotal} low stock items` : 'Manage Stock'} <ArrowRight size={12} />
+            <Link to="/stock" className="mt-4 text-xs text-[#1a175a] hover:underline flex items-center gap-1 font-semibold" id="low-stock-manage">
+              {lowStockTotal > lowStockAlerts.length ? `Manage stock (${lowStockTotal} alerts)` : 'Manage Stock'} <ArrowRight size={12} />
             </Link>
           </div>
         </div>

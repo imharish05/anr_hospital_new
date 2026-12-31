@@ -1,3 +1,4 @@
+import { paymentMethodLabel } from '../utils/paymentMethod';
 import { codStage, codExportRow } from '../utils/cod';
 import { useSearchParams } from 'react-router-dom';
 import { DateRangeSelect, CustomDates } from '../components/ReportDateRange';
@@ -28,6 +29,8 @@ function paymentRange(range, today, start, end) {
   }
   return [date.toISOString().slice(0, 10), today];
 }
+
+const paymentReference = p => p.cod ? p.events?.collect?.reference || p.events?.refund?.reference || '-' : p.ref;
 
 const PAY_STATUS = {
   PAID: 'bg-green-50 text-green-700',
@@ -122,7 +125,7 @@ const PaymentsAdminPage = () => {
       const refMatch = p.ref && String(p.ref).toLowerCase().includes(q);
       const customerMatch = (p.customerName && p.customerName.toLowerCase().includes(q)) ||
                             (p.customerEmail && p.customerEmail.toLowerCase().includes(q));
-      return [p.events?.refund?.reference,p.awb,p.events?.collect?.agent].some(v => v?.toLowerCase().includes(q)) || orderNoMatch || idMatch || refMatch || customerMatch;
+      return [p.events?.collect?.reference,p.events?.refund?.reference,p.awb,p.events?.collect?.agent].some(v => v?.toLowerCase().includes(q)) || orderNoMatch || idMatch || refMatch || customerMatch;
     });
   }, [current, searchQuery, codTab, stage, overdue]);
 
@@ -151,14 +154,14 @@ const PaymentsAdminPage = () => {
 
       const exportRows = codTab ? listToExport.map(codExportRow) : listToExport.map((p, i) => ({
         'S.No': i + 1,
-        'Order Number': p.orderNo,
+        'Order ID': p.orderNo,
         'Amount': p.currency === 'AED'
           ? `AED ${Number(p.amount).toLocaleString('en-AE', { minimumFractionDigits: 2 })}`
           : `₹${Number(p.amount).toLocaleString('en-IN')}`,
         'Currency': p.currency,
-        'Payment Method': p.method,
-        'Gateway Reference': p.ref,
-        'Order stage': p.orderStatus,
+        'Payment Method': paymentMethodLabel(p),
+        'Reference ID': paymentReference(p),
+        'Order Status': p.orderStatus,
         'Payment Status': p.status ? p.status.replace(/_/g, ' ') : '',
         'Customer Name': p.customerName || 'N/A',
         'Customer Email': p.customerEmail || 'N/A',
@@ -226,7 +229,7 @@ const PaymentsAdminPage = () => {
           <div className="bg-white rounded-xl shadow-sm overflow-hidden">
             {codTab && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 text-xs font-semibold">
-              <label>COD status
+              <label>COD Collection Status
                 <select value={stage} onChange={e => setStage(e.target.value)} className="ml-2 border rounded-md px-2 py-2 bg-white">
                   {['All COD orders', 'Ready to collect', 'Uncollected after 24h', 'Paid', 'Failed / RTO', 'Refunded'].map(item => <option key={item}>{item}</option>)}
                 </select>
@@ -260,7 +263,7 @@ const PaymentsAdminPage = () => {
               <table className={codTab ? "block w-full text-sm xl:table" : "w-full text-sm"} aria-label="Payments table">
                 <thead className={codTab ? "hidden xl:table-header-group" : ""}>
                   <tr className="bg-brand-light/40 text-left">
-                    {(codTab ? ['Order', 'Payment', 'Order date', 'COD stage', 'Actions'] : ['Order', 'Amount', 'Method', 'Reference', 'Status', 'Order date']).map(h => (
+                    {(codTab ? ['Order ID', 'Payment', 'Order Date', 'Order Status', 'COD Collection Status', 'Actions'] : ['Order ID', 'Amount', 'Method', 'Reference ID', 'Payment Status', 'Order Status', 'Order Date']).map(h => (
                       <th key={h} className={(h === "Actions" ? "text-right " : "") + "px-4 py-3 text-xs font-semibold text-brand-grey uppercase tracking-wider"}>
                         {h}
                       </th>
@@ -270,7 +273,7 @@ const PaymentsAdminPage = () => {
                 <tbody className={codTab ? "block xl:table-row-group" : ""}>
                   {paginatedPayments.length === 0 ? (
                     <tr>
-                      <td colSpan={codTab ? 5 : 6} className="text-center py-8 text-brand-grey text-xs">
+                      <td colSpan={codTab ? 6 : 7} className="text-center py-8 text-brand-grey text-xs">
                         {searchQuery ? `No transactions match "${searchQuery}".` : 'No transactions found.'}
                       </td>
                     </tr>
@@ -285,13 +288,14 @@ const PaymentsAdminPage = () => {
                             ? `AED ${p.amount.toLocaleString('en-AE', { minimumFractionDigits: 2 })}`
                             : `₹${p.amount.toLocaleString('en-IN')}`}
                         </td>
-                        <td className="px-4 py-3 text-brand-grey">{p.method}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-brand-grey">{p.cod ? p.events?.refund?.reference || '-' : p.ref}</td>
+                        <td className="px-4 py-3 text-brand-grey">{paymentMethodLabel(p)}</td>
+                        <td className="max-w-48 break-all px-4 py-3 font-mono text-xs text-brand-grey">{paymentReference(p)}</td>
                         <td className="px-4 py-3">
                           <span className={`text-xs px-2 py-0.5 rounded-full ${PAY_STATUS[p.status] || 'bg-gray-100'}`}>
                             {p.status ? p.status.replace(/_/g, ' ') : ''}
                           </span>
                         </td>
+                        <td className="px-4 py-3 text-brand-grey text-xs">{p.orderStatus?.replaceAll("_", " ") || "-"}</td>
                         <td className="px-4 py-3 text-brand-grey text-xs">
                           {orderDateLabel.format(new Date(p.date))}
                         </td>

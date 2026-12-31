@@ -146,7 +146,7 @@ const initiateIdempotentRefund = async (orderId, paymentId, amount) => {
  * the coupon is counted once and the confirmation mail goes out once.
  * @returns {Promise<{http: number, body: object}>}
  */
-const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature, paidPaise, source = 'checkout' }) => {
+const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, gatewayMethod, signature, paidPaise, source = 'checkout' }) => {
   const transaction = await sequelize.transaction();
   try {
     await sequelize.query('SET SESSION innodb_lock_wait_timeout = 5', { transaction });
@@ -163,9 +163,15 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
       return { http: 404, body: { success: false, message: 'Order associated with payment not found' } };
     }
 
-    // 1. Same payment seen again (webhook retry, double callback, page reload): nothing to do
+    const timeline = parseTimeline(order.statusTimeline);
+    // A later webhook can fill in the method without repeating fulfillment.
     if (order.razorpay_payment_id && order.razorpay_payment_id === gatewayPaymentId && ['PAID', 'REFUNDED'].includes(order.paymentStatus)) {
-      await transaction.rollback();
+      if (gatewayMethod && !timeline.gatewayMethod) {
+        await order.update({ statusTimeline: { ...timeline, gatewayMethod } }, { transaction });
+        await transaction.commit();
+      } else {
+        await transaction.rollback();
+      }
       return { http: 200, body: { success: true, status: order.status, paymentStatus: order.paymentStatus, alreadyProcessed: true, order: publicOrderState(order), message: 'Payment already processed previously (no-op)' } };
     }
 
@@ -218,7 +224,7 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
     }
 
     const nowIso = new Date().toISOString();
-    const timeline = parseTimeline(order.statusTimeline);
+    if (gatewayMethod) timeline.gatewayMethod = gatewayMethod;
 
     // 5. Money arrived for an order the customer had already cancelled: keep it cancelled, flag the refund
     if (order.status === 'CANCELLED') {
@@ -382,6 +388,7 @@ const reconcileWithGateway = async (order) => {
   return processConfirmedPayment({
     orderQuery: { id: order.id },
     gatewayPaymentId: payment.id,
+    gatewayMethod: payment.method,
     signature: null,
     paidPaise: Number(payment.amount),
     source: 'reconcile',
@@ -524,7 +531,12 @@ const verifyPayment = async (req, res) => {
       }
     }
 
+    const payment = await Promise.race([
+      gateway.fetchPayment(razorpayPaymentId).catch(() => null),
+      new Promise(resolve => setTimeout(resolve, 1500, null)),
+    ]);
     const result = await processConfirmedPayment({
+      gatewayMethod: payment?.raw?.method,
       orderQuery: { id: order.id },
       gatewayPaymentId: razorpayPaymentId,
       signature: razorpaySignature,
@@ -638,6 +650,7 @@ const handleRazorpayWebhook = async (req, res) => {
       const result = await processConfirmedPayment({
         orderQuery: { id: order.id },
         gatewayPaymentId: payment.id,
+        gatewayMethod: payment.method,
         signature: null,
         paidPaise: Number(payment.amount),
         source: 'webhook',
@@ -767,6 +780,7 @@ const getPaymentSummary = async (req, res) => {
         amount: parseFloat(p.totalAmount),
         currency: p.currency,
         method: p.paymentMethod,
+        gatewayMethod: parseTimeline(p.statusTimeline).gatewayMethod || null,
         cod: isCod(p.paymentMethod),
         receipt: receipts.get(p.id) || null,
         events:events.get(p.id) || {},

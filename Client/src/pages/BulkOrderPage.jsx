@@ -1,3 +1,5 @@
+import { quoteItem, ProductPhoto } from '../components/BulkProductOptions';
+import BulkCatalogPicker from '../components/BulkCatalogPicker';
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import Layout from '../components/Layout';
@@ -17,6 +19,13 @@ import { Upload, CheckCircle2, AlertCircle, MessageCircle, Send } from 'lucide-r
 
 const BulkOrderPage = () => {
   const { data: storefront } = useStorefrontSetting('storefront');
+  const [custom, setCustom] = useState(false);
+  const nextKey = React.useRef(1);
+  const [groups, setGroups] = useState([{key:0}]);
+  const resetGroups = () => setGroups([{key:nextKey.current++}]);
+  const rows = groups.flatMap(g => g.items || []);
+  const pieces = rows.reduce((sum,item) => sum + Number(item.quantity),0);
+  const canAdd = groups.reduce((n,g) => n + (g.items?.length || 1),0) < 30;
   const [tiers, setTiers] = useState([]);
 
   const [formData, setFormData] = useState({
@@ -61,6 +70,10 @@ const BulkOrderPage = () => {
     ],
     whatsappNumber: '',
   });
+  const copy = (key, fallback) => {
+    const value = bulkPageConfig.content?.[key];
+    return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+  };
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -70,8 +83,11 @@ const BulkOrderPage = () => {
     setTiersError('');
     try {
       const [data, pageCfg] = await Promise.all([
-        fetchSetting('bulk_tiers'),
-        fetchSetting('bulk_page').catch(() => null),
+        fetchSetting('bulk_tiers', true).catch(err => {
+          setTiersError(err?.message || 'Unable to load volume discount tiers.');
+          return null;
+        }),
+        fetchSetting('bulk_page', true).catch(() => null),
       ]);
       setTiers(Array.isArray(data?.tiers) ? data.tiers : []);
       if (pageCfg && typeof pageCfg === 'object') {
@@ -82,6 +98,7 @@ const BulkOrderPage = () => {
           ? pageCfg.quantityOptions
           : null;
         setBulkPageConfig((prev) => ({
+          content: pageCfg.content,
           categories: nextCats || prev.categories,
           quantityOptions: nextQtys || prev.quantityOptions,
           whatsappNumber: pageCfg.whatsappNumber || '',
@@ -230,6 +247,20 @@ const BulkOrderPage = () => {
     setErrorMsg('');
     setSuccessMsg('');
 
+    if (!custom) {
+      for (const group of groups) {
+        if (!group.product) {
+          document.getElementById((group.category ? 'bulk-product-' : 'bulk-category-')+group.key)?.focus();
+          return toast.error('Choose a product for each entry or remove the unused entry.');
+        }
+        if (!group.items?.length) return toast.error('Please wait for product options to load.');
+        const missing = group.items.findIndex(row => !Number(row.quantity));
+        if (missing >= 0) {
+          document.getElementById('bulk-pieces-'+group.key+'-'+missing)?.focus();
+          return toast.error('Enter a quantity for each size and color.');
+        }
+      }
+    }
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setErrorMsg('Please fix the highlighted fields before submitting.');
@@ -256,7 +287,7 @@ const BulkOrderPage = () => {
       'India',
     ].filter(Boolean);
     const fullAddress = fullAddressParts.join(', ');
-    const customReqVal = formData.customizationRequirements.trim();
+    const customReqVal = custom ? formData.customizationRequirements.trim() : '';
     const notesVal = formData.notes.trim();
 
     setLoading(true);
@@ -267,15 +298,21 @@ const BulkOrderPage = () => {
         contactName,
         phone: phoneResult.formatted,
         email: emailVal,
-        estimatedQty: formData.estimatedQuantity,
-        garmentType: formData.category,
-        embroideryRequired: Boolean(customReqVal),
+        estimatedQty: custom ? formData.estimatedQuantity : pieces+' pcs',
+        garmentType: custom ? formData.category : groups[0].category.name,
+        catalogSelection: custom ? undefined : { groups: groups.map(group => ({
+          categoryId: group.category.id,
+          subCategoryId: group.product.subCategoryId ?? null,
+          productId: group.product.id,
+          items: group.items.map(quoteItem)
+        })) },
+        embroideryRequired: Boolean(customReqVal || rows.some(row => row.embroidery)),
         notes: [
           formData.designation && `Designation: ${formData.designation}`,
           `Delivery Address: ${fullAddress}`,
           formData.colorSizeMix && `Color/Size Mix: ${formData.colorSizeMix}`,
           customReqVal && `Embroidery Details: ${customReqVal}`,
-          formData.productName && 'Product: ' + formData.productName,
+          custom && formData.productName && 'Product: ' + formData.productName,
           notesVal && `Colors, Sizes & Notes: ${notesVal}`,
         ]
           .filter(Boolean)
@@ -285,6 +322,7 @@ const BulkOrderPage = () => {
         const msg = 'Thank you, '+contactName+'. We received your request and will contact you with a quote.';
         document.getElementById('bulk-requisition-form')?.scrollIntoView({block:'start'});
         setSuccessMsg(msg);
+        resetGroups();
         toast.success('Bulk requisition submitted successfully!');
         setFieldErrors({});
         setDistrictOptions([]);
@@ -354,27 +392,38 @@ const BulkOrderPage = () => {
     <Layout>
       <section id="bulk-requisition-form" className="scroll-mt-28 bg-slate-50 py-6 sm:py-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <h1 className="text-3xl font-bold text-[#1a175a]">Bulk orders</h1>
-          <p className="mt-2 mb-6 text-sm text-slate-600">Request a quote for your team. We will confirm pricing and delivery before you place an order.</p>
+          <h1 className="text-3xl font-bold text-[#1a175a]">{copy('title', 'Bulk orders')}</h1>
+          <p className="mt-2 mb-6 text-sm text-slate-600">{copy('description', 'Request a quote for your team. We will confirm pricing and delivery before you place an order.')}</p>
           <div className="grid gap-x-6 lg:grid-cols-[minmax(0,1fr)_310px] items-start">
             <aside className="empty:hidden lg:col-start-2 lg:row-start-1 lg:sticky lg:top-28 space-y-4">
               <div className="hidden lg:block rounded-2xl bg-[#1a175a] text-white p-5 space-y-4">
-                <h2 className="font-semibold text-lg">Your request</h2>
+                <h2 className="font-semibold text-lg">{copy('summary', 'Your request')}</h2>
+                <div className="max-h-60 overflow-y-auto">
+                {groups.map(group => group.items?.map((row,i) => <div key={group.key+'-'+i} className="mb-3 flex items-center gap-3 text-sm">
+                  <ProductPhoto src={row.variant?.image || group.details.image || group.product.image} alt="" className="h-14 w-11 shrink-0 rounded-md" />
+                  <div className="min-w-0"><div className="truncate">{group.product.name}</div>
+                    <div className="text-xs text-indigo-200">{Object.values(row.selection).join(' / ')}</div>
+                    <div>{row.quantity || 0} pcs{row.embroidery ? ' with embroidery' : ''}</div>
+                  </div>
+                </div>))}
+                </div>
                 <dl className="space-y-3 text-sm">
-                  {[['Uniform',formData.category],['Quantity',formData.estimatedQuantity],['Delivery', [formData.city,formData.state].filter(Boolean).join(', ')],['Reference',formData.reference?.name]].map(([key,value])=>
-                    value && <div key={key}><dt className="text-indigo-200 text-xs mb-1">{key}</dt><dd className="break-words">{value}</dd></div>)}
+                  {[[copy('summaryUniform', 'Uniform'),custom && formData.category],
+                    [copy('product', 'Product name or SKU'), custom && formData.productName],
+                    [copy('summaryQuantity', 'Quantity'),custom ? formData.estimatedQuantity : pieces ? pieces+' pcs' : ''],[copy('summaryDelivery', 'Delivery'), [formData.city,formData.state].filter(Boolean).join(', ')],[copy('summaryReference', 'Reference'),formData.reference?.name]].map(([key,value], index)=>
+                    value && <div key={index}><dt className="text-indigo-200 text-xs mb-1">{key}</dt><dd className="break-words">{value}</dd></div>)}
                 </dl>
               </div>
               {(tiers.length > 0 || tiersError || loadingTiers) && <details open className="mb-4 rounded-2xl bg-white border border-slate-200 px-5">
-                <summary className="cursor-pointer py-4 font-semibold text-[#1a175a]">Volume discounts</summary>
+                <summary className="cursor-pointer py-4 font-semibold text-[#1a175a]">{copy('discounts', 'Volume discounts')}</summary>
                 {loadingTiers ? <p className="pb-4 text-sm">Loading prices...</p> : tiersError ?
-                  <button type="button" onClick={loadTiers} className="pb-4 text-sm underline">Retry loading discounts</button> :
+                  <button type="button" onClick={loadTiers} className="pb-4 text-sm underline">{copy('retry', 'Retry loading discounts')}</button> :
                   tiers.map((tier,i)=><div key={tier.id || i} className="flex justify-between gap-3 border-t py-3 text-sm">
                     <span>{tier.minQty}{tier.maxQty ? ' - '+tier.maxQty : '+'} pieces</span>
                     <strong className="text-emerald-700">{tier.discountPercent}% off</strong>
                   </div>)}
               </details>}
-              {whatsappUrl && <a className="hidden lg:flex items-center gap-2 text-sm text-emerald-800 font-semibold p-2" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={18}/> Ask us on WhatsApp</a>}
+              {whatsappUrl && <a className="hidden lg:flex items-center gap-2 text-sm text-emerald-800 font-semibold p-2" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={18}/> {copy('whatsapp', 'Ask us on WhatsApp')}</a>}
             </aside>
             <div className="min-w-0 lg:col-start-1 lg:row-start-1 space-y-4">
               {successMsg && (
@@ -394,12 +443,35 @@ const BulkOrderPage = () => {
               <form onSubmit={handleSubmit} noValidate className="space-y-6">
                 <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
                   <h2 className="flex items-center gap-3 text-base font-bold text-[#1a175a]">
-                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">1</span>Uniforms and quantity
+                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">1</span>{copy('uniformHeading', 'Uniforms and quantity')}
                   </h2>
+                  <div className="flex flex-wrap gap-4 text-sm font-medium">
+                    {['Choose from catalog', 'Custom request'].map((text, i) => (
+                      <label key={text} className="flex items-center gap-2">
+                        <input type="radio" name="requestMode" checked={custom === Boolean(i)}
+                          onChange={() => { if (rows.some(row=>row.quantity || row.embroidery) && !window.confirm('Switch to a custom request and clear these selections?')) return; setCustom(Boolean(i)); resetGroups(); setErrorMsg(''); }} />
+                        {text}
+                      </label>
+                    ))}
+                  </div>
+                  {!custom && <div className="divide-y divide-slate-200">
+                    {groups.map(group => <div key={group.key} className="py-3 first:pt-0">
+                      <BulkCatalogPicker value={group} copy={copy} canAdd={canAdd}
+                        onChange={next => setGroups(prev => prev.map(g => g.key === group.key ? {...next,key:g.key} : g))}/>
+                      {groups.length > 1 && <button type="button" className="text-xs font-medium text-rose-700"
+                        onClick={() => setGroups(prev => prev.filter(g => g.key !== group.key))}>Remove product</button>}
+                    </div>)}
+                    {rows.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
+                      {canAdd && groups.every(g => g.items) && <button type="button" className="rounded-lg border border-indigo-900 px-3 py-2 text-sm font-semibold text-indigo-950"
+                        onClick={() => { const key = nextKey.current++; setGroups(prev => [...prev,{key}]); }}>+ Add product</button>}
+                      <strong aria-live="polite" className="ml-auto text-sm text-indigo-950">Total {pieces.toLocaleString('en-IN')} pieces</strong>
+                    </div>}
+                  </div>}
+                  {custom && <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="bulk-category" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Uniform category
+                        {copy('category', 'Uniform category')}
                       </label>
                       <SearchableSelect
                         id="bulk-category"
@@ -413,7 +485,7 @@ const BulkOrderPage = () => {
 
                     <div>
                       <label htmlFor="bulk-quantity" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Estimated quantity
+                        {copy('quantity', 'Estimated quantity')}
                       </label>
                       <SearchableSelect
                         id="bulk-quantity"
@@ -428,7 +500,7 @@ const BulkOrderPage = () => {
 
                   <div>
                     <label htmlFor="bulk-customizationRequirements" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Embroidery / Logo Details <span className="text-slate-400 font-normal">(optional)</span>
+                      {copy('embroidery', 'Embroidery / Logo Details')} <span className="text-slate-400 font-normal">(optional)</span>
                     </label>
                     <input
                       id="bulk-customizationRequirements"
@@ -446,15 +518,16 @@ const BulkOrderPage = () => {
                     )}
                   </div>
 
+                  </>}
                   <div>
-                    <label className="block text-xs font-semibold mb-4">Product name or SKU (optional)
+                    {custom && <label className="block text-xs font-semibold mb-4">{copy('product', 'Product name or SKU')} (optional)
                       <input placeholder="e.g. Classic scrub set" className={inputCls(false) + " mt-2"} maxLength={150} value={formData.productName || ''} onChange={e=>handleFieldChange('productName',e.target.value)}/>
-                    </label>
+                    </label>}
                     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-indigo-200 bg-slate-50 p-3">
                       <label className="relative flex min-w-0 flex-1 items-center gap-3 text-sm text-[#1a175a] rounded-lg focus-within:ring-2 focus-within:ring-indigo-400">
                         <Upload size={20} className="shrink-0"/>
-                        <span className="min-w-0"><strong className="block truncate">{formData.reference?.name || 'Attach a reference (optional)'}</strong>
-                          <span className="text-xs text-slate-500">Logo or design &middot; PDF, JPG or PNG up to 2 MB</span>
+                        <span className="min-w-0"><strong className="block truncate">{formData.reference?.name || (copy('attach', 'Attach a reference') + ' (optional)')}</strong>
+                          <span className="text-xs text-slate-500">{copy('fileHint', 'Logo or design')} &middot; PDF, JPG or PNG up to 2 MB</span>
                         </span>
                         <input type="file" className="absolute inset-0 opacity-0 cursor-pointer w-full" accept=".pdf,.jpg,.jpeg,.png" onChange={e=>{
                           const file=e.target.files[0];
@@ -464,10 +537,10 @@ const BulkOrderPage = () => {
                           setFormData(prev=>({...prev,reference:file}));
                         }}/>
                       </label>
-                      {formData.reference && <button type="button" className="p-2 text-xs font-semibold text-rose-700" onClick={()=>setFormData(prev=>({...prev,reference:null}))}>Remove</button>}
+                      {formData.reference && <button type="button" className="p-2 text-xs font-semibold text-rose-700" onClick={()=>setFormData(prev=>({...prev,reference:null}))}>{copy('remove', 'Remove')}</button>}
                     </div>
                     <label htmlFor="bulk-notes" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Colors, Sizes &amp; Additional Notes <span className="text-slate-400 font-normal">(optional)</span>
+                      {copy('notes', 'Colors, Sizes & Additional Notes')} <span className="text-slate-400 font-normal">(optional)</span>
                     </label>
                     <textarea
                       id="bulk-notes"
@@ -477,7 +550,7 @@ const BulkOrderPage = () => {
                       onChange={(e) => handleFieldChange('notes', e.target.value)}
                       onBlur={() => handleFieldBlur('notes')}
                       aria-invalid={Boolean(fieldErrors.notes)}
-                      placeholder="e.g. 50 Navy Blue (M: 20, L: 20, XL: 10), 50 Ceil Blue..."
+                      placeholder={custom ? 'e.g. 50 Navy Blue (M: 20, L: 20, XL: 10)' : 'Add sizing instructions, individual names or special requests'}
                       className={textareaCls(fieldErrors.notes)}
                     />
                     {fieldErrors.notes && (
@@ -488,12 +561,12 @@ const BulkOrderPage = () => {
 
                 <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
                   <h2 className="flex items-center gap-3 text-base font-bold text-[#1a175a]">
-                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">2</span>Contact details
+                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">2</span>{copy('contactHeading', 'Contact details')}
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="bulk-organizationName" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Organization / Hospital Name <span className="text-rose-500">*</span>
+                        {copy('organization', 'Organization / Hospital Name')} <span className="text-rose-500">*</span>
                       </label>
                       <input
                         id="bulk-organizationName"
@@ -514,7 +587,7 @@ const BulkOrderPage = () => {
 
                     <div>
                       <label htmlFor="bulk-contactPerson" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Contact Person &amp; Title <span className="text-rose-500">*</span>
+                        {copy('person', 'Contact Person & Title')} <span className="text-rose-500">*</span>
                       </label>
                       <input
                         id="bulk-contactPerson"
@@ -537,7 +610,7 @@ const BulkOrderPage = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="bulk-phone" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Official Phone (India) <span className="text-rose-500">*</span>
+                        {copy('phone', 'Official Phone (India)')} <span className="text-rose-500">*</span>
                       </label>
                       <div className="flex">
                         <span className="inline-flex items-center px-3 h-11 text-xs font-semibold text-slate-500 bg-slate-100 border border-r-0 border-slate-300 rounded-l-xl shrink-0">
@@ -568,7 +641,7 @@ const BulkOrderPage = () => {
 
                     <div>
                       <label htmlFor="bulk-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Work email <span className="text-rose-500">*</span>
+                        {copy('email', 'Work email')} <span className="text-rose-500">*</span>
                       </label>
                       <input
                         id="bulk-email"
@@ -592,11 +665,11 @@ const BulkOrderPage = () => {
 
                 <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
                   <h2 className="flex items-center gap-3 text-base font-bold text-[#1a175a]">
-                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">3</span>Delivery address
+                    <span className="grid place-items-center size-7 rounded-full bg-indigo-50 text-sm">3</span>{copy('deliveryHeading', 'Delivery address')}
                   </h2>
                   <div>
                     <label htmlFor="bulk-addressLine" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Street address or hospital wing <span className="text-rose-500">*</span>
+                      {copy('address', 'Street address or hospital wing')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       id="bulk-addressLine"
@@ -617,7 +690,7 @@ const BulkOrderPage = () => {
 
                   <div>
                     <label htmlFor="bulk-landmark" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Area / Landmark <span className="text-slate-400 font-normal">(optional)</span>
+                      {copy('landmark', 'Area / Landmark')} <span className="text-slate-400 font-normal">(optional)</span>
                     </label>
                     <input
                       id="bulk-landmark"
@@ -634,7 +707,7 @@ const BulkOrderPage = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="bulk-pincode" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Pincode <span className="text-rose-500">*</span>
+                        {copy('pincode', 'Pincode')} <span className="text-rose-500">*</span>
                         {postcodeLoading && <span className="ml-2 text-[11px] font-normal text-slate-500">Finding location...</span>}
                       </label>
                       <input
@@ -656,7 +729,7 @@ const BulkOrderPage = () => {
                     </div>
                     <div>
                       <label htmlFor="bulk-state" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        State <span className="text-rose-500">*</span>
+                        {copy('state', 'State')} <span className="text-rose-500">*</span>
                       </label>
                       <SearchableSelect
                         id="bulk-state"
@@ -688,7 +761,7 @@ const BulkOrderPage = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="bulk-district" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        District <span className="text-rose-500">*</span>
+                        {copy('district', 'District')} <span className="text-rose-500">*</span>
                       </label>
                       <SearchableSelect
                         id="bulk-district"
@@ -710,7 +783,7 @@ const BulkOrderPage = () => {
                     </div>
                     <div>
                       <label htmlFor="bulk-city" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        City <span className="text-rose-500">*</span>
+                        {copy('city', 'City')} <span className="text-rose-500">*</span>
                       </label>
                       <SearchableSelect
                         id="bulk-city"
@@ -741,12 +814,12 @@ const BulkOrderPage = () => {
                     disabled={loading}
                     className="w-full h-12 px-6 rounded-xl bg-[#1A175A] hover:bg-[#141247] text-white font-bold text-sm shadow-lg shadow-[#1A175A]/15 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-70"
                   >
-                    <span>{loading ? 'Sending...' : 'Request a quote'}</span>
+                    <span>{loading ? copy('sending', 'Sending...') : copy('submit', 'Request a quote')}</span>
                     <Send className="w-4 h-4 text-teal-300" />
                   </button>
                 </div>
               </form>
-              {whatsappUrl && <a className="lg:hidden flex justify-center gap-2 py-2 text-sm text-emerald-800" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={17}/> Ask us on WhatsApp</a>}
+              {whatsappUrl && <a className="lg:hidden flex justify-center gap-2 py-2 text-sm text-emerald-800" href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={17}/> {copy('whatsapp', 'Ask us on WhatsApp')}</a>}
             </div>
           </div>
         </div>

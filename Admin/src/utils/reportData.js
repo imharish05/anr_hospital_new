@@ -24,11 +24,13 @@ export function stockRows(products) {
     return items.map(item => {
       const stock = Number(item.stock ?? 0);
       const threshold = Number(item.lowStockThreshold ?? product.lowStockThreshold ?? 10);
-      const variant = item === product ? '-' : Object.entries(item.attributes || {})
-        .map(([key, value]) => key + ': ' + value).join(', ') || item.colorHex || '-';
+      const options = Object.entries(item.attributes || {});
+      const option = pattern => options.find(([key]) => pattern.test(key.trim()))?.[1];
       return {
         id: product.id + ':' + item.id, name: product.name, sku: item.sku || '-',
-        category: product.category?.name || '-', variant, stock, threshold,
+        category: product.category?.name || '-', subcategory: product.subcategory?.name || '-',
+        color: option(/^colou?r$/i) || item.colorHex || '-', size: option(/^size$/i) || '-',
+        stock, threshold,
         status: stock <= 0 ? 'Out of stock' : stock <= threshold ? 'Low stock' : 'In stock'
       };
     });
@@ -36,7 +38,7 @@ export function stockRows(products) {
 }
 
 export const stockColumns = {
-  name: 'Product', sku: 'SKU', category: 'Category', variant: 'Variant',
+  name: 'Product', sku: 'SKU', category: 'Category', subcategory: 'Subcategory', color: 'Color', size: 'Size',
   stock: 'Units', threshold: 'Low stock limit', status: 'Stock status'
 };
 

@@ -25,7 +25,14 @@ import api from '../services/api';
 import toast from 'react-hot-toast';
 import { checkPermission } from '../utils/rbac';
 import { getImageUrl } from '../utils/imageUrl';
-import StorefrontLinkInput from '../components/StorefrontLinkInput';
+const shopLink = (name = '') => {
+  const query = new URLSearchParams();
+  for (const color of name.split('/')) {
+    if (color.trim()) query.append('color', color.trim());
+  }
+  return query.toString() ? '/products?' + query : '/products';
+};
+const storeUrl = (import.meta.env.VITE_CLIENT_URL || (import.meta.env.DEV ? 'http://localhost:5173' : '')).replace(/\/$/, '');
 
 const PRESET_COLORS = [
   { name: 'Royal Blue', hex: '#1E40AF' },
@@ -60,7 +67,6 @@ const ShopByColorAdminPage = () => {
   const [form, setForm] = useState({
     name: '',
     hex: '#1A175A',
-    link: '#scrubs-collection',
     badge: '',
     description: '',
     isActive: true,
@@ -140,7 +146,6 @@ const ShopByColorAdminPage = () => {
       setForm({
         name: color.name || '',
         hex: color.hex || '#1A175A',
-        link: color.link || '#scrubs-collection',
         badge: color.badge || '',
         description: color.description || '',
         isActive: color.isActive !== false,
@@ -153,7 +158,6 @@ const ShopByColorAdminPage = () => {
       setForm({
         name: '',
         hex: '#1A175A',
-        link: '#scrubs-collection',
         badge: '',
         description: '',
         isActive: true,
@@ -201,7 +205,6 @@ const ShopByColorAdminPage = () => {
       const formData = new FormData();
       formData.append('name', form.name.trim());
       formData.append('hex', form.hex.trim());
-      formData.append('link', form.link ? form.link.trim() : '#scrubs-collection');
       formData.append('badge', form.badge ? form.badge.trim() : '');
       formData.append('description', form.description ? form.description.trim() : '');
       formData.append('isActive', form.isActive);
@@ -437,12 +440,11 @@ const ShopByColorAdminPage = () => {
 
                         {/* Link */}
                         <td className="px-4 py-3.5">
-                          <span
-                            className="text-xs font-mono text-neutral-600 bg-neutral-50 border border-neutral-200 px-2.5 py-1 rounded max-w-[170px] truncate block"
-                            title={color.link}
-                          >
-                            {color.link || '#scrubs-collection'}
-                          </span>
+                          <a href={storeUrl + shopLink(color.name)} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-800 hover:underline"
+                            title={shopLink(color.name)}>
+                            Shop {color.name} <ExternalLink size={13} />
+                          </a>
                         </td>
 
                         {/* Active Switch */}
@@ -681,21 +683,17 @@ const ShopByColorAdminPage = () => {
                   />
                 </div>
 
-                {/* Target Link Field */}
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5" htmlFor="color-link">
-                    Target Link / Destination
-                  </label>
-                  <StorefrontLinkInput
-                    id="color-link"
-                    value={form.link}
-                    onChange={(val) => setForm((p) => ({ ...p, link: val }))}
-                    placeholder="e.g. /products?color=Navy+Blue or #scrubs-collection"
-                    className="border-neutral-300 rounded-lg px-3.5 py-2 text-sm font-mono"
-                  />
-                  <p className="text-[11px] text-neutral-400 mt-1">
-                    When visitors click "Order in {form.name || 'this color'}", this URL will open.
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-neutral-700">Target Link (Auto-generated)</p>
+                    <p className="mt-1 text-xs text-neutral-600">Uses the color name. Separate alternatives with /.</p>
+                  </div>
+                  {form.name.trim() && (
+                    <a href={storeUrl + shopLink(form.name)} target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-800 hover:underline">
+                      Preview in Shop <ExternalLink size={14} />
+                    </a>
+                  )}
                 </div>
 
                 {/* Badge Field */}

@@ -1175,7 +1175,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
           price: v.price,
           mrp: v.mrp,
           stock: v.stock,
-          lowStockThreshold: v.lowStockThreshold || '10',
+          lowStockThreshold: v.lowStockThreshold ?? '10',
           // GST is chosen once for the product and copied to each variant
           gstRate: form.gstRate || '0%',
           attributes: v.attributes,
@@ -1797,10 +1797,10 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">LOW STOCK THRESHOLD</label>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">LOW STOCK THRESHOLD (DANGER)</label>
                           <input
                             type="number"
-                            value={v.lowStockThreshold || '10'}
+                            value={v.lowStockThreshold ?? '10'}
                             onChange={e => updateVariantRow(v.id, 'lowStockThreshold', e.target.value)}
                             placeholder="10"
                             className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-sans font-medium text-neutral-800 focus:outline-none focus:border-[#1a175a] bg-white"

@@ -31,6 +31,8 @@ test('collection requires exact total, method and valid time, with optional cour
   assert.equal(paymentDetails(order,collection).agent,'Agent');
   const minimal = {...collection,agent:' ',partner:''};
   assert.equal(paymentDetails(order,minimal).agent,'');
+  assert.equal(paymentDetails(order,{...minimal,reference:' 00123 '}).reference,'00123');
+  assert.throws(()=>paymentDetails(order,{...minimal,reference:'1'.repeat(101)}));
   assert.throws(()=>paymentDetails(order,minimal,true));
   for (const invalid of [{method:'Credit'},{time:'2024-12-01'},{time:'invalid'},{time:'2999-01-01'},{collected:100},{amount:0}])
     assert.throws(()=>paymentDetails(order,{...collection,...invalid}));

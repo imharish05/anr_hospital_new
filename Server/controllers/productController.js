@@ -620,7 +620,7 @@ const create = async (req, res) => {
             // An MRP left empty means "no MRP"; only a missing field inherits the product's
             mrp: v.mrp === undefined ? (product.comparePrice ? parseFloat(product.comparePrice) : null) : toNullableNumber(v.mrp),
             stock: (v.stock !== undefined && v.stock !== null && v.stock !== '') ? parseInt(v.stock, 10) : parseInt(product.stock || 0, 10),
-            lowStockThreshold: v.lowStockThreshold ? parseInt(v.lowStockThreshold, 10) : (product.lowStockThreshold || 10),
+            lowStockThreshold: v.lowStockThreshold != null && v.lowStockThreshold !== '' ? parseInt(v.lowStockThreshold, 10) : (product.lowStockThreshold ?? 10),
             // GST is set once on the product and copied to every variant
             gstRate: product.gstRate || '0%',
             attributes: pickOptionAttributes(v.attributes),
@@ -755,7 +755,7 @@ const update = async (req, res) => {
             ? (existingVariant ? existingVariant.mrp : (product.comparePrice ? parseFloat(product.comparePrice) : null))
             : toNullableNumber(v.mrp);
           const varStock = (v.stock !== undefined && v.stock !== null && v.stock !== '') ? parseInt(v.stock, 10) : parseInt(product.stock || 0, 10);
-          const varLowStock = v.lowStockThreshold ? parseInt(v.lowStockThreshold, 10) : (product.lowStockThreshold || 10);
+          const varLowStock = v.lowStockThreshold != null && v.lowStockThreshold !== '' ? parseInt(v.lowStockThreshold, 10) : (product.lowStockThreshold ?? 10);
           // GST is set once on the product and copied to every variant
           const varGst = product.gstRate || '0%';
 

@@ -30,6 +30,7 @@ router.get('/', optionalAdmin, getAll);
 router.get('/featured', getFeatured);
 router.get('/search', search);
 router.get('/price-range', getPriceRange);
+router.get('/bulk-options', require('../services/bulkCatalog').list);
 router.get('/:slug', getOne);
 router.post('/', verifyAdmin, hasPermission('add_product'), upload.any(), create);
 router.put('/:id', verifyAdmin, hasPermission('edit_product'), upload.any(), update);
